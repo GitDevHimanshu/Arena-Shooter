@@ -1,0 +1,16 @@
+{
+  "name": "arena-shooter",
+  "version": "1.0.0",
+  "description": "3D WebGL Arena Shooter with per-mode global leaderboards",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "nodemon server/index.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Arena Shooter</title>
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+
+<body>
+  <div id="hud">
+    <canvas id="mini" width="170" height="170"></canvas>
+    <div id="boss">
+      <div id="bossbar"></div>
+    </div>
+    <div id="dmg"></div>
+    <div id="cross"></div>
+    <div id="relwrap">
+      <div id="relfill"></div>
+    </div>
+    <div id="msg"></div>
+    <div id="top">
+      <div id="wave"></div>
+      <div id="score"></div>
+      <div id="timer"></div>
+    </div>
+    <div id="stats">
+      <div id="hpbar">
+        <div id="hp"></div>
+      </div>
+      <div id="ammo"></div>
+      <div id="dashbar">
+        <div id="dashfill"></div>
+      </div>
+    </div>
+    <div id="wep"></div>
+  </div>
+
+  <div id="touch">
+    <div id="lookZone"></div>
+    <div id="joy">
+      <div id="joyK"></div>
+    </div>
+    <div id="tFire" class="tbtn">FIRE</div>
+    <div id="tAds" class="tbtn">ADS</div>
+    <div id="tJump" class="tbtn">JUMP</div>
+    <div id="tCrouch" class="tbtn">CROUCH</div>
+    <div id="tDash" class="tbtn">DASH</div>
+    <div id="tRel" class="tbtn">RELOAD</div>
+    <div id="tTop">
+      <button id="tPause">⏸ Pause</button>
+      <button id="tShop">🛒 Shop</button>
+      <button id="tSet">⚙ Settings</button>
+    </div>
+  </div>
+
+  <div id="shop">
+    <h2>UPGRADE SHOP</h2>
+    <p id="shopPts"></p>
+    <div class="grid" id="shopGrid"></div>
+    <button id="shopClose">Resume (B / Esc)</button>
+  </div>
+
+  <div id="set">
+    <h2>SETTINGS</h2>
+    <div class="sgrid">
+      <label for="sTouch">Mobile Touch Controls</label>
+      <select id="sTouch">
+        <option value="auto">Auto</option>
+        <option value="on">Always On</option>
+        <option value="off">Off</option>
+      </select>
+      <label for="sSens">Look Sensitivity (<span id="sSensV">1.0</span>x)</label>
+      <input id="sSens" type="range" min="0.4" max="2.5" step="0.1" value="1">
+      <label for="sInv">Invert Y-Axis</label>
+      <input id="sInv" type="checkbox">
+      <label for="sFov">Field of View (<span id="sFovV">75</span>°)</label>
+      <input id="sFov" type="range" min="60" max="100" step="1" value="75">
+      <label for="sAuto">Mobile Auto-Fire on Aim</label>
+      <input id="sAuto" type="checkbox">
+      <label for="sShad">Shadows (High Quality)</label>
+      <input id="sShad" type="checkbox" checked>
+      <label for="sVol">Music Volume (<span id="sVolV">30</span>%)</label>
+      <input id="sVol" type="range" min="0" max="100" step="5" value="30">
+    </div>
+    <button id="setClose">Done (O / Esc)</button>
+  </div>
+
+  <div id="lb">
+    <h2>LEADERBOARD</h2>
+    <div id="lbTabs" class="mrow"></div>
+    <div id="lbList" class="lbbox"></div>
+    <button id="lbClose">Close (Esc)</button>
+  </div>
+
+  <div id="menu">
+    <div class="mcard">
+      <h1 id="title">ARENA SHOOTER</h1>
+      <p id="sub">Survive endless waves of enemies.</p>
+      <p id="subStatus"></p>
+      <p id="best"></p>
+
+      <div class="msection">
+        <div id="authWarn" class="authwarn">⚠ Please set your Callsign &amp; 4-digit PIN to save scores to the leaderboard.</div>
+        <div id="authBar" class="authbar"></div>
+      </div>
+
+      <div class="msection mopts">
+        <div id="modeSel" class="mrow"></div>
+        <div id="diffSel" class="mrow"></div>
+      </div>
+
+      <div class="mactions">
+        <button id="playBtn" class="playbtn">▶ PLAY</button>
+        <div class="mrow">
+          <button id="setBtn" class="mbtn">⚙ Settings</button>
+          <button id="lbBtn" class="mbtn">🏆 Leaderboard</button>
+        </div>
+      </div>
+
+      <div class="mcontrols">
+        <span><b>WASD</b> Move</span><span><b>Mouse</b> Aim / Shoot</span><span><b>Right-Click</b> ADS</span>
+        <span><b>1–4</b> Weapons</span><span><b>R</b> Reload</span><span><b>Space</b> Jump</span>
+        <span><b>Shift</b> Sprint</span><span><b>C / Ctrl</b> Crouch</span><span><b>Q</b> Dash</span>
+        <span><b>B</b> Shop</span><span><b>M</b> Music</span><span><b>O</b> Settings</span>
+      </div>
+      <p class="mfoot"><b>Headshots deal 2.4× damage.</b> Press Play to start • Esc to pause.</p>
+    </div>
+  </div>
+  <script defer src="vendor/three.min.js"></script>
+  <script defer src="src/utils.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/world.js"></script>
+  <script defer src="src/weapons.js"></script>
+  <script defer src="src/enemies.js"></script>
+  <script defer src="src/ui.js"></script>
+  <script defer src="src/main.js"></script>
+</body>
+
+</html>
