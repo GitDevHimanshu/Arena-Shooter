@@ -45,8 +45,8 @@
     const el = document.documentElement;
     if (!document.fullscreenElement && el.requestFullscreen) {
       el.requestFullscreen().then(() => {
-        if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
-      }).catch(() => {});
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => { });
+      }).catch(() => { });
     }
   }
 
@@ -363,7 +363,7 @@
   $('tSet').onclick = e => { e.stopPropagation(); if (!hudEditing) toggleSet(); };
   $('tFull').onclick = e => {
     e.stopPropagation();
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
     else enterFullscreen();
   };
 
