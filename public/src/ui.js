@@ -3,7 +3,7 @@
   const { $, clamp, cam, ren, sun, cv, cols, groundAt, snd } = G;
 
   // Settings & persistence
-  const DEF_CFG = { touch: 'auto', sens: 1, inv: false, fov: 75, auto: false, shad: true, vol: 30 };
+  const DEF_CFG = { touch: 'auto', sens: 1, inv: false, fov: 75, auto: false, gyro: 'off', gyroSens: 1, shad: true, vol: 30 };
   const cfg = (G.cfg = { ...DEF_CFG, ...JSON.parse(localStorage.getItem('arena_cfg') || '{}') });
   const isTouchMode = (G.isTouchMode = () => cfg.touch === 'on' || (cfg.touch === 'auto' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)));
 
@@ -27,16 +27,62 @@
     G.setMusicVol(cfg.vol / 100);
     $('sTouch').value = cfg.touch; $('sSens').value = cfg.sens; $('sSensV').textContent = Number(cfg.sens).toFixed(1);
     $('sInv').checked = cfg.inv; $('sFov').value = cfg.fov; $('sFovV').textContent = cfg.fov;
-    $('sAuto').checked = cfg.auto; $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
+    $('sAuto').checked = cfg.auto; $('sGyro').value = cfg.gyro; $('sGyroSens').value = cfg.gyroSens;
+    $('sGyroSensV').textContent = Number(cfg.gyroSens).toFixed(1);
+    $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
     localStorage.setItem('arena_cfg', JSON.stringify(cfg));
     G.updateTouchUi();
   }
   applyCfg();
 
-  ['sTouch', 'sSens', 'sInv', 'sFov', 'sAuto', 'sShad', 'sVol'].forEach(id => {
+  // Gyroscope aiming (devicemotion rotationRate + iOS permission)
+  let gyroBound = false, lastGyroT = 0;
+  function onGyroMotion(e) {
+    if (!G.playing || hudEditing || !isTouchMode()) return;
+    if (cfg.gyro === 'off' || (cfg.gyro === 'ads' && !G.ads)) { lastGyroT = 0; return; }
+    const rr = e.rotationRate;
+    if (!rr || (rr.alpha == null && rr.beta == null)) return;
+    const now = performance.now();
+    const dt = lastGyroT ? clamp((now - lastGyroT) / 1000, 0, 0.05) : 0.016;
+    lastGyroT = now;
+
+    const ang = screen.orientation ? screen.orientation.angle : (window.orientation || 0);
+    let rYaw = rr.beta || 0, rPitch = rr.alpha || 0;
+    if (ang === 90) { rYaw = -(rr.alpha || 0); rPitch = rr.beta || 0; }
+    else if (ang === -90 || ang === 270) { rYaw = rr.alpha || 0; rPitch = -(rr.beta || 0); }
+    else if (ang === 180) { rYaw = -(rr.beta || 0); rPitch = -(rr.alpha || 0); }
+
+    if (Math.abs(rYaw) < 0.4) rYaw = 0;
+    if (Math.abs(rPitch) < 0.4) rPitch = 0;
+    const k = (Math.PI / 180) * cfg.gyroSens * (G.ads ? 0.65 : 1) * dt;
+    const inv = cfg.inv ? -1 : 1;
+    G.yaw += rYaw * k;
+    G.pitch = clamp(G.pitch + rPitch * k * inv, -1.5, 1.5);
+  }
+
+  async function enableGyro() {
+    if (gyroBound) return;
+    try {
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        const res = await DeviceMotionEvent.requestPermission();
+        if (res !== 'granted') { cfg.gyro = 'off'; applyCfg(); return; }
+      }
+      addEventListener('devicemotion', onGyroMotion);
+      gyroBound = true;
+    } catch {
+      cfg.gyro = 'off'; applyCfg();
+    }
+  }
+  if (cfg.gyro !== 'off' && !(typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function')) {
+    enableGyro();
+  }
+
+  ['sTouch', 'sSens', 'sInv', 'sFov', 'sAuto', 'sGyro', 'sGyroSens', 'sShad', 'sVol'].forEach(id => {
     $(id).oninput = () => {
       cfg.touch = $('sTouch').value; cfg.sens = +$('sSens').value; cfg.inv = $('sInv').checked;
-      cfg.fov = +$('sFov').value; cfg.auto = $('sAuto').checked; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
+      cfg.fov = +$('sFov').value; cfg.auto = $('sAuto').checked; cfg.gyro = $('sGyro').value;
+      cfg.gyroSens = +$('sGyroSens').value; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
+      if (cfg.gyro !== 'off') enableGyro();
       applyCfg();
     };
   });
@@ -55,6 +101,7 @@
     if (G.dead) G.reset();
     if (isTouchMode()) {
       enterFullscreen();
+      if (cfg.gyro !== 'off') enableGyro();
       G.playing = true; menu.style.display = 'none'; G.resumeAudio(true); G.updateTouchUi();
     } else cv.requestPointerLock();
   }
