@@ -1,0 +1,9 @@
+{
+  "name": "Arena Shooter",
+  "short_name": "ArenaShooter",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#020617",
+  "theme_color": "#0284c7"
+}

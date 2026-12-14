@@ -41,11 +41,22 @@
     };
   });
 
+  function enterFullscreen() {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) {
+      el.requestFullscreen().then(() => {
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+      }).catch(() => {});
+    }
+  }
+
   function startPlay() {
     G.initAudio();
     if (G.dead) G.reset();
-    if (isTouchMode()) { G.playing = true; menu.style.display = 'none'; G.resumeAudio(true); G.updateTouchUi(); }
-    else cv.requestPointerLock();
+    if (isTouchMode()) {
+      enterFullscreen();
+      G.playing = true; menu.style.display = 'none'; G.resumeAudio(true); G.updateTouchUi();
+    } else cv.requestPointerLock();
   }
 
   function pausePlay() {
@@ -304,7 +315,8 @@
   addEventListener('mousedown', e => { if (e.button === 0) G.mouse = true; if (e.button === 2 && G.playing) G.ads = true; });
   addEventListener('mouseup', e => { if (e.button === 0) G.mouse = false; if (e.button === 2) G.ads = false; });
   addEventListener('mousemove', e => {
-    if (!G.playing) return;
+    if (!G.playing || document.pointerLockElement !== cv) return;
+    if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;
     const sens = 0.0022 * cfg.sens * (G.ads ? 0.55 : 1), inv = cfg.inv ? -1 : 1;
     G.yaw -= e.movementX * sens;
     G.pitch = clamp(G.pitch - e.movementY * sens * inv, -1.5, 1.5);
@@ -320,34 +332,119 @@
     joyK.style.left = (42 + dx) + 'px'; joyK.style.top = (42 + dy) + 'px';
     G.joyX = dx / max; G.joyY = dy / max;
   }
-  joyEl.ontouchstart = e => { e.preventDefault(); const t = e.changedTouches[0]; joyId = t.identifier; setJoy(t); };
-  joyEl.ontouchmove = e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyId) setJoy(t); };
+  joyEl.ontouchstart = e => { e.preventDefault(); if (hudEditing || joyId !== null) return; const t = e.changedTouches[0]; joyId = t.identifier; setJoy(t); };
+  joyEl.ontouchmove = e => { e.preventDefault(); if (hudEditing) return; for (const t of e.changedTouches) if (t.identifier === joyId) setJoy(t); };
   const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; G.joyX = G.joyY = 0; joyK.style.left = '42px'; joyK.style.top = '42px'; } };
   joyEl.ontouchend = endJoy; joyEl.ontouchcancel = endJoy;
 
-  lookEl.ontouchstart = e => { e.preventDefault(); const t = e.changedTouches[0]; lookId = t.identifier; lx = t.clientX; ly = t.clientY; };
+  lookEl.ontouchstart = e => { e.preventDefault(); if (hudEditing || lookId !== null) return; const t = e.changedTouches[0]; lookId = t.identifier; lx = t.clientX; ly = t.clientY; };
   lookEl.ontouchmove = e => {
-    e.preventDefault(); if (!G.playing) return;
+    e.preventDefault(); if (!G.playing || hudEditing) return;
     for (const t of e.changedTouches) if (t.identifier === lookId) {
       const sens = 0.0042 * cfg.sens * (G.ads ? 0.55 : 1), inv = cfg.inv ? -1 : 1;
-      G.yaw -= (t.clientX - lx) * sens;
-      G.pitch = clamp(G.pitch - (t.clientY - ly) * sens * inv, -1.5, 1.5);
+      const dx = clamp(t.clientX - lx, -80, 80), dy = clamp(t.clientY - ly, -80, 80);
+      G.yaw -= dx * sens;
+      G.pitch = clamp(G.pitch - dy * sens * inv, -1.5, 1.5);
       lx = t.clientX; ly = t.clientY;
     }
   };
   const endLook = e => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
   lookEl.ontouchend = endLook; lookEl.ontouchcancel = endLook;
 
-  $('tFire').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); G.tFire = true; $('tFire').classList.add('on'); };
-  $('tFire').ontouchend = e => { e.preventDefault(); G.tFire = false; $('tFire').classList.remove('on'); };
-  $('tAds').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); G.ads = !G.ads; $('tAds').classList.toggle('on', G.ads); };
-  $('tJump').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); if (G.playing && cam.position.y <= groundAt(cam.position, 0.45, cam.position.y - G.eyeH) + G.eyeH + 0.05) G.vy = 7.4; };
-  $('tCrouch').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); G.tCrouch = !G.tCrouch; $('tCrouch').classList.toggle('on', G.tCrouch); };
-  $('tDash').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); if (G.playing) doDash(); };
-  $('tRel').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); if (G.playing) G.reload(); };
-  $('tPause').onclick = e => { e.stopPropagation(); pausePlay(); };
-  $('tShop').onclick = e => { e.stopPropagation(); toggleShop(); };
-  $('tSet').onclick = e => { e.stopPropagation(); toggleSet(); };
+  $('tFire').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.tFire = true; $('tFire').classList.add('on'); };
+  $('tFire').ontouchend = e => { if (hudEditing) return; e.preventDefault(); G.tFire = false; $('tFire').classList.remove('on'); };
+  $('tAds').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.ads = !G.ads; $('tAds').classList.toggle('on', G.ads); };
+  $('tJump').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing && cam.position.y <= groundAt(cam.position, 0.45, cam.position.y - G.eyeH) + G.eyeH + 0.05) G.vy = 7.4; };
+  $('tCrouch').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.tCrouch = !G.tCrouch; $('tCrouch').classList.toggle('on', G.tCrouch); };
+  $('tDash').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing) doDash(); };
+  $('tRel').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing) G.reload(); };
+  $('tPause').onclick = e => { e.stopPropagation(); if (!hudEditing) pausePlay(); };
+  $('tShop').onclick = e => { e.stopPropagation(); if (!hudEditing) toggleShop(); };
+  $('tSet').onclick = e => { e.stopPropagation(); if (!hudEditing) toggleSet(); };
+  $('tFull').onclick = e => {
+    e.stopPropagation();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else enterFullscreen();
+  };
+
+  // Customizable Mobile Touch HUD Layout Editor
+  const EDIT_IDS = ['joy', 'tFire', 'tAds', 'tJump', 'tCrouch', 'tDash', 'tRel'];
+  let hudLayout = JSON.parse(localStorage.getItem('arena_touch_layout') || '{}');
+  let hudEditing = false, selCtrl = null, dragCtrl = null, dragOx = 0, dragOy = 0;
+
+  function applyHudLayout() {
+    EDIT_IDS.forEach(id => {
+      const el = $(id), d = hudLayout[id];
+      if (!d) { el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.transform = el.style.opacity = ''; return; }
+      if (d.x != null) { el.style.left = d.x + '%'; el.style.right = 'auto'; }
+      if (d.y != null) { el.style.top = d.y + '%'; el.style.bottom = 'auto'; }
+      el.style.transform = `scale(${d.scale || 1})`;
+      el.style.opacity = d.alpha != null ? d.alpha : '';
+    });
+  }
+  applyHudLayout();
+
+  function selectCtrl(id) {
+    selCtrl = id;
+    EDIT_IDS.forEach(k => $(k).classList.toggle('ehsel', k === id));
+    const d = hudLayout[id] || {};
+    $('ehSel').textContent = id.replace(/^t/, '') + ' selected';
+    $('ehScale').value = d.scale || 1;
+    $('ehAlpha').value = d.alpha != null ? d.alpha : 0.85;
+  }
+
+  function setHudEdit(on) {
+    hudEditing = on;
+    $('hudEdit').style.display = on ? 'block' : 'none';
+    $('touch').style.display = on ? 'block' : ((G.playing && isTouchMode()) ? 'block' : 'none');
+    $('tTop').style.display = on ? 'none' : 'flex';
+    $('lookZone').style.pointerEvents = on ? 'none' : 'auto';
+    EDIT_IDS.forEach(id => $(id).classList.toggle('editing', on));
+    if (on) {
+      setEl.style.display = 'none';
+      selectCtrl('tFire');
+    } else {
+      EDIT_IDS.forEach(id => $(id).classList.remove('ehsel'));
+      localStorage.setItem('arena_touch_layout', JSON.stringify(hudLayout));
+      setEl.style.display = 'flex';
+    }
+  }
+
+  EDIT_IDS.forEach(id => {
+    const el = $(id);
+    el.addEventListener('pointerdown', e => {
+      if (!hudEditing) return;
+      e.preventDefault(); e.stopPropagation();
+      selectCtrl(id);
+      dragCtrl = id;
+      const r = el.getBoundingClientRect();
+      dragOx = e.clientX - r.left; dragOy = e.clientY - r.top;
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', e => {
+      if (!hudEditing || dragCtrl !== id) return;
+      const r = el.getBoundingClientRect();
+      const x = clamp((e.clientX - dragOx) / innerWidth * 100, 0, 100 - r.width / innerWidth * 100);
+      const y = clamp((e.clientY - dragOy) / innerHeight * 100, 8, 100 - r.height / innerHeight * 100);
+      hudLayout[id] = { ...(hudLayout[id] || {}), x: +x.toFixed(2), y: +y.toFixed(2) };
+      applyHudLayout();
+    });
+    el.addEventListener('pointerup', () => { if (dragCtrl === id) dragCtrl = null; });
+  });
+
+  $('ehScale').oninput = () => {
+    if (!selCtrl) return;
+    hudLayout[selCtrl] = { ...(hudLayout[selCtrl] || {}), scale: +$('ehScale').value };
+    applyHudLayout();
+  };
+  $('ehAlpha').oninput = () => {
+    if (!selCtrl) return;
+    hudLayout[selCtrl] = { ...(hudLayout[selCtrl] || {}), alpha: +$('ehAlpha').value };
+    applyHudLayout();
+  };
+  $('ehReset').onclick = () => { hudLayout = {}; localStorage.removeItem('arena_touch_layout'); applyHudLayout(); selectCtrl(selCtrl || 'tFire'); };
+  $('ehDone').onclick = () => setHudEdit(false);
+  $('sEditHud').onclick = () => setHudEdit(true);
 
   // Throttled Radar (~20 FPS)
   const mini = $('mini'), mc = mini.getContext('2d');
