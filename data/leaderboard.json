@@ -1,13 +1,22 @@
 {
-  "endless": [],
+  "endless": [
+    {
+      "key": "hanna",
+      "name": "Hanna",
+      "score": 8280,
+      "wave": 4,
+      "diff": "normal",
+      "ts": 1797496307271
+    }
+  ],
   "blitz": [
     {
       "key": "hanna",
       "name": "Hanna",
-      "score": 600,
-      "wave": 1,
-      "diff": "normal",
-      "ts": 1796998316646
+      "score": 4815,
+      "wave": 4,
+      "diff": "hard",
+      "ts": 1797329571103
     }
   ],
   "boss": []

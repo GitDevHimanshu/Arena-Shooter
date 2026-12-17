@@ -8,50 +8,89 @@
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z); m.rotation.x = rx; par.add(m); return m;
   };
-  const mDark = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.5 });
-  const mSteel = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35 });
-  const mWood = new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.8 });
+  const mDark = new THREE.MeshStandardMaterial({ map: G.metalTex, bumpMap: G.metalTex, bumpScale: 0.015, color: 0x334155, roughness: 0.4, metalness: 0.55 });
+  const mSteel = new THREE.MeshStandardMaterial({ map: G.metalTex, bumpMap: G.metalTex, bumpScale: 0.015, color: 0x94a3b8, roughness: 0.3, metalness: 0.65 });
+  const mWood = new THREE.MeshStandardMaterial({ map: G.woodTex, bumpMap: G.woodTex, bumpScale: 0.02, color: 0xb45309, roughness: 0.78 });
   const mCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
   const mOlive = new THREE.MeshStandardMaterial({ color: 0x3f4d36, roughness: 0.6 });
   const mGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
 
-  // 0: Assault Rifle
+  // 0: Tactical Pistol
+  const mPistol = new THREE.Group();
+  gP(new THREE.BoxGeometry(0.048, 0.055, 0.24), mDark, 0, 0.02, -0.04, mPistol);
+  gP(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 8), mSteel, 0, 0.02, -0.18, mPistol, Math.PI / 2);
+  gP(new THREE.BoxGeometry(0.042, 0.13, 0.06), mDark, 0, -0.07, 0.04, mPistol, -0.22);
+  const pistolMag = gP(new THREE.BoxGeometry(0.03, 0.11, 0.045), mSteel, 0, -0.075, 0.04, mPistol, -0.22);
+  pistolMag.userData.baseY = -0.075;
+  const pistolBolt = gP(new THREE.BoxGeometry(0.05, 0.032, 0.24), mSteel, 0, 0.032, -0.04, mPistol);
+  pistolBolt.userData.baseZ = -0.04;
+
+  // 1: Assault Rifle
   const mRifle = new THREE.Group();
-  gP(new THREE.BoxGeometry(0.07, 0.09, 0.48), mDark, 0, 0, -0.1, mRifle);
-  gP(new THREE.CylinderGeometry(0.018, 0.018, 0.28, 8), mSteel, 0, 0.01, -0.42, mRifle, Math.PI / 2);
-  gP(new THREE.BoxGeometry(0.05, 0.15, 0.08), mDark, 0, -0.12, -0.1, mRifle, 0.2);
-  gP(new THREE.BoxGeometry(0.06, 0.16, 0.08), mWood, 0, -0.11, 0.08, mRifle, -0.2);
-  gP(new THREE.BoxGeometry(0.04, 0.04, 0.08), mSteel, 0, 0.065, -0.05, mRifle);
+  gP(new THREE.BoxGeometry(0.068, 0.088, 0.5), mDark, 0, 0, -0.1, mRifle);
+  gP(new THREE.BoxGeometry(0.058, 0.065, 0.22), mSteel, 0, 0.005, -0.34, mRifle);
+  gP(new THREE.CylinderGeometry(0.016, 0.016, 0.32, 8), mSteel, 0, 0.012, -0.46, mRifle, Math.PI / 2);
+  const rifleMag = gP(new THREE.BoxGeometry(0.044, 0.16, 0.075), mDark, 0, -0.12, -0.11, mRifle, 0.2);
+  rifleMag.userData.baseY = -0.12;
+  const rifleBolt = gP(new THREE.BoxGeometry(0.032, 0.024, 0.06), mSteel, -0.036, 0.035, -0.02, mRifle);
+  rifleBolt.userData.baseZ = -0.02;
+  gP(new THREE.BoxGeometry(0.056, 0.16, 0.078), mWood, 0, -0.11, 0.08, mRifle, -0.2);
+  gP(new THREE.BoxGeometry(0.05, 0.11, 0.18), mWood, 0, -0.02, 0.22, mRifle);
+  gP(new THREE.BoxGeometry(0.038, 0.042, 0.09), mSteel, 0, 0.065, -0.05, mRifle);
   gP(new THREE.BoxGeometry(0.015, 0.015, 0.01), new THREE.MeshBasicMaterial({ color: 0xff3333 }), 0, 0.07, -0.06, mRifle);
 
-  // 1: Double-Barrel Shotgun
+  // 1: Double-Barrel Shotgun (hinged break-action)
   const mShot = new THREE.Group();
-  gP(new THREE.BoxGeometry(0.085, 0.08, 0.34), mWood, 0, -0.02, 0.02, mShot);
-  gP(new THREE.CylinderGeometry(0.022, 0.022, 0.46, 8), mSteel, -0.024, 0.025, -0.28, mShot, Math.PI / 2);
-  gP(new THREE.CylinderGeometry(0.022, 0.022, 0.46, 8), mSteel, 0.024, 0.025, -0.28, mShot, Math.PI / 2);
-  gP(new THREE.BoxGeometry(0.07, 0.05, 0.18), mWood, 0, -0.03, -0.2, mShot);
-  gP(new THREE.BoxGeometry(0.07, 0.15, 0.09), mWood, 0, -0.11, 0.14, mShot, -0.35);
+  gP(new THREE.BoxGeometry(0.082, 0.078, 0.22), mWood, 0, -0.02, 0.08, mShot);
+  gP(new THREE.BoxGeometry(0.068, 0.15, 0.09), mWood, 0, -0.11, 0.15, mShot, -0.35);
+  const shotHinge = new THREE.Group();
+  shotHinge.position.set(0, -0.01, -0.03);
+  mShot.add(shotHinge);
+  gP(new THREE.CylinderGeometry(0.022, 0.022, 0.48, 8), mSteel, -0.024, 0.03, -0.25, shotHinge, Math.PI / 2);
+  gP(new THREE.CylinderGeometry(0.022, 0.022, 0.48, 8), mSteel, 0.024, 0.03, -0.25, shotHinge, Math.PI / 2);
+  gP(new THREE.BoxGeometry(0.07, 0.05, 0.2), mWood, 0, -0.02, -0.16, shotHinge);
 
-  // 2: Railgun
-  const mRail = new THREE.Group();
+  // 3: Sniper Rifle (with high-zoom scope & 2-round mag)
+  const mSniper = new THREE.Group();
   const mBlue = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.4 });
-  gP(new THREE.BoxGeometry(0.08, 0.1, 0.45), mBlue, 0, 0, -0.06, mRail);
-  gP(new THREE.BoxGeometry(0.025, 0.03, 0.58), mSteel, -0.032, 0.02, -0.32, mRail);
-  gP(new THREE.BoxGeometry(0.025, 0.03, 0.58), mSteel, 0.032, 0.02, -0.32, mRail);
-  gP(new THREE.BoxGeometry(0.02, 0.022, 0.54), mCyan, 0, 0.02, -0.3, mRail);
-  for (const z of [-0.22, -0.36, -0.5]) gP(new THREE.TorusGeometry(0.042, 0.008, 6, 12), mCyan, 0, 0.02, z, mRail);
-  gP(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 8), mDark, 0, 0.08, -0.05, mRail, Math.PI / 2);
-  gP(new THREE.BoxGeometry(0.06, 0.16, 0.08), mDark, 0, -0.12, 0.08, mRail, -0.15);
+  gP(new THREE.BoxGeometry(0.068, 0.085, 0.48), mBlue, 0, 0, -0.06, mSniper);
+  gP(new THREE.CylinderGeometry(0.015, 0.018, 0.56, 8), mSteel, 0, 0.015, -0.52, mSniper, Math.PI / 2);
+  const sniperMag = gP(new THREE.BoxGeometry(0.042, 0.09, 0.085), mDark, 0, -0.075, -0.08, mSniper);
+  sniperMag.userData.baseY = -0.075;
+  const sniperBolt = gP(new THREE.BoxGeometry(0.045, 0.024, 0.05), mSteel, 0.035, 0.035, 0.02, mSniper);
+  sniperBolt.userData.baseZ = 0.02;
+  gP(new THREE.CylinderGeometry(0.026, 0.022, 0.24, 10), mDark, 0, 0.085, -0.06, mSniper, Math.PI / 2);
+  gP(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 10), mCyan, 0, 0.085, -0.18, mSniper, Math.PI / 2);
+  gP(new THREE.BoxGeometry(0.055, 0.15, 0.075), mDark, 0, -0.11, 0.08, mSniper, -0.15);
+  gP(new THREE.BoxGeometry(0.05, 0.11, 0.2), mDark, 0, -0.02, 0.24, mSniper);
 
-  // 3: Rocket Launcher
+  // 4: Rocket Launcher
   const mRock = new THREE.Group();
   gP(new THREE.CylinderGeometry(0.075, 0.075, 0.68, 12), mOlive, 0, 0.02, -0.18, mRock, Math.PI / 2);
-  gP(new THREE.CylinderGeometry(0.09, 0.075, 0.12, 12), mDark, 0, 0.02, -0.54, mRock, Math.PI / 2);
+  const rockMag = gP(new THREE.CylinderGeometry(0.09, 0.075, 0.12, 12), mDark, 0, 0.02, -0.54, mRock, Math.PI / 2);
+  rockMag.userData.baseY = 0.02;
   gP(new THREE.CylinderGeometry(0.078, 0.078, 0.05, 12), mGold, 0, 0.02, -0.42, mRock, Math.PI / 2);
   gP(new THREE.BoxGeometry(0.04, 0.06, 0.12), mDark, -0.08, 0.05, -0.12, mRock);
   gP(new THREE.BoxGeometry(0.06, 0.16, 0.08), mDark, 0, -0.11, 0.06, mRock);
 
-  const wepModels = (G.wepModels = [mRifle, mShot, mRail, mRock]);
+  // Melee: Combat Knife
+  const mKnife = (G.knifeModel = new THREE.Group());
+  gP(new THREE.BoxGeometry(0.032, 0.11, 0.036), mDark, 0, -0.06, 0.02, mKnife, -0.2);
+  gP(new THREE.BoxGeometry(0.055, 0.018, 0.06), mSteel, 0, 0.0, 0.0, mKnife);
+  gP(new THREE.BoxGeometry(0.012, 0.18, 0.042), mSteel, 0, 0.095, -0.01, mKnife, 0.12);
+  gP(new THREE.BoxGeometry(0.008, 0.06, 0.026), mSteel, 0, 0.19, -0.025, mKnife, 0.35);
+  mKnife.position.set(0.02, -0.04, 0.06);
+  mKnife.visible = false;
+  gun.add(mKnife);
+
+  const wepModels = (G.wepModels = [mPistol, mRifle, mShot, mSniper, mRock]);
+  G.wepParts = [
+    { mag: pistolMag, bolt: pistolBolt },
+    { mag: rifleMag, bolt: rifleBolt },
+    { hinge: shotHinge },
+    { mag: sniperMag, bolt: sniperBolt },
+    { mag: rockMag }
+  ];
   wepModels.forEach((m, i) => { m.visible = i === 0; gun.add(m); });
   const flash = (G.flash = new THREE.Mesh(new THREE.SphereGeometry(0.07), new THREE.MeshBasicMaterial({ color: 0xffcc44 })));
   flash.position.z = -0.58; flash.visible = false;
@@ -62,10 +101,11 @@
   cam.add(gun);
 
   const WEPS = (G.WEPS = [
-    { name: 'Rifle', mag: 30, res: 120, rate: 0.11, dmg: 25, pellets: 1, spread: 0.008, rel: 1.2, fov: 48, len: 0.5, tr: 0xffee88, kick: 0.02 },
-    { name: 'Shotgun', mag: 8, res: 32, rate: 0.65, dmg: 14, pellets: 8, spread: 0.065, rel: 1.5, fov: 58, len: 0.42, tr: 0xffaa44, kick: 0.055 },
-    { name: 'Railgun', mag: 5, res: 20, rate: 0.95, dmg: 90, pellets: 1, spread: 0, rel: 1.7, fov: 36, len: 0.72, tr: 0x38bdf8, pierce: true, kick: 0.04 },
-    { name: 'Rocket', mag: 4, res: 16, rate: 0.85, dmg: 110, pellets: 1, spread: 0, rel: 1.8, fov: 52, len: 0.56, rocket: true, kick: 0.05 }
+    { name: 'Pistol', mag: 12, res: 60, rate: 0.16, dmg: 24, pellets: 1, spread: 0.012, rel: 1.0, fov: 62, len: 0.25, tr: 0xffee88, kick: 0.025, shell: true, semi: true },
+    { name: 'Rifle', mag: 24, res: 48, rate: 0.11, dmg: 22, pellets: 1, spread: 0.01, rel: 1.35, fov: 50, len: 0.52, tr: 0xffee88, kick: 0.022, shell: true },
+    { name: 'Shotgun', mag: 6, res: 18, rate: 0.68, dmg: 14, pellets: 8, spread: 0.065, rel: 1.5, fov: 58, len: 0.44, tr: 0xffaa44, kick: 0.055, shell: true },
+    { name: 'Sniper', mag: 2, res: 6, rate: 1.1, dmg: 115, pellets: 1, spread: 0.0005, rel: 1.85, fov: 22, len: 0.8, tr: 0x38bdf8, pierce: true, scope: true, kick: 0.065 },
+    { name: 'Rocket', mag: 3, res: 6, rate: 0.9, dmg: 115, pellets: 1, spread: 0, rel: 1.85, fov: 52, len: 0.56, rocket: true, kick: 0.055 }
   ]);
 
   // Pooled tracer lines (ring buffer of 28) to avoid per-shot BufferGeometry/Material allocation
@@ -108,6 +148,8 @@
   }
   let spCur = 0;
 
+  G.spawnTracer = spawnTracer;
+
   function spawnSparks(pt, count = 5) {
     for (let i = 0; i < count; i++) {
       const s = spPool[spCur];
@@ -118,6 +160,31 @@
       s.vx = R(-3.5, 3.5); s.vy = R(1.2, 4.8); s.vz = R(-3.5, 3.5);
       s.t = 0.24;
     }
+  }
+
+  // Pooled brass shell casings (ring buffer of 16)
+  const shPool = [];
+  const shGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.042, 6);
+  const shMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.7 });
+  for (let i = 0; i < 16; i++) {
+    const m = new THREE.Mesh(shGeo, shMat);
+    m.visible = false;
+    scene.add(m);
+    shPool.push({ m, vx: 0, vy: 0, vz: 0, rx: 0, rz: 0, t: 0 });
+  }
+  let shCur = 0;
+
+  function ejectShell() {
+    const s = shPool[shCur];
+    shCur = (shCur + 1) % shPool.length;
+    s.m.position.copy(cam.localToWorld(tA.set(0.28, -0.16, -0.46)));
+    const right = V(1, 0, 0).applyEuler(cam.rotation);
+    s.vx = right.x * R(1.8, 2.8) + R(-0.3, 0.3);
+    s.vy = R(1.6, 2.6);
+    s.vz = right.z * R(1.8, 2.8) + R(-0.3, 0.3);
+    s.rx = R(8, 16); s.rz = R(8, 16);
+    s.t = 0.65;
+    s.m.visible = true;
   }
 
   G.updateTracers = dt => {
@@ -139,44 +206,179 @@
       s.m.position.z += s.vz * dt;
       s.m.scale.setScalar(s.t / 0.24);
     }
+    for (let i = 0; i < shPool.length; i++) {
+      const s = shPool[i];
+      if (!s.m.visible) continue;
+      s.t -= dt;
+      if (s.t <= 0) { s.m.visible = false; continue; }
+      s.vy -= 14 * dt;
+      s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt;
+      s.m.rotation.x += s.rx * dt; s.m.rotation.z += s.rz * dt;
+    }
   };
 
   const ray = (G.ray = new THREE.Raycaster());
   const rgeo = new THREE.SphereGeometry(0.22, 10, 8);
   const rm = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
-  G.renderWepHud = () => {
-    $('wep').innerHTML = WEPS.map((w, i) => `<div class="wslot${i === G.wIdx ? ' on' : ''}" data-i="${i}">${i + 1} ${w.name} (${G.wState[i].ammo}/${G.wState[i].res})</div>`).join('');
-    $('wep').querySelectorAll('.wslot').forEach(el => {
-      const pick = e => { e.stopPropagation(); if (G.playing) G.selWep(+el.dataset.i); };
-      el.onclick = pick;
-      el.ontouchstart = e => { e.preventDefault(); pick(e); };
-    });
+  const WEP_RULES = { all: [0, 1, 2, 3, 4], pistol: [0], rifle: [1], shotgun: [2], sniper: [3], rocket: [4] };
+  G.allowedWeps = () => {
+    if (G.net && G.net.active) return WEP_RULES[(G.net.opts && G.net.opts.wepRule) || 'all'] || WEP_RULES.all;
+    return (G.slots || [0, -1]).filter(i => i >= 0);
   };
 
-  G.selWep = i => {
-    if (i < 0 || i >= WEPS.length || i === G.wIdx) return;
+  G.slots = [0, -1];
+  G.slotIdx = 0;
+  G.knifeOut = false;
+  G.knifeSwingT = 0;
+
+  G.selKnife = () => {
+    G.knifeOut = true; G.reloadT = 0; G.ads = false;
+    G.resetWepParts();
+    wepModels.forEach(m => { m.visible = false; });
+    mKnife.visible = true;
+    G.renderWepHud();
+  };
+
+  G.selSlot = s => {
+    if (s < 0 || s > 1 || !G.slots || G.slots[s] < 0) return;
+    G.knifeOut = false; mKnife.visible = false;
+    G.slotIdx = s;
+    const i = G.slots[s];
+    if (i === G.wIdx && wepModels[i].visible) { G.renderWepHud(); return; }
     G.wIdx = i; G.reloadT = 0;
+    G.resetWepParts();
     wepModels.forEach((m, idx) => { m.visible = idx === i; });
     flash.position.z = -WEPS[i].len - 0.08;
     G.renderWepHud();
   };
 
+  G.swapWeapon = crate => {
+    if (!crate || !crate.d || crate.d.type !== 'wep') return;
+    const newIdx = crate.d.wIdx;
+    const wNew = WEPS[newIdx];
+    const oldIdx = G.slots[G.slotIdx];
+    const oldAmmo = G.wState[oldIdx].ammo, oldRes = G.wState[oldIdx].res;
+    G.wState[newIdx].ammo = crate.d.ammo !== undefined ? crate.d.ammo : wNew.mag;
+    G.wState[newIdx].res = crate.d.res !== undefined ? crate.d.res : wNew.res;
+    G.slots[G.slotIdx] = newIdx;
+    crate.d = { type: 'wep', wIdx: oldIdx, ammo: oldAmmo, res: oldRes };
+    crate.t = -12; // keep dropped gun on ground for 30s
+    if (G.refreshPickup) G.refreshPickup(crate);
+    G.selSlot(G.slotIdx);
+    G.snd.reload(0.5);
+    G.say(`Swapped to ${wNew.name}!`, 1.4);
+  };
+
+  let hmTimer = 0;
+  G.showHitMarker = (isKill, isHead) => {
+    const hm = $('hitmark');
+    if (!hm) return;
+    hm.className = isKill ? 'kill' : isHead ? 'head' : 'on';
+    clearTimeout(hmTimer);
+    hmTimer = setTimeout(() => { hm.className = ''; }, 110);
+  };
+
+  const WEP_ICONS = [
+    '<svg class="wico" viewBox="0 0 28 14"><path d="M4 3h18v4H12l-2 5H6l1.5-5H4z" fill="currentColor"/></svg>',
+    '<svg class="wico" viewBox="0 0 28 14"><path d="M2 5h22v2.5H16l-1 4h-2.5l.5-4H8l-2 4H3l1-4H2z" fill="currentColor"/></svg>',
+    '<svg class="wico" viewBox="0 0 28 14"><path d="M2 5h23v2.5H10l-3 4H4l2-4H2z" fill="currentColor"/></svg>',
+    '<svg class="wico" viewBox="0 0 28 14"><path d="M1 6h25v2H15l-1 4h-2l.5-4H7l-2 3H3l1-3H1zm9-3h7v2h-7z" fill="currentColor"/></svg>',
+    '<svg class="wico" viewBox="0 0 28 14"><path d="M2 4h20l3 2.5-3 2.5H2v-2h4v3H4V7H2z" fill="currentColor"/></svg>',
+    '<svg class="wico" viewBox="0 0 28 14"><path d="M4 10l6-6 2 2-6 6zm8-8l11-1-3 7-6-4z" fill="currentColor"/></svg>'
+  ];
+
+  G.renderWepHud = () => {
+    const netInf = G.net && G.net.active;
+    const slots = G.slots || [0, -1];
+    $('wep').innerHTML = slots.map((wIdx, s) => {
+      if (wIdx < 0) return `<div class="wslot" style="opacity:0.4">${s + 1} [Empty]</div>`;
+      const w = WEPS[wIdx], ws = G.wState[wIdx];
+      return `<div class="wslot${!G.knifeOut && s === G.slotIdx ? ' on' : ''}" data-s="${s}">${s + 1} ${WEP_ICONS[wIdx]}${w.name} (${ws.ammo}/${netInf ? '∞' : ws.res})</div>`;
+    }).join('') + `<div class="wslot${G.knifeOut ? ' on' : ''}" data-s="knife">3 ${WEP_ICONS[5]}Knife</div>`;
+    $('wep').querySelectorAll('.wslot[data-s]').forEach(el => {
+      const pick = e => {
+        e.stopPropagation();
+        if (!G.playing) return;
+        if (el.dataset.s === 'knife') G.selKnife();
+        else G.selSlot(+el.dataset.s);
+      };
+      el.onclick = pick;
+      el.ontouchstart = e => { e.preventDefault(); pick(e); };
+    });
+  };
+
+  G.resetWepParts = () => {
+    G.wepParts.forEach(p => {
+      if (p.mag) { p.mag.position.y = p.mag.userData.baseY; p.mag.visible = true; }
+      if (p.bolt) p.bolt.position.z = p.bolt.userData.baseZ;
+      if (p.hinge) p.hinge.rotation.x = 0;
+    });
+  };
+
+  G.selWep = i => {
+    const s = (G.slots || [0, -1]).indexOf(i);
+    if (s >= 0) G.selSlot(s);
+  };
+
   G.reload = () => {
+    if (G.knifeOut) return;
     const w = WEPS[G.wIdx], ws = G.wState[G.wIdx];
-    if (G.reloadT > 0 || ws.ammo === w.mag || ws.res <= 0) return;
+    const inf = G.net && G.net.active;
+    if (G.reloadT > 0 || ws.ammo === w.mag || (!inf && ws.res <= 0)) return;
     G.relDur = w.rel / G.rateMul;
     G.reloadT = G.relDur;
-    G.snd.reload();
+    G.snd.reload(G.relDur);
+  };
+
+  G.melee = () => {
+    if (G.dead || (G.meleeT || 0) > 0) return;
+    G.meleeT = 0.48;
+    G.knifeSwingT = 0.32;
+    G.kick = -1.2;
+    wepModels.forEach(m => { m.visible = false; });
+    mKnife.visible = true;
+    G.snd.step(null, 0.35);
+    const fwd = V(0, 0, -1).applyEuler(cam.rotation).normalize();
+    let hitAny = false;
+    for (let i = G.E.length - 1; i >= 0; i--) {
+      const e = G.E[i], ep = e.g.position;
+      tA.set(ep.x - cam.position.x, (ep.y + 1) - cam.position.y, ep.z - cam.position.z);
+      const dist = tA.length();
+      if (dist < 3.4 && tA.normalize().dot(fwd) > 0.35) {
+        e.hp -= 45 * G.dmgMul;
+        e.hitT = 0.14;
+        ep.x += fwd.x * 1.4; ep.z += fwd.z * 1.4;
+        G.snd.hit(ep, false);
+        G.showHitMarker(e.hp <= 0, false);
+        if (e.hp <= 0) G.kill(e, false, true);
+        hitAny = true;
+      }
+    }
+    if (!hitAny && G.net && G.net.active) {
+      for (const r of G.net.remotes.values()) {
+        if (r.dead) continue;
+        tA.set(r.g.position.x - cam.position.x, (r.g.position.y + 1) - cam.position.y, r.g.position.z - cam.position.z);
+        if (tA.length() < 3.2 && tA.normalize().dot(fwd) > 0.35) {
+          G.net.sendHit(r.id, 45 * G.dmgMul, false, 0);
+          G.snd.hit(r.g.position, false);
+          G.showHitMarker(false, false);
+        }
+      }
+    }
   };
 
   G.shoot = () => {
     const w = WEPS[G.wIdx], ws = G.wState[G.wIdx];
+    if (w.semi) G.semiLock = true;
     if (G.overT <= 0) ws.ammo--;
     G.fireT = w.rate / G.rateMul / (G.overT > 0 ? 1.6 : 1);
     G.kick = 1;
-    G.pitch = clamp(G.pitch + w.kick * (G.ads ? 0.6 : 1), -1.5, 1.5);
+    const rk = w.kick * (G.ads ? 0.55 : 1);
+    G.recoilPitch = Math.min(0.32, (G.recoilPitch || 0) + rk);
+    G.pitch = clamp(G.pitch + rk, -1.5, 1.5);
     G.snd.shot(); flash.visible = true; muzzle.intensity = 4;
+    if (w.shell) ejectShell();
 
     if (w.rocket) {
       const dir = V(0, 0, -1).applyEuler(cam.rotation).normalize();
@@ -189,7 +391,7 @@
       return;
     }
 
-    const sp = w.spread * (G.ads ? 0.45 : 1);
+    const sp = w.scope && !G.ads ? 0.028 : w.spread * (G.ads ? (w.pellets > 1 ? 0.65 : 0.28) : 1.45);
     const start = cam.localToWorld(tB.set(G.ads ? 0 : 0.25, -0.2, -0.9));
     for (let p = 0; p < w.pellets; p++) {
       ray.setFromCamera({ x: R(-sp, sp), y: R(-sp, sp) }, cam);
@@ -197,18 +399,24 @@
       const hits = ray.intersectObjects(G.hitTargets), h = hits[0];
       const end = h ? h.point : ray.ray.at(80, tA);
       spawnTracer(start, end, w.tr, w.pierce ? 0.14 : 0.06);
+      if (G.net && G.net.active) G.net.sendShoot(start.x, start.y, start.z, end.x, end.y, end.z, G.wIdx);
 
       const toProcess = w.pierce ? hits : (h ? [h] : []);
       for (let k = 0; k < toProcess.length; k++) {
         const hit = toProcess[k], u = hit.object.userData;
         if (u && u.barrel) { spawnSparks(hit.point, 7); G.popBarrel(u.barrel); if (!w.pierce) break; }
-        else if (u && u.e) {
+        else if (u && u.destructible) { spawnSparks(hit.point, 5); G.damageBarricade(u.destructible, w.dmg * G.dmgMul); if (!w.pierce) break; }
+        else if (u && u.peerId) {
+          G.net.sendHit(u.peerId, w.dmg * G.dmgMul * u.mult, u.head, G.wIdx);
+          G.snd.hit(hit.point, u.head);
+          G.showHitMarker(false, u.head);
+          if (!w.pierce) break;
+        } else if (u && u.e) {
           const e = u.e;
           e.hp -= w.dmg * G.dmgMul * u.mult;
           e.hitT = 0.1;
           G.snd.hit(e.g.position, u.head);
-          $('cross').style.borderColor = '#f33';
-          setTimeout(() => ($('cross').style.borderColor = ''), 90);
+          G.showHitMarker(e.hp <= 0, u.head);
           if (e.hp <= 0) G.kill(e, u.head);
         } else {
           spawnSparks(hit.point, w.pellets > 1 ? 2 : 5);

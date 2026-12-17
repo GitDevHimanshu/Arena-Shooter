@@ -103,7 +103,18 @@
     boom(p) { A(() => noise(0.8, { p, v: 0.8, f: 600 })); },
     die(p) { A(() => tone(200, 0.5, { p, type: 'sawtooth', v: 0.15, sl: -150, lp: 600 })); },
     hit(p, h) { A(() => tone(h ? 1100 : 450, 0.05, { p, v: 0.1 })); },
+    kill(h) { A(() => { tone(h ? 1046 : 784, 0.07, { type: 'triangle', v: 0.22 }); tone(h ? 1568 : 1175, 0.14, { type: 'triangle', v: 0.22, t: ac.currentTime + 0.06 }); }); },
+    death() { A(() => { noise(0.28, { v: 0.45, f: 420 }); tone(130, 0.55, { type: 'sawtooth', v: 0.28, sl: -95, lp: 450 }); }); },
     hurt() { A(() => tone(90, 0.25, { type: 'sawtooth', v: 0.2, sl: -40 })); },
-    reload() { A(() => { tone(300, 0.05, { v: 0.08 }); tone(500, 0.05, { v: 0.08, t: ac.currentTime + 0.9 }); }); }
+    reload(dur = 1.2) {
+      A(() => {
+        const t = ac.currentTime;
+        tone(420, 0.04, { v: 0.09, t });
+        noise(0.05, { v: 0.08, f: 1800, t: t + 0.02 });
+        tone(190, 0.06, { type: 'triangle', v: 0.14, sl: 110, t: t + dur * 0.55 });
+        tone(620, 0.035, { v: 0.09, t: t + dur * 0.80 });
+        tone(880, 0.045, { v: 0.1, t: t + dur * 0.86 });
+      });
+    }
   };
 })();

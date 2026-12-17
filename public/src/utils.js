@@ -47,6 +47,11 @@
         for (let j = 0; j < parts.length; j++) out.push(parts[j]);
       }
     }
+    if (G.net && G.net.remotes) {
+      for (const r of G.net.remotes.values()) {
+        for (let j = 0; j < r.parts.length; j++) out.push(r.parts[j]);
+      }
+    }
     return out;
   };
 
@@ -64,7 +69,7 @@
   G.resolve = (p, r, feetY = 0) => {
     for (let i = 0; i < G.cols.length; i++) {
       const c = G.cols[i];
-      if (feetY >= c.h - 0.45) continue;
+      if (feetY >= c.h - 0.45 || (c.y0 && feetY + 1.7 <= c.y0)) continue;
       const cx = G.clamp(p.x, c.x0, c.x1), cz = G.clamp(p.z, c.z0, c.z1);
       const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
       if (d < r) {
@@ -80,7 +85,7 @@
     const invX = dx !== 0 ? 1 / dx : 1e9, invZ = dz !== 0 ? 1 / dz : 1e9;
     for (let i = 0; i < G.cols.length; i++) {
       const c = G.cols[i];
-      if (c.h < 1.45) continue;
+      if (c.h < 1.45 || (c.y0 && c.y0 > 1.7)) continue;
       const tx1 = (c.x0 - x0) * invX, tx2 = (c.x1 - x0) * invX;
       let tmin = Math.min(tx1, tx2), tmax = Math.max(tx1, tx2);
       const tz1 = (c.z0 - z0) * invZ, tz2 = (c.z1 - z0) * invZ;

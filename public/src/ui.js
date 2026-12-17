@@ -53,6 +53,7 @@
   function startPlay() {
     G.initAudio();
     if (G.dead) G.reset();
+    else if (!G.playing && G.wave === 0 && G.score === 0 && !G.net.active) cam.position.set(0, 1.7, G.map === 'ruins' ? 24 : 0);
     if (isTouchMode()) {
       enterFullscreen();
       G.playing = true; menu.style.display = 'none'; G.resumeAudio(true); G.updateTouchUi();
@@ -67,6 +68,8 @@
       $('title').textContent = 'PAUSED';
       $('sub').textContent = 'Game paused.';
       $('playBtn').textContent = '▶ RESUME';
+      $('multiBtn').style.display = 'none';
+      $('quitBtn').style.display = 'inline-block';
       menu.style.display = 'flex';
     }
     G.updateTouchUi();
@@ -117,9 +120,28 @@
   }
   $('shopClose').onclick = () => toggleShop();
 
+  let soloOpen = false, pendingJoinCode = '';
+  function hasCallsign() { return !!(G.authToken && G.authName); }
+  function requireCallsign() {
+    if (hasCallsign()) return true;
+    $('subStatus').textContent = 'Set your Callsign & 4-digit PIN first to play Multiplayer.';
+    if ($('aName')) $('aName').focus();
+    return false;
+  }
+
+  function toggleSolo(show) {
+    soloOpen = show !== undefined ? show : !soloOpen;
+    $('soloModal').style.display = soloOpen ? 'flex' : 'none';
+    menu.style.display = soloOpen ? 'none' : 'flex';
+  }
+  $('soloClose').onclick = () => toggleSolo(false);
+  $('soloPlayBtn').onclick = () => { $('soloModal').style.display = 'none'; soloOpen = false; startPlay(); };
+  $('multiBtn').onclick = e => { e.stopPropagation(); toggleLan(true); };
+
   function renderOpts() {
     $('modeSel').innerHTML = Object.entries(G.MODES).map(([k, v]) => `<button class="mopt${G.mode === k ? ' on' : ''}" data-mode="${k}">${v.label}</button>`).join('');
     $('diffSel').innerHTML = Object.entries(G.DIFFS).map(([k, v]) => `<button class="mopt${G.diff === k ? ' on' : ''}" data-diff="${k}">${v.label}</button>`).join('');
+    if ($('title').textContent === 'ARENA SHOOTER') $('sub').textContent = 'Overgrown Ruins';
     $('modeSel').querySelectorAll('.mopt').forEach(b => {
       b.onclick = e => {
         e.stopPropagation();
@@ -140,6 +162,11 @@
     });
   }
   renderOpts();
+  $('ctrlBtn').onclick = e => {
+    e.stopPropagation();
+    const p = $('ctrlPop');
+    p.style.display = p.style.display === 'flex' ? 'none' : 'flex';
+  };
 
   const lbEl = $('lb');
   let lbOpen = false, lbMode = G.mode;
@@ -232,7 +259,8 @@
     const bar = $('authBar'), warn = $('authWarn');
     if (G.authToken && G.authName) {
       warn.style.display = 'none';
-      bar.innerHTML = `<span style="color:#94a3b8;font-size:14px">Callsign: <b style="color:#fff">${esc(G.authName)}</b></span><button id="authOut" class="mbtn" style="padding:6px 12px;font-size:13px">Switch</button>`;
+      bar.className = 'authbar signed';
+      bar.innerHTML = `<div class="auth-user"><span class="dot"></span><span>${esc(G.authName)}</span><small>• Ready</small></div><button id="authOut" class="authsw">Switch</button>`;
       $('authOut').onclick = e => {
         e.stopPropagation();
         G.authToken = ''; G.authName = '';
@@ -240,8 +268,9 @@
         renderAuth();
       };
     } else {
-      warn.style.display = 'block';
-      bar.innerHTML = `<input id="aName" type="text" maxlength="16" placeholder="Callsign" value="${esc(G.authName)}"><input id="aPin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN"><button id="authBtn" class="mbtn" style="padding:8px 14px;font-size:14px">Claim / Login</button><div id="authMsg">${esc(msg)}</div>`;
+      warn.style.display = 'flex';
+      bar.className = 'authbar';
+      bar.innerHTML = `<input id="aName" type="text" maxlength="16" placeholder="Callsign" value="${esc(G.authName)}"><input id="aPin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN"><button id="authBtn" class="authgo">Set / Login</button><div id="authMsg">${esc(msg)}</div>`;
       $('aName').onclick = e => e.stopPropagation();
       $('aPin').onclick = e => e.stopPropagation();
       $('authBtn').onclick = async e => {
@@ -260,7 +289,11 @@
           localStorage.setItem('arena_token', d.token);
           localStorage.setItem('arena_name', d.name);
           renderAuth();
-          if (G.pendingSubmit && G.score > 0) G.submitScore();
+          $('subStatus').textContent = '';
+          if (pendingJoinCode) {
+            const c = pendingJoinCode; pendingJoinCode = '';
+            toggleLan(true); $('lanCodeIn').value = c; G.net.join(c);
+          } else if (G.pendingSubmit && G.score > 0) G.submitScore();
         } catch {
           $('authMsg').textContent = 'Server offline';
         }
@@ -269,18 +302,203 @@
   }
   renderAuth();
 
-  $('playBtn').onclick = () => startPlay();
+  // LAN / Nearby P2P FFA Lobby
+  const lanEl = $('lan');
+  let lanOpen = false, lanBaseUrl = location.origin;
+
+  const WEP_LABELS = { all: 'All Weapons', pistol: 'Pistols Only', rifle: 'Rifles Only', shotgun: 'Shotguns Only', sniper: 'Snipers Only', rocket: 'Rockets Only' };
+
+  G.addKillFeed = (attacker, wep, victim, hs) => {
+    const kf = $('killfeed');
+    if (!kf) return;
+    const item = document.createElement('div');
+    item.className = 'kf-item' + (hs ? ' hs' : '');
+    item.innerHTML = `<b>${esc(attacker)}</b><span class="kf-wep">[${esc(wep)}${hs ? ' ⚡' : ''}]</span><b>${esc(victim)}</b>`;
+    kf.prepend(item);
+    while (kf.children.length > 5) kf.lastChild.remove();
+    setTimeout(() => item.remove(), 4500);
+  };
+
+  function renderLan() {
+    const net = G.net;
+    $('lanPre').style.display = net.inLobby ? 'none' : 'grid';
+    $('lanRoom').style.display = net.inLobby ? 'block' : 'none';
+    if (!net.inLobby) return;
+    $('lanRole').textContent = net.isHost ? 'HOSTING ROOM' : 'JOINED ROOM';
+    $('lanCodeOut').textContent = net.code;
+    $('lanStartBtn').style.display = net.isHost ? 'inline-block' : 'none';
+    $('lanShare').style.display = net.isHost ? 'flex' : 'none';
+    $('lanOpts').style.display = net.isHost ? 'block' : 'none';
+    $('lanOptSum').style.display = net.isHost ? 'none' : 'block';
+    $('lanWepPick').style.display = (net.opts.wepRule || 'all') === 'all' ? 'flex' : 'none';
+    $('lanPrimWep').value = String(net.prefPrimary ?? 1);
+    if (net.isHost) {
+      $('lanLinkOut').value = `${lanBaseUrl}/?join=${net.code}`;
+      $('optKills').value = String(net.opts.killLimit);
+      $('optTime').value = String(net.opts.timeLimit);
+      $('optWeps').value = net.opts.wepRule || 'all';
+    } else {
+      const kl = net.opts.killLimit > 0 ? `${net.opts.killLimit} Kills` : 'Unlimited Kills';
+      const tl = net.opts.timeLimit > 0 ? `${Math.round(net.opts.timeLimit / 60)} Min` : 'No Time Limit';
+      const wl = WEP_LABELS[net.opts.wepRule || 'all'] || 'All Weapons';
+      $('lanOptSum').textContent = `Match Rules: ${kl}  •  ${tl}  •  ${wl}`;
+    }
+    if (net.isHost) {
+      const rows = [...net.roster.values()].map(p => {
+        const dc = net.dcs.get(p.id);
+        const st = p.id === net.id ? 'Host' : (dc && dc.readyState === 'open' ? (dc.isRelay ? '✓ LAN Relay' : '✓ P2P Ready') : 'Connecting...');
+        return `<div style="padding:3px 0">${esc(p.name)} <span style="color:#38bdf8;font-size:12px">(${st})</span></div>`;
+      });
+      $('lanPeers').innerHTML = `<div style="color:#94a3b8;font-size:12px;margin-bottom:4px">Players (${rows.length}/6)</div>` + rows.join('');
+    } else {
+      const dc = net.dcs.values().next().value;
+      const ready = dc && dc.readyState === 'open';
+      $('lanPeers').innerHTML = ready
+        ? '<span style="color:#22c55e">✓ Connected to Host! Waiting for Host to start...</span>'
+        : '<span style="color:#fbbf24">Connecting P2P to Host...</span>';
+    }
+  }
+
+  function toggleLan(show) {
+    const next = show !== undefined ? show : !lanOpen;
+    if (next && !requireCallsign()) return;
+    lanOpen = next;
+    if (lanOpen) {
+      menu.style.display = 'none';
+      lanEl.style.display = 'flex';
+      $('lanMsg').textContent = '';
+      fetch('/api/lan-info').then(r => r.json()).then(d => {
+        if (d.urls && d.urls.length) lanBaseUrl = d.urls[0];
+        $('lanUrl').textContent = d.urls && d.urls.length
+          ? `Same Wi-Fi / Hotspot URL: ${d.urls[0]}`
+          : 'Connect all devices to the same Wi-Fi or mobile hotspot.';
+        renderLan();
+      }).catch(() => {});
+      renderLan();
+    } else {
+      lanEl.style.display = 'none';
+      menu.style.display = 'flex';
+    }
+  }
+
+  $('lanClose').onclick = () => toggleLan(false);
+  $('lanHostBtn').onclick = () => { $('lanMsg').textContent = ''; G.net.host(); };
+  $('lanCopyBtn').onclick = () => {
+    const inp = $('lanLinkOut');
+    inp.select();
+    navigator.clipboard?.writeText(inp.value).catch(() => document.execCommand('copy'));
+    $('lanCopyBtn').textContent = 'Copied!';
+    setTimeout(() => { $('lanCopyBtn').textContent = 'Copy Link'; }, 1500);
+  };
+  $('lanJoinBtn').onclick = () => {
+    const c = $('lanCodeIn').value.trim().toUpperCase();
+    if (c.length !== 4) { $('lanMsg').textContent = 'Enter 4-character room code'; return; }
+    $('lanMsg').textContent = '';
+    G.net.join(c);
+  };
+
+  // Auto-open & join if opened via ?join=CODE invite link
+  const joinParam = new URLSearchParams(location.search).get('join');
+  if (joinParam && /^[A-Z0-9]{4}$/i.test(joinParam.trim())) {
+    const code = joinParam.trim().toUpperCase();
+    if (hasCallsign()) {
+      toggleLan(true);
+      $('lanCodeIn').value = code;
+      G.net.join(code);
+    } else {
+      pendingJoinCode = code;
+      $('subStatus').textContent = `Set your Callsign & PIN to join room ${code}.`;
+    }
+  }
+  const pushLanOpts = () => {
+    G.net.setOpts({
+      killLimit: +$('optKills').value,
+      timeLimit: +$('optTime').value,
+      wepRule: $('optWeps').value
+    });
+  };
+  $('optKills').onchange = pushLanOpts;
+  $('optTime').onchange = pushLanOpts;
+  $('optWeps').onchange = pushLanOpts;
+  $('lanPrimWep').onchange = () => { G.net.prefPrimary = +$('lanPrimWep').value; };
+  $('swapPrompt').onclick = () => { if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };
+
+  $('lanStartBtn').onclick = () => G.net.startMatch();
+  $('lanLeaveBtn').onclick = () => { G.net.leave(); renderLan(); };
+  $('ffaRematchBtn').onclick = () => { $('ffaEnd').style.display = 'none'; G.net.startMatch(); };
+  $('ffaLeaveBtn').onclick = () => { $('ffaEnd').style.display = 'none'; G.net.leave(); G.reset(); menu.style.display = 'flex'; };
+
+  G.net.onLobbyUpdate = renderLan;
+  G.net.onStatus = msg => { $('lanMsg').textContent = msg; renderLan(); };
+  G.net.onMatchStart = (sp, rejoin) => {
+    lanOpen = false; lanEl.style.display = 'none';
+    $('ffaEnd').style.display = 'none';
+    G.reset(true);
+    if (rejoin) G.say('Rejoined active match!', 2);
+    if (sp) cam.position.set(sp[0], sp[2] || 1.7, sp[1]);
+    if (!isTouchMode() && !G.net.isHost) {
+      $('title').textContent = rejoin ? 'REJOINED MATCH!' : 'MATCH STARTED!';
+      $('sub').textContent = 'Click Enter Match to lock mouse and play.';
+      $('playBtn').textContent = '▶ ENTER MATCH';
+      $('multiBtn').style.display = 'none';
+      $('quitBtn').style.display = 'inline-block';
+      menu.style.display = 'flex';
+      return;
+    }
+    startPlay();
+  };
+  G.net.onMatchEnd = (reason, standings) => {
+    G.playing = false; G.dead = false; G.mouse = false; G.tFire = false;
+    G.gun.visible = true; $('cross').style.display = 'block'; document.body.classList.remove('dead-fx');
+    $('ffaBoard').style.display = 'none';
+    $('deathCam').style.display = 'none';
+    if (document.pointerLockElement) document.exitPointerLock();
+    const winner = standings && standings[0] ? standings[0].name : 'Nobody';
+    $('ffaEndTitle').textContent = `🏆 ${winner} WINS!`;
+    $('ffaEndSub').textContent = reason || 'Match Complete';
+    $('ffaEndList').innerHTML = `<div class="ffarow head"><span>#</span><span>Player</span><span>K</span><span>D</span><span>Score</span><span>Ping</span></div>` +
+      (standings || []).map((r, i) => {
+        const sc = Math.max(0, r.kills * 100 - r.deaths * 25);
+        const me = r.id === G.net.id;
+        return `<div class="ffarow${me ? ' me' : ''}"><span>${i + 1}</span><span>${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${sc}</span><span>${r.ping ? r.ping + 'ms' : '-'}</span></div>`;
+      }).join('');
+    $('ffaRematchBtn').style.display = G.net.isHost ? 'inline-block' : 'none';
+    $('ffaWaitMsg').style.display = G.net.isHost ? 'none' : 'block';
+    $('ffaEnd').style.display = 'flex';
+  };
+
+  $('quitBtn').onclick = e => {
+    e.stopPropagation();
+    G.playing = false; G.dead = false; G.ads = false; G.mouse = false; G.tFire = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (G.net && G.net.active) G.net.leave();
+    G.reset();
+    $('title').textContent = 'ARENA SHOOTER';
+    $('sub').textContent = 'Overgrown Ruins';
+    $('quitBtn').style.display = 'none';
+    menu.style.display = 'flex';
+    G.updateTouchUi();
+  };
+
+  $('playBtn').onclick = () => {
+    const t = $('title').textContent;
+    if (G.dead || t === 'PAUSED' || t === 'MATCH STARTED!' || t === 'REJOINED MATCH!') { startPlay(); return; }
+    toggleSolo(true);
+  };
   document.addEventListener('pointerlockchange', () => {
     if (isTouchMode()) return;
     G.playing = document.pointerLockElement === cv;
     if (shopOpen && G.playing) { shopOpen = false; shopEl.style.display = 'none'; }
     if (setOpen && G.playing) { setOpen = false; setEl.style.display = 'none'; }
-    menu.style.display = (G.playing || shopOpen || setOpen) ? 'none' : 'flex';
+    const endOpen = $('ffaEnd').style.display === 'flex';
+    menu.style.display = (G.playing || shopOpen || setOpen || endOpen) ? 'none' : 'flex';
     G.resumeAudio(G.playing);
     if (!G.playing && !G.dead && !shopOpen && !setOpen) {
       $('title').textContent = 'PAUSED';
       $('sub').textContent = 'Game paused.';
       $('playBtn').textContent = '▶ RESUME';
+      $('multiBtn').style.display = 'none';
+      $('quitBtn').style.display = 'inline-block';
     }
     G.updateTouchUi();
   });
@@ -297,27 +515,44 @@
   addEventListener('keydown', e => {
     G.keys[e.code] = true;
     if (e.code === 'KeyO' && !G.dead) { toggleSet(); return; }
-    if (e.code === 'KeyB' && !G.dead && (G.playing || shopOpen) && !setOpen) { toggleShop(); return; }
+    if (e.code === 'KeyU' && !G.dead && (G.playing || shopOpen) && !setOpen) { toggleShop(); return; }
     if (e.code === 'Escape' && setOpen) { toggleSet(); return; }
     if (e.code === 'Escape' && lbOpen) { toggleLb(false); return; }
+    if (e.code === 'Escape' && lanOpen) { toggleLan(false); return; }
+    if (e.code === 'Escape' && soloOpen) { toggleSolo(false); return; }
+    if (e.code === 'Tab' && G.net.active && G.playing) { e.preventDefault(); $('ffaBoard').style.display = 'block'; return; }
     if (!G.playing) return;
     if (e.code === 'KeyR') G.reload();
+    if (e.code === 'KeyF') G.melee();
+    if (e.code === 'KeyE' && G.nearCrate) G.swapWeapon(G.nearCrate);
     if (e.code === 'KeyM') { G.musicOn = !G.musicOn; G.say(G.musicOn ? 'Music on' : 'Music off', 1); }
-    if (e.code === 'Digit1') G.selWep(0);
-    if (e.code === 'Digit2') G.selWep(1);
-    if (e.code === 'Digit3') G.selWep(2);
-    if (e.code === 'Digit4') G.selWep(3);
+    if (e.code === 'Digit1') G.selSlot(0);
+    if (e.code === 'Digit2') G.selSlot(1);
+    if (e.code === 'Digit3') G.selKnife();
     if (e.code === 'KeyQ') doDash();
   });
-  addEventListener('keyup', e => { G.keys[e.code] = false; });
-  addEventListener('wheel', e => { if (G.playing) G.selWep((G.wIdx + (e.deltaY > 0 ? 1 : -1) + G.WEPS.length) % G.WEPS.length); });
+  addEventListener('keyup', e => {
+    G.keys[e.code] = false;
+    if (e.code === 'KeyB') G.semiLock = false;
+    if (e.code === 'Tab') $('ffaBoard').style.display = 'none';
+  });
+  addEventListener('wheel', e => {
+    if (!G.playing) return;
+    if (G.knifeOut) { G.selSlot(e.deltaY > 0 ? 0 : (G.slots[1] >= 0 ? 1 : 0)); return; }
+    if (G.slots[1] >= 0) {
+      if (e.deltaY > 0 && G.slotIdx === 1) G.selKnife();
+      else if (e.deltaY < 0 && G.slotIdx === 0) G.selKnife();
+      else G.selSlot(G.slotIdx === 0 ? 1 : 0);
+    } else G.selKnife();
+  });
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousedown', e => { if (e.button === 0) G.mouse = true; if (e.button === 2 && G.playing) G.ads = true; });
-  addEventListener('mouseup', e => { if (e.button === 0) G.mouse = false; if (e.button === 2) G.ads = false; });
+  addEventListener('mouseup', e => { if (e.button === 0) { G.mouse = false; G.semiLock = false; } if (e.button === 2) G.ads = false; });
   addEventListener('mousemove', e => {
     if (!G.playing || document.pointerLockElement !== cv) return;
     if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;
-    const sens = 0.0022 * cfg.sens * (G.ads ? 0.55 : 1), inv = cfg.inv ? -1 : 1;
+    const adsMul = G.ads ? (G.WEPS[G.wIdx].scope ? 0.35 : 0.55) : 1;
+    const sens = 0.0022 * cfg.sens * adsMul, inv = cfg.inv ? -1 : 1;
     G.yaw -= e.movementX * sens;
     G.pitch = clamp(G.pitch - e.movementY * sens * inv, -1.5, 1.5);
   });
@@ -341,7 +576,8 @@
   lookEl.ontouchmove = e => {
     e.preventDefault(); if (!G.playing || hudEditing) return;
     for (const t of e.changedTouches) if (t.identifier === lookId) {
-      const sens = 0.0042 * cfg.sens * (G.ads ? 0.55 : 1), inv = cfg.inv ? -1 : 1;
+      const adsMul = G.ads ? (G.WEPS[G.wIdx].scope ? 0.35 : 0.55) : 1;
+      const sens = 0.0042 * cfg.sens * adsMul, inv = cfg.inv ? -1 : 1;
       const dx = clamp(t.clientX - lx, -80, 80), dy = clamp(t.clientY - ly, -80, 80);
       G.yaw -= dx * sens;
       G.pitch = clamp(G.pitch - dy * sens * inv, -1.5, 1.5);
@@ -352,7 +588,7 @@
   lookEl.ontouchend = endLook; lookEl.ontouchcancel = endLook;
 
   $('tFire').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.tFire = true; $('tFire').classList.add('on'); };
-  $('tFire').ontouchend = e => { if (hudEditing) return; e.preventDefault(); G.tFire = false; $('tFire').classList.remove('on'); };
+  $('tFire').ontouchend = e => { if (hudEditing) return; e.preventDefault(); G.tFire = false; G.semiLock = false; $('tFire').classList.remove('on'); };
   $('tAds').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.ads = !G.ads; $('tAds').classList.toggle('on', G.ads); };
   $('tJump').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing && cam.position.y <= groundAt(cam.position, 0.45, cam.position.y - G.eyeH) + G.eyeH + 0.05) G.vy = 7.4; };
   $('tCrouch').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.tCrouch = !G.tCrouch; $('tCrouch').classList.toggle('on', G.tCrouch); };
@@ -474,6 +710,14 @@
       mc.fillStyle = e.type === 'boss' ? '#f0f' : e.d.rng ? '#fa0' : '#f33';
       mc.beginPath(); mc.arc(a, b, e.type === 'boss' ? 6 : 3.5, 0, 7); mc.fill();
     }
+    if (G.net.active) {
+      for (const r of G.net.remotes.values()) {
+        if (r.dead) continue;
+        const [a, b] = M(r.g.position.x, r.g.position.z);
+        mc.fillStyle = '#facc15';
+        mc.beginPath(); mc.arc(a, b, 4, 0, 7); mc.fill();
+      }
+    }
     mc.restore(); mc.strokeStyle = '#8cf'; mc.lineWidth = 2; mc.beginPath(); mc.arc(S, S, S - 2, 0, 7); mc.stroke();
     mc.fillStyle = '#4f8'; mc.beginPath(); mc.moveTo(S, S - 7); mc.lineTo(S - 5, S + 5); mc.lineTo(S + 5, S + 5); mc.fill();
   };
@@ -482,16 +726,43 @@
     $('hp').style.width = (G.hp / G.maxHp * 100) + '%';
     $('hp').style.background = G.hp > G.maxHp * 0.5 ? '#3c6' : G.hp > G.maxHp * 0.25 ? '#ca3' : '#d33';
     const ws = G.wState[G.wIdx];
-    $('ammo').textContent = G.reloadT > 0 ? 'Reloading...' : `${G.WEPS[G.wIdx].name}: ${ws.ammo} / ${ws.res}${G.overT > 0 ? '  ⚡OVERDRIVE' : ''}`;
+    $('ammo').textContent = G.knifeOut ? 'Combat Knife: ∞' : G.reloadT > 0 ? 'Reloading...' : `${G.WEPS[G.wIdx].name}: ${ws.ammo} / ${G.net.active ? '∞' : ws.res}${G.overT > 0 ? '  ⚡OVERDRIVE' : ''}`;
     $('dashfill').style.width = ((1 - G.dashCd / 1.8) * 100) + '%';
     $('relwrap').style.display = G.reloadT > 0 ? 'block' : 'none';
     if (G.reloadT > 0) $('relfill').style.width = ((1 - G.reloadT / G.relDur) * 100) + '%';
-    $('wave').textContent = 'Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length);
-    $('score').textContent = 'Score ' + G.score;
+    if (G.net.active) {
+      const kl = G.net.opts.killLimit > 0 ? ` / ${G.net.opts.killLimit}K` : '';
+      $('wave').textContent = `LAN FFA (${G.net.code})  •  ${G.myKills || 0}${kl}  •  ${G.myDeaths || 0}D`;
+      $('score').textContent = `Players ${G.net.remotes.size + 1}  •  ${G.net.myPing || 0}ms  •  [Tab] Scoreboard`;
+      if ($('shieldBadge')) $('shieldBadge').style.display = (G.spawnProt && !G.dead) ? 'block' : 'none';
+      if ($('ffaBoard').style.display === 'block') {
+        const myPing = G.net.isHost ? 0 : (G.net.myPing || 0);
+        const rows = [{ name: G.authName || localStorage.getItem('arena_name') || 'You', kills: G.myKills || 0, deaths: G.myDeaths || 0, ping: myPing, me: true }];
+        for (const r of G.net.remotes.values()) rows.push({ name: r.name, kills: r.kills, deaths: r.deaths, ping: r.ping || 0 });
+        rows.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+        $('ffaBoard').innerHTML = `<div class="ffarow head"><span>#</span><span>Player</span><span>K</span><span>D</span><span>Score</span><span>Ping</span></div>` +
+          rows.map((r, i) => {
+            const sc = Math.max(0, r.kills * 100 - r.deaths * 25);
+            const pCol = r.ping < 50 ? '#4ade80' : r.ping < 120 ? '#facc15' : '#f87171';
+            const pTxt = r.ping ? `<span style="color:${pCol}">${r.ping}ms</span>` : '<span style="color:#94a3b8">Host</span>';
+            return `<div class="ffarow${r.me ? ' me' : ''}"><span>${i + 1}</span><span>${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${sc}</span><span>${pTxt}</span></div>`;
+          }).join('');
+      }
+    } else {
+      if ($('shieldBadge')) $('shieldBadge').style.display = 'none';
+      $('wave').textContent = 'Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length);
+      $('score').textContent = 'Score ' + G.score;
+    }
     const tEl = $('timer');
-    if (G.mode === 'blitz') {
+    if (G.net.active && G.net.opts.timeLimit > 0) {
+      const s = Math.max(0, Math.ceil(G.net.matchT));
+      tEl.style.display = 'block';
+      tEl.style.color = s <= 30 ? '#ef4444' : '#38bdf8';
+      tEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    } else if (!G.net.active && G.mode === 'blitz') {
       const s = Math.max(0, Math.ceil(G.blitzT));
       tEl.style.display = 'block';
+      tEl.style.color = '#38bdf8';
       tEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     } else tEl.style.display = 'none';
     const b = G.E.find(e => e.type === 'boss');

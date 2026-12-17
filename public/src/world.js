@@ -21,108 +21,276 @@
     ren.setSize(innerWidth, innerHeight);
   });
 
-  // Procedural textures
-  const brick = tex(256, (g, w) => {
-    g.fillStyle = '#2c2f3a'; g.fillRect(0, 0, w, w);
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 5; c++) {
-      g.fillStyle = `hsl(225,12%,${30 + Math.random() * 14}%)`;
-      g.fillRect(c * 64 + (r % 2) * 32 - 32 + 2, r * 32 + 2, 60, 28);
-    }
-  });
-  const crateT = tex(256, (g, w) => {
-    g.fillStyle = '#8a6034'; g.fillRect(0, 0, w, w);
-    for (let i = 0; i < 400; i++) {
-      g.fillStyle = `rgba(0,0,0,${Math.random() * 0.1})`;
-      g.fillRect(Math.random() * w, Math.random() * w, 2, 24);
-    }
-    g.strokeStyle = '#4b3219'; g.lineWidth = 14; g.strokeRect(7, 7, w - 14, w - 14);
-    g.lineWidth = 9; g.beginPath(); g.moveTo(10, 10); g.lineTo(w - 10, w - 10); g.moveTo(w - 10, 10); g.lineTo(10, w - 10); g.stroke();
-  });
-  const tile = tex(256, (g, w) => {
-    g.fillStyle = '#3a404d'; g.fillRect(0, 0, w, w);
-    for (let i = 0; i < 3000; i++) {
-      g.fillStyle = `rgba(${Math.random() < 0.5 ? 255 : 0},${Math.random() < 0.5 ? 255 : 0},255,.04)`;
-      g.fillRect(Math.random() * w, Math.random() * w, 3, 3);
-    }
-    g.strokeStyle = '#171a21'; g.lineWidth = 5; g.strokeRect(0, 0, w, w);
-  }, 20);
-  const skyDay = tex(512, (g, w) => {
-    const gr = g.createLinearGradient(0, 0, 0, w);
-    gr.addColorStop(0, '#3b82f6'); gr.addColorStop(0.55, '#7dd3fc'); gr.addColorStop(1, '#e0f2fe');
-    g.fillStyle = gr; g.fillRect(0, 0, w, w);
-    g.fillStyle = '#fff9c4'; g.beginPath(); g.arc(380, 95, 28, 0, 7); g.fill();
-  });
+  // Asset loading progress overlay
+  const loadEl = document.getElementById('loadOverlay');
+  const loadBar = document.getElementById('loadBar');
+  const loadPct = document.getElementById('loadPct');
+  const loadTxt = document.getElementById('loadTxt');
+  const finishLoad = () => {
+    if (!loadEl || loadEl.classList.contains('done')) return;
+    if (loadBar) loadBar.style.width = '100%';
+    if (loadPct) loadPct.textContent = '100%';
+    if (loadTxt) loadTxt.textContent = 'Ready!';
+    loadEl.classList.add('done');
+    setTimeout(() => { loadEl.style.display = 'none'; }, 380);
+  };
+  THREE.DefaultLoadingManager.onProgress = (url, loaded, total) => {
+    const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 100;
+    if (loadBar) loadBar.style.width = pct + '%';
+    if (loadPct) loadPct.textContent = pct + '%';
+    if (loadTxt) loadTxt.textContent = 'Loading Textures...';
+  };
+  THREE.DefaultLoadingManager.onLoad = finishLoad;
+  THREE.DefaultLoadingManager.onError = () => finishLoad();
+  setTimeout(finishLoad, 6000);
 
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(150, 24, 16), new THREE.MeshBasicMaterial({ map: skyDay, side: THREE.BackSide, fog: false })));
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8fa3b8, 1.05));
+  // Realistic generated textures + bump mapping
+  const tl = new THREE.TextureLoader();
+  const maxAniso = ren.capabilities.getMaxAnisotropy ? Math.min(8, ren.capabilities.getMaxAnisotropy()) : 4;
+  function loadTex(url, rep = 1) {
+    const t = tl.load(url);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rep, rep);
+    t.anisotropy = maxAniso;
+    return t;
+  }
+
+  const mossStone = loadTex('assets/textures/stone.webp', 1);
+  const ruinsFloor = loadTex('assets/textures/floor.webp', 22);
+  const plankT = (G.woodTex = loadTex('assets/textures/wood.webp', 1));
+  const crateT = plankT;
+  const brick = mossStone;
+  const tile = ruinsFloor;
+  G.metalTex = loadTex('assets/textures/metal.webp', 1);
+
+  const skySunset = loadTex('assets/textures/sky_sunset.webp', 1);
+  skySunset.wrapS = skySunset.wrapT = THREE.ClampToEdgeWrapping;
+  const skyGeo = new THREE.SphereGeometry(165, 24, 16);
+  const skyMatSunset = new THREE.MeshBasicMaterial({ map: skySunset, side: THREE.BackSide, fog: false });
+
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8fa3b8, 1.05);
+  scene.add(hemi);
   const sun = (G.sun = new THREE.DirectionalLight(0xfff8eb, 0.95));
   sun.position.set(25, 40, 15);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   const sc = sun.shadow.camera;
-  sc.left = sc.bottom = -55; sc.right = sc.top = 55; sc.far = 140;
+  sc.left = sc.bottom = -78; sc.right = sc.top = 78; sc.far = 180;
   scene.add(sun);
   G.boomLight = new THREE.PointLight(0xff8833, 0, 28);
   scene.add(G.boomLight);
 
   // Material cache to minimize GPU state switches
   const matCache = new Map();
-  function getMat(t, tint) {
-    const k = t.uuid + '_' + tint;
+  function getMat(t, tint, rough = 0.9, metal = 0) {
+    const k = `${t.uuid}_${tint}_${rough}_${metal}`;
     let m = matCache.get(k);
     if (!m) {
-      m = new THREE.MeshStandardMaterial({ map: t, color: tint, roughness: 0.9 });
+      m = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.04, color: tint, roughness: rough, metalness: metal });
       matCache.set(k, m);
     }
     return m;
   }
 
-  G.arenaHalf = 48;
-  const S = 96, H = 48;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S), getMat(tile, 0xdbe4ef));
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  const mapGroup = new THREE.Group();
+  scene.add(mapGroup);
 
-  function box(x, z, w, h, d, t, sc_ = 3, tint = 0xffffff) {
+  function box(x, z, w, h, d, t, sc_ = 3, tint = 0xffffff, y0 = 0, rough = 0.9, metal = 0) {
     const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
     const dm = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
     for (let i = 0; i < 24; i++) uv.setXY(i, uv.getX(i) * dm[i >> 2][0] / sc_, uv.getY(i) * dm[i >> 2][1] / sc_);
-    const m = new THREE.Mesh(g, getMat(t, tint));
-    m.position.set(x, h / 2, z);
+    const m = new THREE.Mesh(g, getMat(t, tint, rough, metal));
+    m.position.set(x, y0 + h / 2, z);
     m.castShadow = m.receiveShadow = true;
-    scene.add(m);
+    mapGroup.add(m);
     solids.push(m);
-    cols.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
+    const col = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0, h: y0 + h };
+    cols.push(col);
+    return { m, col };
+  }
+
+  function strip(x, y, z, w, h, d, col) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: col }));
+    m.position.set(x, y, z);
+    mapGroup.add(m);
+    return m;
   }
 
   const JP = (G.JP = []);
+  const destructibles = (G.destructibles = []);
   const jpGeo = new THREE.CylinderGeometry(1.3, 1.5, 0.16, 16);
   const jpMat = new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.8 });
-  function addJP(x, z) {
+
+  function addJP(x, z, y = 0, power = 14.5) {
     const m = new THREE.Mesh(jpGeo, jpMat);
-    m.position.set(x, 0.08, z);
-    scene.add(m);
-    JP.push({ x, z, m });
+    m.position.set(x, y + 0.08, z);
+    mapGroup.add(m);
+    JP.push({ x, y, z, power, m });
   }
 
-  // Sunlit Citadel layout
-  box(0, -H - 0.5, S + 2, 8, 1, brick, 3, 0xe2e8f0);
-  box(0, H + 0.5, S + 2, 8, 1, brick, 3, 0xe2e8f0);
-  box(-H - 0.5, 0, 1, 8, S + 2, brick, 3, 0xe2e8f0);
-  box(H + 0.5, 0, 1, 8, S + 2, brick, 3, 0xe2e8f0);
-  [[-16, -16], [16, -16], [-16, 16], [16, 16]].forEach(([x, z]) => {
-    box(x, z, 5.5, 2.4, 5.5, brick, 3, 0xdbe4ef);
-    addJP(x + (x > 0 ? 5 : -5), z);
-  });
-  [[-28, 0], [28, 0], [0, -28], [0, 28]].forEach(([x, z]) => {
-    box(x, z, x === 0 ? 8 : 2.2, 1.5, z === 0 ? 8 : 2.2, brick, 3, 0xcbd5e1);
-  });
-  for (let i = 0; i < 16; i++) {
-    let x, z;
-    do { x = R(-H + 6, H - 6); z = R(-H + 6, H - 6); }
-    while (Math.hypot(x, z) < 10 || cols.some(c => x > c.x0 - 3 && x < c.x1 + 3 && z > c.z0 - 3 && z < c.z1 + 3));
-    box(x, z, R(2, 4), R(1.5, 3.2), R(2, 4), crateT, 2.5, 0xf1f5f9);
+  function addBarricade(x, z, w, h, d) {
+    const { m, col } = box(x, z, w, h, d, plankT, 2, 0xd97706, 0, 0.95);
+    const bd = { m, col, hp: 60, dead: false };
+    m.userData = { destructible: bd };
+    destructibles.push(bd);
+  }
+
+  G.damageBarricade = (bd, dmg) => {
+    if (!bd || bd.dead) return;
+    bd.hp -= dmg;
+    if (bd.hp <= 0) {
+      bd.dead = true;
+      mapGroup.remove(bd.m);
+      const si = solids.indexOf(bd.m); if (si >= 0) solids.splice(si, 1);
+      const ci = cols.indexOf(bd.col); if (ci >= 0) cols.splice(ci, 1);
+      G.rebuildTargets();
+    }
+  };
+
+  G.MAPS = {
+    ruins: { label: 'Overgrown Ruins', desc: '136×136 Temple, arches & towers', hx: 68, hz: 68 }
+  };
+
+  function addFloor(w, d, tint, t = tile, rough = 0.9, metal = 0) {
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), getMat(t, tint, rough, metal));
+    fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; mapGroup.add(fl);
+  }
+
+  function addWalls(hx, hz, tint, t = brick, rough = 0.9) {
+    box(0, -hz - 0.5, hx * 2 + 2, 8, 1, t, 3, tint, 0, rough);
+    box(0, hz + 0.5, hx * 2 + 2, 8, 1, t, 3, tint, 0, rough);
+    box(-hx - 0.5, 0, 1, 8, hz * 2 + 2, t, 3, tint, 0, rough);
+    box(hx + 0.5, 0, 1, 8, hz * 2 + 2, t, 3, tint, 0, rough);
+  }
+
+  function decoBox(x, y, z, w, h, d, t, sc_ = 2.5, tint = 0xffffff, rough = 0.95) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), getMat(t, tint, rough));
+    m.position.set(x, y, z);
+    m.castShadow = m.receiveShadow = true;
+    mapGroup.add(m);
+    return m;
+  }
+
+  function addTree(x, z) {
+    // Tapered bark trunk + root stones + multi-layered irregular foliage canopy
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 3.4, 7), getMat(plankT, 0x6b3e1b, 0.95));
+    trunk.position.set(x, 1.7, z); trunk.castShadow = trunk.receiveShadow = true;
+    mapGroup.add(trunk);
+    cols.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5, y0: 0, h: 3.4 });
+    const leafMat = getMat(ruinsFloor, 0x3f6212, 0.92);
+    const leafMat2 = getMat(ruinsFloor, 0x4d7c0f, 0.92);
+    [[0, 4.3, 0, 2.3, leafMat], [-1.1, 3.8, 0.8, 1.5, leafMat2], [1.0, 4.0, -0.7, 1.6, leafMat2]].forEach(([ox, oy, oz, r, mat]) => {
+      const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), mat);
+      lf.position.set(x + ox, oy, z + oz); lf.castShadow = true; mapGroup.add(lf);
+    });
+    decoBox(x + 0.6, 0.25, z + 0.4, 0.7, 0.5, 0.6, mossStone, 2, 0x78716c);
+  }
+
+  function addBrazier(x, z, y = 0) {
+    box(x, z, 1.0, 0.9, 1.0, mossStone, 2, 0x57534e, y, 0.95);
+    strip(x, y + 1.05, z, 0.6, 0.35, 0.6, 0xf97316);
+    const pl = new THREE.PointLight(0xff7b00, 1.2, 24);
+    pl.position.set(x, y + 1.8, z);
+    mapGroup.add(pl);
+  }
+
+  function addBanner(x, z, col) {
+    const sx = Math.sign(x), sz = Math.sign(z);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.2, 6), getMat(plankT, 0x451a03, 0.9));
+    pole.position.set(x - sx * 3.8, 5.3, z - sz * 3.8);
+    const cloth = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 3.0, 0.08),
+      new THREE.MeshStandardMaterial({ color: col, roughness: 0.85, emissive: col, emissiveIntensity: 0.18 })
+    );
+    cloth.position.set(x - sx * 3.8, 5.6, z - sz * 3.8);
+    cloth.lookAt(0, 5.6, 0);
+    mapGroup.add(pole, cloth);
+  }
+
+  function buildRuins() {
+    // 136x136 Golden-Hour Overgrown Ruins with wide >=6m bot-safe lanes
+    addFloor(136, 136, 0xd6d3d1, ruinsFloor, 0.95);
+    addWalls(68, 68, 0xa8a29e, mossStone, 0.95);
+    scene.fog.color.setHex(0xfdba74); scene.fog.near = 32; scene.fog.far = 165;
+    hemi.color.setHex(0xfde68a); hemi.groundColor.setHex(0x312e81); hemi.intensity = 0.65;
+    sun.position.set(-58, 20, -40);
+    sun.color.setHex(0xffa94d); sun.intensity = 1.25;
+
+    // Grand Stepped Center Temple (0.4m steps so both players & bots walk right up!)
+    box(0, 0, 24, 0.4, 24, mossStone, 4, 0xa8a29e, 0, 0.95);
+    box(0, 0, 17, 0.4, 17, mossStone, 3, 0xb5b0a8, 0.4, 0.95);
+    box(0, 0, 10, 0.4, 10, mossStone, 3, 0xc2bcb4, 0.8, 0.95);
+    box(0, 0, 4.5, 0.4, 4.5, mossStone, 2, 0xd6d3d1, 1.2, 0.95);
+    [[-9, -9], [9, -9], [-9, 9], [9, 9]].forEach(([x, z]) => addBrazier(x, z, 0.4));
+
+    // 4 Corner Watchtowers with wide clearance, architectural trim, crouch parapets, jump pads & banners
+    [[-46, -46, 1, 0xef4444], [46, -46, -1, 0xfacc15], [-46, 46, 1, 0x22c55e], [46, 46, -1, 0x38bdf8]].forEach(([x, z, dir, col]) => {
+      box(x, z, 9, 3.2, 9, mossStone, 3, 0xb5b0a8, 0, 0.95);
+      decoBox(x, 3.1, z, 9.5, 0.3, 9.5, mossStone, 3, 0x78716c);
+      decoBox(x, 0.2, z, 9.6, 0.4, 9.6, mossStone, 3, 0x78716c);
+      // Waist-high crouch parapets on roof corners
+      box(x - dir * 3.8, z, 1.2, 1.0, 5.5, mossStone, 2, 0x9ca3af, 3.2, 0.95);
+      addJP(x - Math.sign(x) * 8, z);
+      addBanner(x, z, col);
+    });
+
+    // 2 Elevated Broken Aqueduct Bridges (y0 = 2.8 so bots & players walk freely underneath)
+    [[-34, 0], [34, 0]].forEach(([x]) => {
+      box(x, 0, 4.4, 0.45, 36, mossStone, 3, 0x9ca3af, 2.8, 0.95);
+      box(x, -16, 2.2, 2.8, 2.2, mossStone, 2, 0x78716c, 0, 0.95);
+      box(x, 16, 2.2, 2.8, 2.2, mossStone, 2, 0x78716c, 0, 0.95);
+    });
+
+    // Spacious Pillar Colonnades with bases/capitals & Overhead Stone Archways (7-8m wide gaps for bots)
+    for (const sz of [-1, 1]) {
+      for (const px of [-24, -10, 10, 24]) {
+        box(px, sz * 28, 2.2, 4.2, 2.2, mossStone, 2.5, 0xa8a29e, 0, 0.95);
+        decoBox(px, 0.22, sz * 28, 2.7, 0.44, 2.7, mossStone, 2, 0x78716c);
+        decoBox(px, 4.0, sz * 28, 2.7, 0.4, 2.7, mossStone, 2, 0x78716c);
+      }
+      box(-17, sz * 28, 16, 0.9, 2.4, mossStone, 3, 0x9ca3af, 4.2, 0.95);
+      box(17, sz * 28, 16, 0.9, 2.4, mossStone, 3, 0x9ca3af, 4.2, 0.95);
+    }
+
+    // Perimeter rubble & moss rock clusters for natural wall transitions
+    [[-64, -36], [64, 36], [-64, 36], [64, -36], [-36, -64], [36, 64]].forEach(([rx, rz]) => {
+      decoBox(rx, 0.45, rz, 2.4, 0.9, 2.0, mossStone, 2, 0x6b7280);
+      decoBox(rx + 1.4, 0.3, rz - 1.1, 1.5, 0.6, 1.4, ruinsFloor, 2, 0x4d7c0f);
+    });
+
+    // Destructible wooden barricades in wide flanking lanes
+    [[-24, 0, 2.0, 2.6, 5.5], [24, 0, 2.0, 2.6, 5.5], [0, -28, 6.0, 2.6, 2.0], [0, 28, 6.0, 2.6, 2.0],
+     [-46, 0, 5.5, 2.6, 2.0], [46, 0, 5.5, 2.6, 2.0]].forEach(([x, z, w, h, d]) => {
+      addBarricade(x, z, w, h, d);
+    });
+
+    // Waist-high crouch cover around the center temple approaches
+    [[-18, 0, 1.4, 1.15, 6.5], [18, 0, 1.4, 1.15, 6.5], [0, -18, 6.5, 1.15, 1.4], [0, 18, 6.5, 1.15, 1.4]].forEach(([x, z, w, h, d]) => {
+      box(x, z, w, h, d, mossStone, 2, 0xb5b0a8, 0, 0.95);
+    });
+
+    // Outer flank broken stone walls (breaking long perimeter sightlines, >=6m bot clearance)
+    [[-50, -20, 2.2, 2.6, 9], [50, 20, 2.2, 2.6, 9], [-50, 20, 2.2, 2.6, 9], [50, -20, 2.2, 2.6, 9],
+     [-20, -48, 9, 2.6, 2.2], [20, 48, 9, 2.6, 2.2], [-20, 48, 9, 2.6, 2.2], [20, -48, 9, 2.6, 2.2]].forEach(([x, z, w, h, d]) => {
+      box(x, z, w, h, d, mossStone, 2.5, 0x9ca3af, 0, 0.95);
+    });
+
+    // Scattered supply crates & low stone cover in open outer zones (spaced >=5.5m from obstacles)
+    for (let i = 0; i < 18; i++) {
+      let x, z;
+      for (let k = 0; k < 40; k++) {
+        x = R(-58, 58); z = R(-58, 58);
+        if (Math.hypot(x, z) > 18 && !cols.some(c => x > c.x0 - 5.5 && x < c.x1 + 5.5 && z > c.z0 - 5.5 && z < c.z1 + 5.5)) {
+          box(x, z, R(2.2, 3.8), R(1.3, 2.5), R(2.2, 3.8), i % 2 ? crateT : mossStone, 2.5, i % 2 ? 0xd6d3d1 : 0xa8a29e, 0, 0.95);
+          break;
+        }
+      }
+    }
+
+    // Stylized Overgrown Trees with overhead canopies
+    [[-56, -24], [56, 24], [-56, 24], [56, -24], [-22, -52], [22, 52], [-22, 52], [22, -52]].forEach(([x, z]) => {
+      addTree(x, z);
+    });
   }
 
   // Explosive barrels
@@ -140,11 +308,12 @@
     }
     BR.length = 0;
     for (let i = 0; i < 8; i++) {
-      let x, z;
-      for (let k = 0; k < 30; k++) {
-        x = R(-G.arenaHalf + 6, G.arenaHalf - 6);
-        z = R(-G.arenaHalf + 6, G.arenaHalf - 6);
-        if (Math.hypot(x, z) > 9 && !cols.some(c => x > c.x0 - 1 && x < c.x1 + 1 && z > c.z0 - 1 && z < c.z1 + 1)) break;
+      let x = 0, z = 0;
+      for (let k = 0; k < 35; k++) {
+        x = R(-(G.halfX || 48) + 6, (G.halfX || 48) - 6);
+        z = R(-(G.halfZ || 48) + 6, (G.halfZ || 48) - 6);
+        const blocked = cols.some(c => c.h > 0.1 && x > c.x0 - 1 && x < c.x1 + 1 && z > c.z0 - 1 && z < c.z1 + 1);
+        if (!blocked && Math.hypot(x, z) > 8) break;
       }
       const g = new THREE.Group(), m = new THREE.Mesh(bGeo, bMat), r = new THREE.Mesh(bRing, bBand);
       m.position.y = 0.625; r.position.y = 0.65; m.castShadow = m.receiveShadow = true;
@@ -167,21 +336,132 @@
     G.boom(G.tC.set(b.x, 0.8, b.z), 45, 7, true, true);
   };
 
-  // Pickups
+  // Distinct 3D Pickups + cached floating labels
   const PK = (G.PK = []);
-  const pkGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
+  const pkLabelCache = new Map();
+  function getPkLabel(text, col) {
+    const k = text + col;
+    if (!pkLabelCache.has(k)) {
+      const t = tex(256, (g, w) => {
+        g.fillStyle = 'rgba(15,23,42,0.82)';
+        g.fillRect(18, 92, w - 36, 56);
+        g.strokeStyle = col; g.lineWidth = 4;
+        g.strokeRect(18, 92, w - 36, 56);
+        g.fillStyle = '#fff'; g.font = 'bold 30px system-ui, sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(text, w / 2, 120);
+      });
+      pkLabelCache.set(k, new THREE.SpriteMaterial({ map: t, transparent: true }));
+    }
+    const sp = new THREE.Sprite(pkLabelCache.get(k));
+    sp.scale.set(1.6, 1.6, 1);
+    sp.position.y = 0.72;
+    return sp;
+  }
+
+  const pkMats = {
+    white: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }),
+    red: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+    slate: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 }),
+    cyan: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+    brass: new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.6 }),
+    mag: new THREE.MeshBasicMaterial({ color: 0xd946ef }),
+    gold: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.4 })
+  };
+
+  function makePickupMesh(d) {
+    const g = new THREE.Group();
+    const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m;
+    };
+    let lbl = 'ITEM', col = '#fff';
+    if (d.type === 'hp') {
+      add(new THREE.BoxGeometry(0.68, 0.42, 0.5), pkMats.white);
+      add(new THREE.BoxGeometry(0.32, 0.45, 0.12), pkMats.red);
+      add(new THREE.BoxGeometry(0.12, 0.45, 0.32), pkMats.red);
+      lbl = '+25 HP'; col = '#22c55e';
+    } else if (d.type === 'ammo' || d.type === 'skillAmmo') {
+      add(new THREE.BoxGeometry(0.56, 0.42, 0.36), pkMats.slate);
+      add(new THREE.BoxGeometry(0.58, 0.1, 0.38), pkMats.cyan, 0, 0.08, 0);
+      for (const sx of [-0.14, 0, 0.14]) add(new THREE.CylinderGeometry(0.035, 0.035, 0.28, 6), pkMats.brass, sx, 0.28, 0);
+      lbl = 'AMMO'; col = '#38bdf8';
+    } else if (d.type === 'over') {
+      add(new THREE.OctahedronGeometry(0.34, 0), pkMats.mag);
+      add(new THREE.TorusGeometry(0.45, 0.04, 6, 16), pkMats.cyan, 0, 0, 0, Math.PI / 2);
+      lbl = 'OVERDRIVE'; col = '#d946ef';
+    } else if (d.type === 'wep') {
+      add(new THREE.BoxGeometry(0.76, 0.16, 0.38), pkMats.slate, 0, -0.14, 0);
+      add(new THREE.BoxGeometry(0.78, 0.04, 0.4), pkMats.gold, 0, -0.05, 0);
+      // Stylized gun silhouette on top of the weapon case
+      add(new THREE.BoxGeometry(0.56, 0.14, 0.1), pkMats.gold, 0, 0.12, 0);
+      add(new THREE.BoxGeometry(0.1, 0.18, 0.09), pkMats.slate, -0.16, 0.02, 0);
+      const wn = (G.WEPS && G.WEPS[d.wIdx]) ? G.WEPS[d.wIdx].name.toUpperCase() : 'WEAPON';
+      lbl = wn; col = '#facc15';
+    }
+    const sp = getPkLabel(lbl, col);
+    g.add(sp);
+    g.userData.label = sp;
+    return g;
+  }
+
+  G.refreshPickup = k => {
+    if (!k || !k.m || !k.d) return;
+    if (k.m.userData.label) k.m.remove(k.m.userData.label);
+    const wn = (G.WEPS && G.WEPS[k.d.wIdx]) ? G.WEPS[k.d.wIdx].name.toUpperCase() : 'WEAPON';
+    const sp = getPkLabel(wn, '#facc15');
+    k.m.add(sp);
+    k.m.userData.label = sp;
+  };
+
   const pkDefs = [
-    { type: 'hp', col: 0x22c55e, mat: new THREE.MeshBasicMaterial({ color: 0x22c55e }), msg: '+25 HP' },
-    { type: 'ammo', col: 0x38bdf8, mat: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), msg: '+AMMO' },
-    { type: 'over', col: 0xd946ef, mat: new THREE.MeshBasicMaterial({ color: 0xd946ef }), msg: 'OVERDRIVE 6s!' }
+    { type: 'hp', msg: '+25 HP' },
+    { type: 'ammo', msg: '+AMMO' },
+    { type: 'over', msg: 'OVERDRIVE 6s!' }
   ];
 
-  G.dropPickup = p => {
-    if (Math.random() > 0.38) return;
-    const d = pkDefs[Math.random() < 0.45 ? 0 : Math.random() < 0.78 ? 1 : 2];
-    const m = new THREE.Mesh(pkGeo, d.mat);
+  G.spawnWepCrate = (x, z, wIdx) => {
+    const d = { type: 'wep', wIdx };
+    const m = makePickupMesh(d);
+    m.position.set(x, 0.6, z);
+    scene.add(m);
+    PK.push({ m, d, t: -10 });
+  };
+
+  G.dropPickup = (p, skill = false) => {
+    if (!skill && Math.random() > 0.34) return;
+    let d;
+    const pool = [1, 2, 3, 4].filter(i => !G.slots || !G.slots.includes(i));
+    if (pool.length && Math.random() < (skill ? 0.36 : 0.28)) {
+      const wIdx = pool[Math.floor(Math.random() * Math.min(pool.length, Math.max(1, (G.wave || 1))))];
+      d = { type: 'wep', wIdx };
+    } else if (skill) {
+      d = { type: 'skillAmmo', msg: '+SCAVENGED AMMO' };
+    } else {
+      d = pkDefs[Math.random() < 0.42 ? 0 : Math.random() < 0.8 ? 1 : 2];
+    }
+    const m = makePickupMesh(d);
     m.position.set(p.x, 0.6, p.z);
     scene.add(m);
     PK.push({ m, d, t: 0 });
   };
+
+  G.loadMap = () => {
+    G.map = 'ruins';
+    G.halfX = 68;
+    G.halfZ = 68;
+    G.arenaHalf = 68;
+
+    while (mapGroup.children.length) mapGroup.remove(mapGroup.children[0]);
+    solids.length = 0;
+    cols.length = 0;
+    JP.length = 0;
+    destructibles.length = 0;
+    mapGroup.add(new THREE.Mesh(skyGeo, skyMatSunset));
+
+    buildRuins();
+    G.spawnBarrels();
+  };
+
+  G.loadMap('ruins');
 })();

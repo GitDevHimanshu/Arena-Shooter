@@ -15,13 +15,42 @@
 </head>
 
 <body>
+  <div id="loadOverlay">
+    <div class="load-box">
+      <div class="load-title">ARENA SHOOTER</div>
+      <div id="loadTxt">Loading Assets...</div>
+      <div class="load-track"><div id="loadBar"></div></div>
+      <div id="loadPct">0%</div>
+    </div>
+  </div>
   <div id="hud">
     <canvas id="mini" width="170" height="170"></canvas>
     <div id="boss">
       <div id="bossbar"></div>
     </div>
     <div id="dmg"></div>
-    <div id="cross"></div>
+    <div id="scopeOverlay">
+      <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice">
+        <circle cx="100" cy="100" r="66" fill="none" stroke="rgba(56,189,248,0.35)" stroke-width="0.6"/>
+        <line x1="0" y1="100" x2="72" y2="100" stroke="#0f172a" stroke-width="1.2"/>
+        <line x1="128" y1="100" x2="200" y2="100" stroke="#0f172a" stroke-width="1.2"/>
+        <line x1="100" y1="0" x2="100" y2="72" stroke="#0f172a" stroke-width="1.2"/>
+        <line x1="100" y1="128" x2="100" y2="200" stroke="#0f172a" stroke-width="1.2"/>
+        <line x1="72" y1="100" x2="128" y2="100" stroke="rgba(56,189,248,0.85)" stroke-width="0.35"/>
+        <line x1="100" y1="72" x2="100" y2="128" stroke="rgba(56,189,248,0.85)" stroke-width="0.35"/>
+        <circle cx="100" cy="100" r="1.1" fill="#ef4444"/>
+        <circle cx="88" cy="100" r="0.65" fill="#38bdf8"/><circle cx="76" cy="100" r="0.65" fill="#38bdf8"/>
+        <circle cx="112" cy="100" r="0.65" fill="#38bdf8"/><circle cx="124" cy="100" r="0.65" fill="#38bdf8"/>
+        <circle cx="100" cy="88" r="0.65" fill="#38bdf8"/><circle cx="100" cy="76" r="0.65" fill="#38bdf8"/>
+        <circle cx="100" cy="112" r="0.65" fill="#38bdf8"/><circle cx="100" cy="124" r="0.65" fill="#38bdf8"/>
+      </svg>
+    </div>
+    <div id="cross"><div id="hitmark"></div></div>
+    <div id="dmgDir"><svg viewBox="0 0 100 100"><path d="M26 18 A42 42 0 0 1 74 18" fill="none" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/></svg></div>
+    <div id="killfeed"></div>
+    <div id="shieldBadge">🛡 SPAWN SHIELD</div>
+    <div id="swapPrompt"></div>
+    <div id="deathCam"><div id="deathTxt"></div><div id="deathBarWrap"><div id="deathBar"></div></div></div>
     <div id="relwrap">
       <div id="relfill"></div>
     </div>
@@ -76,7 +105,7 @@
     <h2>UPGRADE SHOP</h2>
     <p id="shopPts"></p>
     <div class="grid" id="shopGrid"></div>
-    <button id="shopClose">Resume (B / Esc)</button>
+    <button id="shopClose">Resume (U / Esc)</button>
   </div>
 
   <div id="set">
@@ -113,39 +142,150 @@
     <button id="lbClose">Close (Esc)</button>
   </div>
 
+  <div id="lan">
+    <h2>LAN / NEARBY FFA</h2>
+    <p id="lanUrl" style="color:#94a3b8;font-size:13px;max-width:460px"></p>
+    <div id="lanLobby" class="lbbox" style="width:min(500px,94vw)">
+      <div id="lanPre" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="background:#1e293b88;border:1px solid #334155;border-radius:8px;padding:12px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;gap:8px">
+          <div>
+            <div style="font-weight:700;color:#38bdf8;margin-bottom:4px">1. HOST A MATCH</div>
+            <div style="font-size:12px;color:#94a3b8">Create a room on your Wi-Fi / Hotspot and share the code or link.</div>
+          </div>
+          <button id="lanHostBtn" class="playbtn" style="width:100%;font-size:15px;padding:10px">Host Match</button>
+        </div>
+        <div style="background:#1e293b88;border:1px solid #334155;border-radius:8px;padding:12px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;gap:8px">
+          <div>
+            <div style="font-weight:700;color:#22c55e;margin-bottom:4px">2. JOIN A MATCH</div>
+            <div style="font-size:12px;color:#94a3b8">Enter the 4-letter Room Code from the Host.</div>
+          </div>
+          <div style="display:flex;gap:6px;justify-content:center">
+            <input id="lanCodeIn" type="text" maxlength="4" placeholder="CODE" style="width:82px;text-align:center;text-transform:uppercase;letter-spacing:3px;padding:8px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px">
+            <button id="lanJoinBtn" class="mbtn" style="padding:8px 12px">Join</button>
+          </div>
+        </div>
+      </div>
+      <div id="lanRoom" style="display:none;text-align:center">
+        <div id="lanRole" style="font-size:12px;font-weight:700;color:#38bdf8;letter-spacing:1px"></div>
+        <div style="font-size:14px;color:#94a3b8;margin-top:4px">Room Code: <b id="lanCodeOut" style="font-size:26px;color:#fff;letter-spacing:4px"></b></div>
+        <div id="lanShare" style="display:none;margin:8px 0;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap">
+          <input id="lanLinkOut" type="text" readonly style="width:240px;padding:6px 8px;font-size:12px;background:#0f172a;color:#cbd5e1;border:1px solid #334155;border-radius:6px">
+          <button id="lanCopyBtn" class="mbtn" style="padding:6px 10px;font-size:12px">Copy Link</button>
+        </div>
+        <div id="lanPeers" style="margin:10px 0;font-size:14px;background:#0f172a88;border-radius:6px;padding:8px"></div>
+        <div id="lanOpts" style="display:none;margin:10px 0;padding:10px;background:#0f172a99;border:1px solid #334155;border-radius:8px;text-align:left;font-size:13px">
+          <div style="display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center">
+            <label for="optKills">Kill Limit</label>
+            <select id="optKills" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:4px 8px">
+              <option value="10">10 Kills</option>
+              <option value="20" selected>20 Kills</option>
+              <option value="30">30 Kills</option>
+              <option value="0">Unlimited</option>
+            </select>
+            <label for="optTime">Time Limit</label>
+            <select id="optTime" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:4px 8px">
+              <option value="180">3 Minutes</option>
+              <option value="300" selected>5 Minutes</option>
+              <option value="600">10 Minutes</option>
+              <option value="0">Unlimited</option>
+            </select>
+            <label for="optWeps">Weapon Rules</label>
+            <select id="optWeps" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:4px 8px">
+              <option value="all" selected>All Weapons</option>
+              <option value="pistol">Pistols Only</option>
+              <option value="rifle">Assault Rifles Only</option>
+              <option value="shotgun">Shotguns Only</option>
+              <option value="sniper">Snipers Only</option>
+              <option value="rocket">Rockets Only</option>
+            </select>
+          </div>
+        </div>
+        <div id="lanOptSum" style="display:none;margin:6px 0;font-size:12px;color:#94a3b8"></div>
+        <div id="lanWepPick" style="margin:8px 0;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap">
+          <label for="lanPrimWep" style="color:#94a3b8">Primary:</label>
+          <select id="lanPrimWep" style="background:#0b1220;color:#fff;border:1px solid #334155;border-radius:6px;padding:4px 8px">
+            <option value="1" selected>Rifle (AR)</option>
+            <option value="2">Shotgun</option>
+            <option value="3">Sniper (Scope)</option>
+            <option value="4">Rocket</option>
+          </select>
+          <span style="color:#94a3b8">Secondary: <b style="color:#e2e8f0">Pistol</b></span>
+        </div>
+        <div class="mrow">
+          <button id="lanStartBtn" class="playbtn" style="width:210px;font-size:16px;display:none">▶ START MATCH</button>
+          <button id="lanLeaveBtn" class="mbtn">Leave Room</button>
+        </div>
+      </div>
+      <p id="lanMsg" style="color:#f87171;font-size:13px;text-align:center;margin:8px 0 0"></p>
+    </div>
+    <button id="lanClose">Back (Esc)</button>
+  </div>
+
+  <div id="ffaBoard" class="lbbox" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:15;pointer-events:none"></div>
+
+  <div id="ffaEnd" style="display:none;position:fixed;inset:0;background:#020617e6;backdrop-filter:blur(8px);z-index:22;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px">
+    <div class="mcard" style="width:min(520px,94vw)">
+      <h2 id="ffaEndTitle" style="margin:0 0 6px;font-size:32px;letter-spacing:2px;color:#facc15">MATCH OVER</h2>
+      <p id="ffaEndSub" style="color:#cbd5e1;margin:0 0 12px"></p>
+      <div id="ffaEndList" class="lbbox" style="width:100%;box-sizing:border-box;margin:0 0 14px"></div>
+      <div class="mrow">
+        <button id="ffaRematchBtn" class="playbtn" style="width:200px;font-size:16px;display:none">▶ REMATCH</button>
+        <button id="ffaLeaveBtn" class="mbtn">Leave Match</button>
+      </div>
+      <p id="ffaWaitMsg" style="display:none;color:#94a3b8;font-size:13px;margin:8px 0 0">Waiting for Host to start rematch...</p>
+    </div>
+  </div>
+
+  <div id="soloModal">
+    <h2>SOLO MATCH</h2>
+    <div class="lbbox" style="width:min(440px,94vw);text-align:center">
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;letter-spacing:1px">MODE</div>
+      <div id="modeSel" class="mrow" style="margin-bottom:14px"></div>
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;letter-spacing:1px">DIFFICULTY</div>
+      <div id="diffSel" class="mrow"></div>
+    </div>
+    <div class="mrow">
+      <button id="soloPlayBtn" class="playbtn" style="width:190px;font-size:16px">▶ PLAY</button>
+      <button id="soloClose" class="mbtn">Back (Esc)</button>
+    </div>
+  </div>
+
   <div id="menu">
     <div class="mcard">
-      <h1 id="title">ARENA SHOOTER</h1>
-      <p id="sub">Survive endless waves of enemies.</p>
+      <div class="mhead">
+        <div>
+          <h1 id="title">ARENA SHOOTER</h1>
+          <p id="sub">Overgrown Ruins</p>
+        </div>
+        <div class="mhead-acts">
+          <button id="lbBtn" class="iconbtn" title="Leaderboard">🏆</button>
+          <button id="setBtn" class="iconbtn" title="Settings">⚙</button>
+          <button id="ctrlBtn" class="iconbtn" title="Controls">?</button>
+        </div>
+      </div>
       <p id="subStatus"></p>
       <p id="best"></p>
 
-      <div class="msection">
-        <div id="authWarn" class="authwarn">⚠ Please set your Callsign &amp; 4-digit PIN to save scores to the
-          leaderboard.</div>
+      <div class="auth-card">
+        <div id="authWarn" class="auth-hint"><span class="dot"></span> Set Callsign &amp; 4-digit PIN for Multiplayer &amp; Leaderboard</div>
         <div id="authBar" class="authbar"></div>
       </div>
 
-      <div class="msection mopts">
-        <div id="modeSel" class="mrow"></div>
-        <div id="diffSel" class="mrow"></div>
-      </div>
-
       <div class="mactions">
-        <button id="playBtn" class="playbtn">▶ PLAY</button>
-        <div class="mrow">
-          <button id="setBtn" class="mbtn">⚙ Settings</button>
-          <button id="lbBtn" class="mbtn">🏆 Leaderboard</button>
+        <div class="main-choice">
+          <button id="playBtn" class="playbtn">▶ SOLO</button>
+          <button id="multiBtn" class="playbtn sec">📡 MULTIPLAYER</button>
         </div>
+        <button id="quitBtn" class="mbtn" style="display:none;width:min(240px,80%);border-color:#ef4444;color:#fca5a5">✕ QUIT TO MENU</button>
       </div>
 
-      <div class="mcontrols">
-        <span><b>WASD</b> Move</span><span><b>Mouse</b> Aim / Shoot</span><span><b>Right-Click</b> ADS</span>
-        <span><b>1–4</b> Weapons</span><span><b>R</b> Reload</span><span><b>Space</b> Jump</span>
+      <div id="ctrlPop" class="mcontrols">
+        <span><b>WASD</b> Move</span><span><b>Mouse / B</b> Aim / Shoot</span><span><b>Right-Click</b> ADS</span>
+        <span><b>1–3</b> Weapons / Knife</span><span><b>E</b> Pick Up Gun</span><span><b>R</b> Reload</span><span><b>F</b> Melee</span><span><b>Space</b> Jump</span>
         <span><b>Shift</b> Sprint</span><span><b>C / Ctrl</b> Crouch</span><span><b>Q</b> Dash</span>
-        <span><b>B</b> Shop</span><span><b>M</b> Music</span><span><b>O</b> Settings</span>
+        <span><b>U</b> Shop</span><span><b>M</b> Music</span><span><b>O</b> Settings</span>
       </div>
-      <p class="mfoot"><b>Headshots deal 2.4× damage.</b> Press Play to start • Esc to pause.</p>
+      <p class="mfoot">Headshots deal 2.4× damage • Esc to pause</p>
     </div>
   </div>
   <script defer src="vendor/three.min.js"></script>
@@ -154,6 +294,7 @@
   <script defer src="src/world.js"></script>
   <script defer src="src/weapons.js"></script>
   <script defer src="src/enemies.js"></script>
+  <script defer src="src/net.js"></script>
   <script defer src="src/ui.js"></script>
   <script defer src="src/main.js"></script>
 </body>

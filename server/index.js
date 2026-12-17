@@ -1,9 +1,13 @@
 const express = require('express');
+const http = require('http');
+const os = require('os');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { WebSocketServer } = require('ws');
 
 const app = express();
+const server = http.createServer(app);
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -11,6 +15,25 @@ const LB_FILE = path.join(DATA_DIR, 'leaderboard.json');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const MODES = ['endless', 'blitz', 'boss'];
 const DIFFS = ['easy', 'normal', 'hard'];
+
+function getLanUrls() {
+  const real = [];
+  const fallback = [];
+  const nets = os.networkInterfaces();
+  const isVirtual = name => /vethernet|wsl|hyper-v|docker|vmware|virtualbox|vbox|loopback/i.test(name);
+  const rank = ip => (ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : 2);
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name]) {
+      if (net.family === 'IPv4' && !net.internal) {
+        const target = isVirtual(name) ? fallback : real;
+        target.push(net.address);
+      }
+    }
+  }
+  const list = real.length ? real : fallback;
+  list.sort((a, b) => rank(a) - rank(b));
+  return list.map(ip => `http://${ip}:${PORT}`);
+}
 
 function readJson(file, fallback) {
   try {
@@ -51,6 +74,10 @@ function findUserByToken(users, authHeader) {
 
 app.use(express.json({ limit: '4kb' }));
 app.use(express.static(PUBLIC_DIR));
+
+app.get('/api/lan-info', (req, res) => {
+  res.json({ urls: getLanUrls(), port: PORT });
+});
 
 app.post('/api/auth', (req, res) => {
   const rawName = String((req.body && req.body.name) || '').replace(/[^\w\s-]/g, '').trim().slice(0, 16);
@@ -122,6 +149,80 @@ app.post('/api/leaderboard', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ mode, entries: boards[mode].slice(0, 15), name: user.name });
 });
 
-app.listen(PORT, () => {
-  console.log(`Arena Shooter Express server running at http://localhost:${PORT}`);
+// WebRTC Signaling Server for Local/LAN P2P Free-For-All
+const wss = new WebSocketServer({ server, path: '/ws' });
+const rooms = new Map();
+
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return rooms.has(code) ? genCode() : code;
+}
+
+function sendWs(ws, obj) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+}
+
+wss.on('connection', ws => {
+  ws.peerId = crypto.randomBytes(4).toString('hex');
+  ws.roomCode = null;
+
+  ws.on('message', raw => {
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return; }
+
+    if (msg.type === 'create') {
+      const code = genCode();
+      rooms.set(code, { host: ws, peers: new Map([[ws.peerId, ws]]) });
+      ws.roomCode = code;
+      sendWs(ws, { type: 'created', code, id: ws.peerId });
+      return;
+    }
+
+    if (msg.type === 'join') {
+      const code = String(msg.code || '').toUpperCase().trim();
+      const room = rooms.get(code);
+      if (!room) return sendWs(ws, { type: 'err', msg: 'Room not found' });
+      if (room.peers.size >= 6) return sendWs(ws, { type: 'err', msg: 'Room is full (max 6)' });
+      ws.roomCode = code;
+      room.peers.set(ws.peerId, ws);
+      sendWs(ws, { type: 'joined', code, id: ws.peerId, hostId: room.host.peerId });
+      sendWs(room.host, { type: 'peer-join', id: ws.peerId, name: String(msg.name || 'Player').slice(0, 16) });
+      return;
+    }
+
+    if (msg.type === 'sig' && ws.roomCode) {
+      const room = rooms.get(ws.roomCode);
+      const target = room && room.peers.get(msg.to);
+      if (target) sendWs(target, { type: 'sig', from: ws.peerId, sdp: msg.sdp, cand: msg.cand });
+      return;
+    }
+
+    if (msg.type === 'relay' && ws.roomCode) {
+      const room = rooms.get(ws.roomCode);
+      const target = room && room.peers.get(msg.to);
+      if (target) sendWs(target, { type: 'relay', from: ws.peerId, data: msg.data });
+    }
+  });
+
+  ws.on('close', () => {
+    const code = ws.roomCode;
+    if (!code) return;
+    const room = rooms.get(code);
+    if (!room) return;
+    room.peers.delete(ws.peerId);
+    if (room.host === ws) {
+      for (const p of room.peers.values()) sendWs(p, { type: 'host-left' });
+      rooms.delete(code);
+    } else {
+      sendWs(room.host, { type: 'peer-left', id: ws.peerId });
+    }
+  });
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Arena Shooter server running at http://localhost:${PORT}`);
+  const lans = getLanUrls();
+  if (lans.length) console.log('LAN URLs for nearby players:', lans.join(', '));
 });

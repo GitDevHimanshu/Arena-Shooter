@@ -1,6 +1,6 @@
 (() => {
   const G = window.Game;
-  const { R, clamp, V, scene, cam, cols, tA, tB, resolve, hasLOS, snd } = G;
+  const { R, clamp, V, scene, cam, cols, tA, tB, groundAt, resolve, hasLOS, snd } = G;
 
   const T = (G.T = {
     grunt: { hp: 50, sp: 2.5, s: 1, c: 0xa04030, melee: 10, sc: 100 },
@@ -14,34 +14,57 @@
   const geo = {};
   const BX = (w, h, d) => (geo[[w, h, d]] ??= new THREE.BoxGeometry(w, h, d));
   const SP = r => (geo['s' + r] ??= new THREE.SphereGeometry(r, 12, 10));
-  const EYE = new THREE.MeshBasicMaterial({ color: 0xff2222 });
-  const DARK = new THREE.MeshStandardMaterial({ color: 0x151515 });
+  const EYE = new THREE.MeshBasicMaterial({ color: 0xff3333 });
+  const DARK = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.55 });
+  const ARMOR = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 });
+  const CORE = new THREE.MeshBasicMaterial({ color: 0xa855f7 });
   const bossHornGeo = new THREE.ConeGeometry(0.08, 0.4, 6);
 
   function mk(type) {
     const d = T[type], g = new THREE.Group();
-    const m = new THREE.MeshStandardMaterial({ color: d.c, roughness: 0.7 });
-    const mh = new THREE.MeshStandardMaterial({ color: type === 'boss' ? 0x401050 : 0xd9a98a, roughness: 0.7 });
+    const m = new THREE.MeshStandardMaterial({ color: d.c, roughness: 0.65 });
+    const mh = new THREE.MeshStandardMaterial({ color: type === 'boss' ? 0x3b0764 : 0xc49576, roughness: 0.65 });
     const P = (ge, mat, x, y, z, par) => {
       const o = new THREE.Mesh(ge, mat);
       o.position.set(x, y, z); o.castShadow = true; par.add(o); return o;
     };
-    const torso = P(BX(0.8, 1.1, 0.45), m, 0, 1.25, 0, g);
-    const head = P(SP(0.27), mh, 0, 2.1, 0, g);
-    P(BX(0.3, 0.07, 0.1), EYE, 0, 0.03, 0.25, head);
+    const torso = P(BX(0.78, 1.04, 0.44), m, 0, 1.25, 0, g);
+    // Tactical chestplate, belt & neck
+    P(BX(0.68, 0.56, 0.5), ARMOR, 0, 0.16, 0.01, torso);
+    P(BX(0.82, 0.14, 0.48), DARK, 0, -0.42, 0, torso);
+    P(BX(0.24, 0.16, 0.24), DARK, 0, 0.56, 0, torso);
+    if (type === 'boss') P(BX(0.24, 0.24, 0.08), CORE, 0, 0.18, 0.25, torso);
+    if (type === 'runner') for (const sx of [-0.18, 0.18]) P(BX(0.1, 0.42, 0.18), DARK, sx, 0.14, -0.28, torso);
+    if (type === 'thrower') P(BX(0.46, 0.52, 0.26), ARMOR, 0, 0.14, -0.32, torso);
+
+    const head = P(SP(0.26), mh, 0, 2.08, 0, g);
+    // Helmet dome & glowing tactical visor
+    P(BX(0.56, 0.22, 0.56), ARMOR, 0, 0.14, -0.02, head);
+    P(BX(0.36, 0.08, 0.12), EYE, 0, 0.03, 0.24, head);
     if (type === 'boss') {
       for (const sx of [-1, 1]) {
-        const h = P(bossHornGeo, DARK, sx * 0.2, 0.3, 0, head);
+        const h = P(bossHornGeo, DARK, sx * 0.22, 0.32, 0, head);
         h.rotation.z = -sx * 0.4;
       }
     }
-    const limb = (w, l, x, y) => {
+
+    const limb = (w, l, x, y, boot) => {
       const piv = new THREE.Group(); piv.position.set(x, y, 0); g.add(piv);
-      return { piv, mesh: P(BX(w, l, w + 0.02), m, 0, -l / 2, 0, piv) };
+      const mesh = P(BX(w, l, w + 0.02), m, 0, -l / 2, 0, piv);
+      if (boot) {
+        P(BX(w + 0.04, 0.22, w + 0.08), DARK, 0, -l / 2 + 0.11, 0.02, mesh);
+        P(BX(w + 0.03, 0.1, w + 0.05), ARMOR, 0, 0.08, 0.02, mesh);
+      } else if (type === 'tank' || type === 'boss') {
+        P(BX(w + 0.12, 0.22, w + 0.12), ARMOR, 0, l / 2 - 0.1, 0, mesh);
+      }
+      return { piv, mesh };
     };
-    const legL = limb(0.28, 0.7, -0.2, 0.7), legR = limb(0.28, 0.7, 0.2, 0.7);
-    const armL = limb(0.22, 0.75, -0.53, 1.7), armR = limb(0.22, 0.75, 0.53, 1.7);
-    if (d.rng) P(BX(0.1, 0.4, 0.1), DARK, 0, -0.6, 0, armR.mesh);
+    const legL = limb(0.27, 0.72, -0.2, 0.72, true), legR = limb(0.27, 0.72, 0.2, 0.72, true);
+    const armL = limb(0.21, 0.74, -0.52, 1.7, false), armR = limb(0.21, 0.74, 0.52, 1.7, false);
+    if (d.rng) {
+      P(BX(0.11, 0.14, 0.58), DARK, 0, -0.58, 0.18, armR.mesh);
+      if (type === 'shooter') P(BX(0.06, 0.08, 0.28), ARMOR, 0, -0.48, 0.22, armR.mesh);
+    }
     g.scale.setScalar(d.s);
 
     const df = G.DIFFS[G.diff];
@@ -50,7 +73,7 @@
       type, d, g, hp, max: hp, head, legL, legR, armL, armR, m, mh,
       parts: [torso, head, legL.mesh, legR.mesh, armL.mesh, armR.mesh],
       ph: R(0, 6), atk: R(0.8, 2), mT: 0, cnt: 0, strafe: Math.random() < 0.5 ? 1 : -1,
-      sT: 0, los: false, losT: 0, hitT: 0, gT: R(2, 6), ps: 0, swing: 0
+      sT: 0, los: false, losT: 0, hitT: 0, gT: R(2, 6), ps: 0, swing: 0, gy: 0, stuckT: 0, detourT: 0
     };
     e.parts.forEach(p => { p.userData = { e, mult: p === head ? 2.4 : p === torso ? 1 : 0.6, head: p === head }; });
     return e;
@@ -59,8 +82,15 @@
   const E = (G.E = []), Q = (G.Q = []), PR = (G.PR = []), RG = (G.RG = []), FX = (G.FX = []);
 
   G.spawn = type => {
-    const e = mk(type), a = R(0, 6.283), r = R(G.arenaHalf - 14, G.arenaHalf - 5);
-    e.g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    const e = mk(type);
+    const hx = (G.halfX || 48) - 7, hz = (G.halfZ || 48) - 7;
+    let sx, sz;
+    for (let k = 0; k < 40; k++) {
+      sx = R(-hx, hx); sz = R(-hz, hz);
+      const blocked = cols.some(c => c.h > 0.5 && !c.y0 && sx > c.x0 - 1.5 && sx < c.x1 + 1.5 && sz > c.z0 - 1.5 && sz < c.z1 + 1.5);
+      if (!blocked && Math.hypot(sx - cam.position.x, sz - cam.position.z) >= 16) break;
+    }
+    e.g.position.set(sx, 0, sz);
     scene.add(e.g);
     E.push(e);
     G.rebuildTargets();
@@ -94,12 +124,20 @@
     if (pd < 24) G.shake = Math.min(1, G.shake + (1 - pd / 24) * 0.6);
     if (dmg && hurtP) {
       const d = p.distanceTo(tA.set(cam.position.x, cam.position.y - 0.6, cam.position.z));
-      if (d < rad) G.hurt(dmg * (1 - d / rad));
+      if (d < rad) G.hurt(dmg * (1 - d / rad), p);
     }
     if (dmg && hurtE) {
       for (let i = E.length - 1; i >= 0; i--) {
         const e = E[i], d = p.distanceTo(e.g.position);
         if (d < rad) { e.hp -= dmg * (1 - d / rad * 0.65); e.hitT = 0.12; if (e.hp <= 0) G.kill(e, false); }
+      }
+      if (G.net && G.net.active) {
+        for (const r of G.net.remotes.values()) {
+          if (!r.dead) {
+            const d = p.distanceTo(r.g.position);
+            if (d < rad) G.net.sendHit(r.id, dmg * (1 - d / rad * 0.65), false);
+          }
+        }
       }
       for (let i = 0; i < G.BR.length; i++) {
         const b = G.BR[i];
@@ -120,7 +158,7 @@
     snd.shoot(o);
   }
 
-  G.kill = (e, hs) => {
+  G.kill = (e, hs, melee = false) => {
     const idx = E.indexOf(e); if (idx < 0) return;
     E.splice(idx, 1);
     const gp = e.g.position;
@@ -139,14 +177,15 @@
     }
     scene.remove(e.g);
     G.rebuildTargets();
-    const pts = Math.round((e.d.sc + (hs ? 50 : 0)) * G.DIFFS[G.diff].sc);
+    const pts = Math.round((e.d.sc + (hs ? 50 : 0) + (melee ? 40 : 0)) * G.DIFFS[G.diff].sc);
     G.score += pts;
     snd.die(gp);
-    G.dropPickup(gp);
+    G.dropPickup(gp, hs || melee);
     G.streak++; G.streakT = 3.5;
     if (hs) G.say('HEADSHOT! +' + pts, 1);
+    else if (melee) G.say('MELEE KILL! +' + pts, 1);
     else if (G.streak >= 3) G.say('STREAK x' + G.streak + '!', 1.2);
-    if (e.type === 'boss') { G.boom(tB.set(gp.x, 1, gp.z), 0, 5, false, false); G.hp = G.maxHp; }
+    if (e.type === 'boss') { G.boom(tB.set(gp.x, 1, gp.z), 0, 5, false, false); G.hp = G.diff === 'hard' ? Math.min(G.maxHp, G.hp + 25) : G.maxHp; }
   };
 
   G.updateEnemies = (dt, now) => {
@@ -169,15 +208,27 @@
       } else if (dist > 1.1 * d.s) { mx = nx; mz = nz; }
 
       if (d.melee && dist < 1.1 * d.s + (d.rng ? 2 : 0.9) && e.mT <= 0) {
-        e.mT = 0.9; e.swing = 0.3; G.hurt(d.melee * G.DIFFS[G.diff].dmg * (1 + G.wave * 0.03));
+        e.mT = 0.9; e.swing = 0.3; G.hurt(d.melee * G.DIFFS[G.diff].dmg * (1 + G.wave * 0.03), gp);
       }
       const mvE = mx || mz ? 1 : 0, spd = d.sp * G.DIFFS[G.diff].spd * (1 + Math.min(G.wave, 10) * 0.04);
+      if (e.detourT > 0) {
+        e.detourT -= dt;
+        mx = -nz * e.strafe; mz = nx * e.strafe;
+      }
+      const ox = gp.x, oz = gp.z;
       gp.x += mx * spd * dt; gp.z += mz * spd * dt;
-      resolve(gp, 0.45 * d.s);
+      e.gy = groundAt(gp, 0.45 * d.s, e.gy || 0);
+      resolve(gp, 0.45 * d.s, e.gy);
+      if (mvE && e.detourT <= 0) {
+        if (Math.hypot(gp.x - ox, gp.z - oz) < spd * dt * 0.25) {
+          e.stuckT += dt;
+          if (e.stuckT > 0.35) { e.stuckT = 0; e.detourT = 0.85; e.strafe *= -1; }
+        } else e.stuckT = 0;
+      }
       e.g.rotation.y = Math.atan2(dx, dz);
       e.ph += dt * spd * 2.4 * mvE;
       const sw = Math.sin(e.ph) * 0.8 * mvE;
-      gp.y = Math.abs(Math.sin(e.ph)) * 0.1 * d.s * mvE;
+      gp.y = e.gy + Math.abs(Math.sin(e.ph)) * 0.1 * d.s * mvE;
       e.legL.piv.rotation.x = sw; e.legR.piv.rotation.x = -sw;
       if (aim) { e.armR.piv.rotation.x = -1.5; e.armL.piv.rotation.x = -1.3; }
       else { e.armL.piv.rotation.x = -sw * 0.7; e.armR.piv.rotation.x = sw * 0.7; }
@@ -216,7 +267,7 @@
         const nearP = q.distanceTo(tA.set(pos.x, pos.y - 0.6, pos.z)) < (p.g ? 1.2 : 0.7);
         if (q.y < 0.25 || nearP || hitCol || p.t > 6) {
           if (p.g) G.boom(q, p.dmg, 3.5, false, true);
-          else if (nearP) G.hurt(p.dmg);
+          else if (nearP) G.hurt(p.dmg, tB.set(q.x - p.v.x * 0.2, 0, q.z - p.v.z * 0.2));
           scene.remove(p.m); PR.splice(i, 1);
         }
       }

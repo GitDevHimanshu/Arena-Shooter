@@ -13,7 +13,7 @@
   G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
   G.dashCd = 0; G.dashT = 0; G.dashV = G.V();
   G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
-  G.kick = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180;
+  G.kick = 0; G.recoilPitch = 0; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0;
 
   let bestScore = +(localStorage.getItem('arena_best_score') || 0);
   let bestWave = +(localStorage.getItem('arena_best_wave') || 0);
@@ -27,36 +27,122 @@
     G.E.length = 0; G.Q.length = 0; G.PR.length = 0; G.RG.length = 0; G.FX.length = 0; PK.length = 0;
   }
 
-  G.reset = () => {
+  G.reset = (keepNet = false) => {
+    if (!keepNet && G.net && G.net.active) G.net.leave();
     clearAll();
-    G.spawnBarrels();
+    if (!keepNet && G.loadMap && G.map) G.loadMap(G.map);
+    else G.spawnBarrels();
     G.maxHp = 100; G.hp = 100; G.dmgMul = 1; G.rateMul = 1; G.spdMul = 1;
-    G.wState = WEPS.map(w => ({ ammo: w.mag, res: w.res }));
-    G.wIdx = 0;
-    G.wepModels.forEach((m, idx) => { m.visible = idx === 0; });
-    flash.position.z = -WEPS[0].len - 0.08;
-    G.score = 0; G.wave = 0; G.spawnT = 0; G.waveDelay = 1.5;
+    G.wState = WEPS.map(w => ({ ammo: w.mag, res: keepNet ? 999 : w.res }));
+    if (keepNet && G.net) {
+      const rule = (G.net.opts && G.net.opts.wepRule) || 'all';
+      if (rule === 'all') {
+        const p1 = G.net.prefPrimary ?? 1;
+        G.slots = p1 === 0 ? [0, -1] : [p1, 0];
+      } else {
+        const allow = G.allowedWeps ? G.allowedWeps() : [0];
+        G.slots = [allow[0], -1];
+      }
+    } else {
+      G.slots = [0, -1];
+    }
+    G.semiLock = false;
+    G.slotIdx = 0;
+    G.wIdx = G.slots[0];
+    G.knifeOut = false; G.knifeSwingT = 0;
+    if (G.knifeModel) G.knifeModel.visible = false;
+    G.nearCrate = null;
+    if ($('swapPrompt')) $('swapPrompt').style.display = 'none';
+    if (G.resetWepParts) G.resetWepParts();
+    G.wepModels.forEach((m, idx) => { m.visible = idx === G.wIdx; });
+    flash.position.z = -WEPS[G.wIdx].len - 0.08;
+    G.score = 0; G.wave = 0; G.spawnT = 0; G.waveDelay = 1.5; G.myKills = 0; G.myDeaths = 0;
     G.reloadT = 0; G.fireT = 0; G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
     G.dashCd = 0; G.dashT = 0; G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
-    G.ads = false; G.dead = false; G.blitzT = 180; G.pendingSubmit = false;
+    G.ads = false; G.dead = false; G.blitzT = 180; G.pendingSubmit = false; G.recoilPitch = 0;
+    G.velX = 0; G.velZ = 0;
+    G.spawnProt = !!keepNet; G.killerId = null; G.killerName = ''; G.respawnLeft = 0; G.deathT = 0;
+    gun.visible = true;
+    $('cross').style.display = 'block';
+    if ($('scopeOverlay')) $('scopeOverlay').style.display = 'none';
+    document.body.classList.remove('dead-fx');
+    if ($('deathCam')) $('deathCam').style.display = 'none';
+    if ($('killfeed')) $('killfeed').innerHTML = '';
     $('subStatus').textContent = '';
-    $('playBtn').textContent = '▶ PLAY';
-    cam.position.set(0, 1.7, 0);
+    $('playBtn').textContent = '▶ SOLO';
+    if ($('multiBtn')) $('multiBtn').style.display = 'inline-block';
+    if ($('quitBtn')) $('quitBtn').style.display = 'none';
+    cam.position.set(0, 1.7, G.map === 'ruins' ? 24 : 0);
+    cam.rotation.set(0, 0, 0);
     G.renderWepHud();
-    G.say('Get ready...', 2);
+    G.say(keepNet ? 'LAN FREE-FOR-ALL!' : 'Get ready...', 2);
   };
 
-  G.hurt = n => {
+  let dmgDirT = 0;
+  G.hurt = (n, srcPos) => {
     if (G.dead) return;
-    G.hp -= n;
     $('dmg').style.opacity = 0.8;
     setTimeout(() => ($('dmg').style.opacity = 0), 150);
+    if (srcPos) {
+      const dd = $('dmgDir');
+      if (dd) {
+        const dx = srcPos.x - cam.position.x, dz = srcPos.z - cam.position.z;
+        const fwd = dx * -Math.sin(G.yaw) + dz * -Math.cos(G.yaw);
+        const right = dx * Math.cos(G.yaw) + dz * -Math.sin(G.yaw);
+        const deg = Math.atan2(right, fwd) * (180 / Math.PI);
+        dd.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+        dd.style.opacity = '1';
+        clearTimeout(dmgDirT);
+        dmgDirT = setTimeout(() => { dd.style.opacity = '0'; }, 550);
+      }
+    }
     snd.hurt();
+    if (G.net && G.net.active) return; // Host handles HP in LAN FFA
+    G.hp -= n;
     if (G.hp <= 0) { G.hp = 0; G.die(); }
+  };
+
+  G.ffaDie = (killer, killerId) => {
+    G.dead = true; G.ads = false; G.mouse = false; G.tFire = false;
+    G.killerId = killerId || ''; G.killerName = killer || ''; G.respawnLeft = 3.0;
+    G.deathT = 0;
+    G.deathBaseY = cam.position.y;
+    G.deathFloorY = Math.max(0.35, cam.position.y - G.eyeH + 0.35);
+    G.deathRoll = (Math.random() < 0.5 ? 1 : -1) * 0.68;
+    gun.visible = false;
+    $('cross').style.display = 'none';
+    if ($('scopeOverlay')) $('scopeOverlay').style.display = 'none';
+    document.body.classList.add('dead-fx');
+    snd.death();
+    if ($('deathCam')) {
+      $('deathCam').style.display = 'block';
+      $('deathTxt').textContent = `${G.killerName ? `ELIMINATED BY ${G.killerName}` : 'ELIMINATED'}  •  3.0s`;
+      $('deathBar').style.width = '100%';
+    }
+  };
+
+  G.ffaRespawn = (x, z) => {
+    G.dead = false; G.killerId = null; G.killerName = ''; G.respawnLeft = 0; G.spawnProt = true;
+    G.hp = 100; G.vy = 0; G.pitch = 0;
+    gun.visible = true;
+    $('cross').style.display = 'block';
+    if ($('scopeOverlay')) $('scopeOverlay').style.display = 'none';
+    document.body.classList.remove('dead-fx');
+    if ($('deathCam')) $('deathCam').style.display = 'none';
+    G.wState = WEPS.map(w => ({ ammo: w.mag, res: 999 }));
+    G.slotIdx = 0; G.wIdx = G.slots[0];
+    G.knifeOut = false; G.knifeSwingT = 0;
+    if (G.knifeModel) G.knifeModel.visible = false;
+    G.wepModels.forEach((m, idx) => { m.visible = idx === G.wIdx; });
+    G.renderWepHud();
+    cam.position.set(x, Math.max(1.7, groundAt({ x, z }, 0.45, 6) + 1.7), z);
+    cam.rotation.set(0, G.yaw, 0);
+    G.say('Respawned! (2s Spawn Shield)', 1.2);
   };
 
   G.die = (timeUp = false) => {
     G.dead = true; G.ads = false; G.playing = false; G.mouse = false; G.tFire = false; G.tCrouch = false;
+    if (!timeUp) snd.death();
     if (document.pointerLockElement) document.exitPointerLock();
     if (G.score > bestScore) { bestScore = G.score; localStorage.setItem('arena_best_score', bestScore); }
     if (G.wave > bestWave) { bestWave = G.wave; localStorage.setItem('arena_best_wave', bestWave); }
@@ -64,6 +150,7 @@
     $('title').textContent = timeUp ? 'TIME UP!' : 'YOU DIED';
     $('sub').textContent = `${G.MODES[G.mode].label} (${G.DIFFS[G.diff].label})  •  Score ${G.score}  •  Wave ${G.wave}`;
     $('playBtn').textContent = '▶ PLAY AGAIN';
+    if ($('quitBtn')) $('quitBtn').style.display = 'inline-block';
     $('menu').style.display = 'flex';
     $('touch').style.display = 'none';
     G.submitScore();
@@ -76,8 +163,8 @@
     const pool = [['grunt', 5]];
     if (G.wave >= 2 || G.mode === 'boss') pool.push(['runner', 3]);
     if (G.wave >= 3 || G.mode === 'boss') pool.push(['shooter', 3]);
-    if (G.wave >= 4) pool.push(['tank', 1.5]);
-    if (G.wave >= 5) pool.push(['thrower', 2]);
+    if (G.wave >= 4 || G.map === 'ruins') pool.push(['tank', G.map === 'ruins' ? 3.5 : 1.5]);
+    if (G.wave >= 5 || G.map === 'ruins') pool.push(['thrower', G.map === 'ruins' ? 3.5 : 2]);
     const tot = pool.reduce((a, p) => a + p[1], 0);
     G.Q.length = 0;
     for (let i = 0; i < n; i++) {
@@ -99,7 +186,28 @@
 
     for (let i = 0; i < JP.length; i++) JP[i].m.rotation.y += dt * 2;
 
-    if (G.playing) {
+    if (G.playing && G.dead && G.net.active) {
+      G.deathT += dt;
+      G.respawnLeft = Math.max(0, G.respawnLeft - dt);
+      if ($('deathCam')) {
+        $('deathTxt').textContent = `${G.killerName ? `ELIMINATED BY ${G.killerName}` : 'ELIMINATED'}  •  ${G.respawnLeft.toFixed(1)}s`;
+        $('deathBar').style.width = (G.respawnLeft / 3.0 * 100) + '%';
+      }
+      if (G.deathT < 0.65) {
+        const p = 1 - Math.pow(1 - G.deathT / 0.65, 3);
+        cam.position.y = G.deathBaseY + (G.deathFloorY - G.deathBaseY) * p;
+        cam.rotation.set(G.pitch + 0.25 * p, G.yaw, G.deathRoll * p);
+      } else {
+        const kr = G.killerId && G.net.remotes.get(G.killerId);
+        if (kr && kr.g.visible) {
+          cam.position.y += (2.5 - cam.position.y) * Math.min(1, dt * 4);
+          cam.lookAt(kr.g.position.x, kr.g.position.y + 1.4, kr.g.position.z);
+        }
+      }
+      G.net.update(dt, now);
+      G.updateProjectiles(dt);
+      G.updateFX(dt);
+    } else if (G.playing) {
       const crouch = G.tCrouch || G.keys.KeyC || G.keys.ControlLeft || G.keys.ControlRight;
       const prevEye = G.eyeH, targetEye = crouch ? 1.0 : 1.7;
       G.eyeH += (targetEye - G.eyeH) * Math.min(1, dt * 14);
@@ -148,11 +256,19 @@
       G.updateListener(pos, G.yaw);
 
       G.fireT -= dt;
+      G.meleeT = Math.max(0, G.meleeT - dt);
       if (G.reloadT > 0) {
         G.reloadT -= dt;
         if (G.reloadT <= 0) {
-          const w = WEPS[G.wIdx], ws = G.wState[G.wIdx], n = Math.min(w.mag - ws.ammo, ws.res);
-          ws.ammo += n; ws.res -= n; G.renderWepHud();
+          const w = WEPS[G.wIdx], ws = G.wState[G.wIdx];
+          if (G.net && G.net.active) {
+            ws.ammo = w.mag;
+          } else {
+            const n = Math.min(w.mag - ws.ammo, ws.res);
+            ws.ammo += n; ws.res -= n;
+          }
+          G.renderWepHud();
+          if (G.resetWepParts) G.resetWepParts();
         }
       }
 
@@ -163,57 +279,171 @@
         const ah = G.ray.intersectObjects(G.hitTargets)[0];
         autoAim = !!(ah && ah.object.userData && ah.object.userData.e);
       }
-      if ((G.mouse || G.tFire || autoAim) && G.fireT <= 0 && G.reloadT <= 0 && (G.wState[G.wIdx].ammo > 0 || G.overT > 0)) G.shoot();
-
-      // Pickups
-      for (let i = PK.length - 1; i >= 0; i--) {
-        const k = PK[i]; k.t += dt; k.m.rotation.y += dt * 2.5; k.m.position.y = 0.6 + Math.sin(k.t * 4) * 0.15;
-        if (Math.hypot(pos.x - k.m.position.x, pos.z - k.m.position.z) < 1.6) {
-          if (k.d.type === 'hp') G.hp = Math.min(G.maxHp, G.hp + 25);
-          else if (k.d.type === 'ammo') { WEPS.forEach((w, j) => { G.wState[j].res += Math.ceil(w.mag * 1.5); }); G.renderWepHud(); }
-          else G.overT = 6;
-          G.say(k.d.msg, 1.2); snd.reload(); scene.remove(k.m); PK.splice(i, 1);
-        } else if (k.t > 18) { scene.remove(k.m); PK.splice(i, 1); }
-      }
-
-      // Waves & Blitz timer
-      if (G.mode === 'blitz') {
-        G.blitzT -= dt;
-        if (G.blitzT <= 0) { G.blitzT = 0; G.die(true); }
-      }
-      if (G.Q.length) {
-        G.spawnT -= dt;
-        const rate = G.mode === 'blitz' ? Math.max(0.25, 0.8 - G.wave * 0.05) : Math.max(0.35, 1.1 - G.wave * 0.05);
-        if (G.spawnT <= 0 && G.E.length < 16) { G.spawn(G.Q.shift()); G.spawnT = rate; }
-      } else if (!G.E.length) {
-        G.waveDelay -= dt;
-        if (G.waveDelay <= 0) {
-          if (G.wave > 0) { G.hp = Math.min(G.maxHp, G.hp + (G.mode === 'boss' ? 50 : 25)); WEPS.forEach((w, j) => { G.wState[j].res += w.mag; }); }
-          nextWave(); G.waveDelay = G.mode === 'blitz' ? 1.2 : 3; G.renderWepHud();
+      if (!G.dead && (G.mouse || G.tFire || G.keys.KeyB || autoAim)) {
+        if (G.knifeOut) {
+          G.melee();
+        } else {
+          const ws = G.wState[G.wIdx];
+          if (ws.ammo <= 0 && ws.res <= 0 && !G.net.active && G.overT <= 0) {
+            G.selKnife(); G.melee(); G.say('Out of ammo — Combat Knife!', 1.2);
+          } else if (!(WEPS[G.wIdx].semi && G.semiLock) && G.fireT <= 0 && G.reloadT <= 0 && (ws.ammo > 0 || G.overT > 0)) {
+            G.shoot();
+          }
         }
       }
 
-      G.updateEnemies(dt, now);
+      // Pickups & 2-Slot Weapon Swap
+      G.nearCrate = null;
+      for (let i = PK.length - 1; i >= 0; i--) {
+        const k = PK[i]; k.t += dt; k.m.rotation.y += dt * 2.5; k.m.position.y = 0.6 + Math.sin(k.t * 4) * 0.15;
+        const dist = Math.hypot(pos.x - k.m.position.x, pos.z - k.m.position.z);
+        if (dist < 1.8 && k.d.type === 'wep') {
+          const wNew = WEPS[k.d.wIdx];
+          if (G.slots.includes(k.d.wIdx)) {
+            G.wState[k.d.wIdx].res += Math.max(1, Math.ceil(wNew.mag * 0.5));
+            G.renderWepHud(); G.say(`+${wNew.name} Ammo`, 1.2); snd.reload();
+            scene.remove(k.m); PK.splice(i, 1);
+            continue;
+          } else if (G.slots[1] === -1) {
+            G.wState[k.d.wIdx].ammo = k.d.ammo !== undefined ? k.d.ammo : wNew.mag;
+            G.wState[k.d.wIdx].res = k.d.res !== undefined ? k.d.res : wNew.res;
+            G.slots[1] = k.d.wIdx;
+            G.selSlot(1);
+            G.say(`🔓 EQUIPPED ${wNew.name.toUpperCase()}!`, 1.8); snd.reload();
+            scene.remove(k.m); PK.splice(i, 1);
+            continue;
+          } else {
+            G.nearCrate = k;
+          }
+        } else if (dist < 1.6 && k.d.type !== 'wep') {
+          if (k.d.type === 'hp') { G.hp = Math.min(G.maxHp, G.hp + 25); G.say(k.d.msg, 1.2); }
+          else if (k.d.type === 'ammo' || k.d.type === 'skillAmmo') {
+            const amt = k.d.type === 'skillAmmo' ? [4, 6, 2, 1, 1] : null;
+            G.slots.forEach(j => { if (j >= 0) G.wState[j].res += amt ? amt[j] : Math.max(1, Math.ceil(WEPS[j].mag * 0.5)); });
+            G.renderWepHud(); G.say(k.d.msg, 1.2);
+          } else { G.overT = 6; G.say(k.d.msg, 1.2); }
+          snd.reload(); scene.remove(k.m); PK.splice(i, 1);
+          continue;
+        }
+        if (k.t > 18) { scene.remove(k.m); PK.splice(i, 1); }
+      }
+      const spEl = $('swapPrompt');
+      if (spEl) {
+        if (G.nearCrate) {
+          const nw = WEPS[G.nearCrate.d.wIdx];
+          spEl.style.display = 'block';
+          spEl.textContent = `[E] Swap ${WEPS[G.wIdx].name} for ${nw.name}`;
+        } else spEl.style.display = 'none';
+      }
+
+      // Waves & Blitz timer (or LAN FFA sync)
+      if (G.net.active) {
+        G.net.update(dt, now);
+      } else {
+        if (G.mode === 'blitz') {
+          G.blitzT -= dt;
+          if (G.blitzT <= 0) { G.blitzT = 0; G.die(true); }
+        }
+        if (G.Q.length) {
+          G.spawnT -= dt;
+          const rate = G.mode === 'blitz' ? Math.max(0.25, 0.8 - G.wave * 0.05) : Math.max(0.35, 1.1 - G.wave * 0.05);
+          if (G.spawnT <= 0 && G.E.length < 16) { G.spawn(G.Q.shift()); G.spawnT = rate; }
+        } else if (!G.E.length) {
+          G.waveDelay -= dt;
+          if (G.waveDelay <= 0) {
+            if (G.wave > 0) {
+              if (G.diff !== 'hard') G.hp = Math.min(G.maxHp, G.hp + (G.mode === 'boss' ? 50 : 25));
+              G.slots.forEach(j => { if (j >= 0) G.wState[j].res += Math.max(1, Math.ceil(WEPS[j].mag * 0.35)); });
+              if (G.wave < WEPS.length && !G.slots.includes(G.wave) && G.spawnWepCrate) {
+                G.spawnWepCrate(0, 14, G.wave);
+                G.say(`${WEPS[G.wave].name} Crate spawned at Temple!`, 2.2);
+              }
+            }
+            nextWave(); G.waveDelay = G.mode === 'blitz' ? 1.2 : 3; G.renderWepHud();
+          }
+        }
+        G.updateEnemies(dt, now);
+      }
       G.updateProjectiles(dt);
       G.updateFX(dt);
     }
 
-    G.kick = Math.max(0, G.kick - dt * 10);
+    G.kick = G.kick > 0 ? Math.max(0, G.kick - dt * 10) : Math.min(0, G.kick + dt * 8);
+    if (G.recoilPitch > 0.0001) {
+      const rec = G.recoilPitch * Math.min(1, dt * (G.fireT > 0 ? 2.5 : 8.5));
+      G.recoilPitch -= rec;
+      G.pitch = Math.max(-1.5, Math.min(1.5, G.pitch - rec));
+    } else G.recoilPitch = 0;
+    const dYaw = G.yaw - G.prevYaw, dPitch = G.pitch - G.prevPitch;
+    G.prevYaw = G.yaw; G.prevPitch = G.pitch;
+    G.swayX += (Math.max(-0.04, Math.min(0.04, dYaw * 0.45)) - G.swayX) * Math.min(1, dt * 10);
+    G.swayY += (Math.max(-0.04, Math.min(0.04, dPitch * 0.45)) - G.swayY) * Math.min(1, dt * 10);
+
     const moving = G.keys.KeyW || G.keys.KeyS || G.keys.KeyA || G.keys.KeyD || G.joyX || G.joyY;
     const strafe = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
     const sprinting = G.playing && G.keys.ShiftLeft && moving && !G.ads && G.reloadT <= 0 && G.fireT <= 0;
-    const targetTilt = (G.playing && !G.ads) ? -strafe * 0.065 : 0;
-    const targetSprintX = sprinting ? -0.22 : 0;
-    gun.position.x += ((G.ads ? 0 : 0.25) - gun.position.x) * Math.min(1, dt * 14);
-    gun.position.z = -0.45 + G.kick * 0.08;
-    gun.rotation.x += ((G.kick * 0.1 + (G.reloadT > 0 ? -0.6 : targetSprintX)) - gun.rotation.x) * Math.min(1, dt * 16);
+    let targetTilt = (G.playing && !G.ads) ? -strafe * 0.065 : 0;
+    let targetRotX = G.kick * 0.12 + (sprinting ? -0.22 : 0);
+    let relBumpY = 0, relKickZ = 0;
+
+    if (G.knifeSwingT > 0) {
+      G.knifeSwingT = Math.max(0, G.knifeSwingT - dt);
+      const ks = Math.sin((G.knifeSwingT / 0.32) * Math.PI);
+      targetRotX = -0.55 * ks;
+      targetTilt = 0.75 * ks;
+      relKickZ = -0.1 * ks;
+      if (G.knifeSwingT <= 0 && !G.knifeOut && G.knifeModel) {
+        G.knifeModel.visible = false;
+        G.wepModels[G.wIdx].visible = true;
+      }
+    } else if (G.reloadT > 0 && G.relDur > 0) {
+      const p = 1 - G.reloadT / G.relDur;
+      const wp = G.wepParts && G.wepParts[G.wIdx];
+      if (p < 0.3) {
+        const s = p / 0.3;
+        targetRotX = -0.35 * s;
+        targetTilt = 0.38 * s;
+        if (wp && wp.mag) { wp.mag.position.y = wp.mag.userData.baseY - 0.22 * s; wp.mag.visible = s < 0.9; }
+        if (wp && wp.hinge) wp.hinge.rotation.x = 0.55 * s;
+      } else if (p < 0.72) {
+        const s = (p - 0.3) / 0.42;
+        targetRotX = -0.35 + (s > 0.75 ? 0.08 * Math.sin((s - 0.75) * 4 * Math.PI) : 0);
+        targetTilt = 0.38;
+        relBumpY = s > 0.75 ? 0.025 * Math.sin((s - 0.75) * 4 * Math.PI) : 0;
+        if (wp && wp.mag) { wp.mag.visible = s > 0.25; wp.mag.position.y = wp.mag.userData.baseY - 0.22 * (1 - Math.min(1, s * 1.15)); }
+        if (wp && wp.hinge) wp.hinge.rotation.x = 0.55 * (1 - s);
+      } else {
+        const s = (p - 0.72) / 0.28;
+        targetRotX = -0.35 * (1 - s);
+        targetTilt = 0.38 * (1 - s);
+        const rack = Math.sin(Math.min(1, s * 1.3) * Math.PI);
+        relKickZ = 0.03 * rack;
+        if (wp && wp.mag) { wp.mag.position.y = wp.mag.userData.baseY; wp.mag.visible = true; }
+        if (wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ + 0.06 * rack;
+        if (wp && wp.hinge) wp.hinge.rotation.x = 0;
+      }
+    }
+
+    gun.position.x += ((G.ads ? 0 : 0.25) - G.swayX * 0.4 - gun.position.x) * Math.min(1, dt * 14);
+    gun.position.z = -0.45 + G.kick * 0.09 + relKickZ;
+    gun.rotation.x += (targetRotX - G.swayY - gun.rotation.x) * Math.min(1, dt * 16);
+    gun.rotation.y += (-G.swayX - gun.rotation.y) * Math.min(1, dt * 14);
     gun.rotation.z += (targetTilt - gun.rotation.z) * Math.min(1, dt * 12);
-    gun.position.y = (G.ads ? -0.18 : (sprinting ? -0.25 : -0.22)) + Math.sin(now / (sprinting ? 140 : 200)) * (moving ? (sprinting ? 0.013 : 0.008) : 0);
+    gun.position.y = (G.ads ? -0.18 : (sprinting ? -0.25 : -0.22)) + relBumpY + Math.sin(now / (sprinting ? 140 : 200)) * (moving ? (sprinting ? 0.013 : 0.008) : 0);
+    const scoped = G.playing && !G.dead && !G.knifeOut && G.ads && WEPS[G.wIdx].scope && G.reloadT <= 0;
+    gun.visible = !G.dead && !scoped;
+    if ($('scopeOverlay')) $('scopeOverlay').style.display = scoped ? 'block' : 'none';
+    if (!G.dead) $('cross').style.display = scoped ? 'none' : 'block';
     muzzle.intensity = Math.max(0, muzzle.intensity - dt * 60);
     flash.visible = muzzle.intensity > 1;
     boomLight.intensity = Math.max(0, boomLight.intensity - dt * 20);
 
     G.updateTracers(dt);
+    if (!G.playing && !G.net.active && !G.dead && G.wave === 0 && G.score === 0) {
+      const a = now * 0.00012;
+      cam.position.set(Math.sin(a) * 26, 9, Math.cos(a) * 26);
+      cam.lookAt(0, 2, 0);
+    }
     if (G.msgT > 0) { G.msgT -= dt; if (G.msgT <= 0) $('msg').textContent = ''; }
     G.updateHud();
     G.radar(dt);
