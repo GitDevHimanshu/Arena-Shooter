@@ -143,6 +143,7 @@
 
   G.die = (timeUp = false) => {
     G.dead = true; G.ads = false; G.playing = false; G.mouse = false; G.tFire = false; G.tCrouch = false;
+    if (G.updateTouchUi) G.updateTouchUi();
     if (!timeUp) snd.death();
     if (document.pointerLockElement) document.exitPointerLock();
     if (G.score > bestScore) { bestScore = G.score; localStorage.setItem('arena_best_score', bestScore); }

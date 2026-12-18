@@ -12,7 +12,10 @@
   G.joyX = 0; G.joyY = 0; G.tFire = false; G.tCrouch = false; G.mouse = false;
   let shopOpen = false, setOpen = false;
 
-  G.updateTouchUi = () => { $('touch').style.display = (G.playing && isTouchMode()) ? 'block' : 'none'; };
+  G.updateTouchUi = () => {
+    $('hud').style.display = G.playing ? 'block' : 'none';
+    $('touch').style.display = (G.playing && isTouchMode()) ? 'block' : 'none';
+  };
 
   function applyCfg() {
     const touch = isTouchMode();
