@@ -251,10 +251,12 @@
       p.t += dt;
       if (p.g) p.v.y -= 18 * dt;
       q.addScaledVector(p.v, dt);
+      const mx = q.x - p.v.x * dt * 0.5, my = q.y - p.v.y * dt * 0.5, mz = q.z - p.v.z * dt * 0.5;
       let hitCol = false;
       for (let k = 0; k < cols.length; k++) {
-        const c = cols[k];
-        if (q.x > c.x0 && q.x < c.x1 && q.z > c.z0 && q.z < c.z1 && q.y < c.h) { hitCol = true; break; }
+        const c = cols[k], y0 = c.y0 || 0;
+        if ((q.x > c.x0 && q.x < c.x1 && q.z > c.z0 && q.z < c.z1 && q.y >= y0 && q.y < c.h) ||
+            (mx > c.x0 && mx < c.x1 && mz > c.z0 && mz < c.z1 && my >= y0 && my < c.h)) { hitCol = true; break; }
       }
       if (p.ally) {
         let hitE = false;

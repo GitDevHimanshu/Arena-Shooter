@@ -68,6 +68,7 @@
     document.body.classList.remove('dead-fx');
     if ($('deathCam')) $('deathCam').style.display = 'none';
     if ($('killfeed')) $('killfeed').innerHTML = '';
+    if (G.loadMap) G.loadMap(G.map);
     $('subStatus').textContent = '';
     $('playBtn').textContent = '▶ SOLO';
     if ($('multiBtn')) $('multiBtn').style.display = 'inline-block';

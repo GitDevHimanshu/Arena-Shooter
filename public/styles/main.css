@@ -13,7 +13,7 @@ html, body {
 
 canvas { display: block; }
 
-#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #cross { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px; border: 2px solid #fff8; border-radius: 50%; }
 #cross:after { content: ""; position: absolute; left: 6px; top: 6px; width: 4px; height: 4px; background: #f44; border-radius: 50%; }
 #dmgDir { position: absolute; left: 50%; top: 50%; width: 136px; height: 136px; margin: -68px 0 0 -68px; pointer-events: none; opacity: 0; transition: opacity .12s ease-out; filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.85)); }

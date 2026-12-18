@@ -3,7 +3,7 @@
   const { $, clamp, cam, ren, sun, cv, cols, groundAt, snd } = G;
 
   // Settings & persistence
-  const DEF_CFG = { touch: 'auto', sens: 1, inv: false, fov: 75, auto: false, shad: true, vol: 30 };
+  const DEF_CFG = { touch: 'auto', sens: 1, inv: false, fov: 75, auto: false, holdAds: false, shad: true, vol: 30 };
   const cfg = (G.cfg = { ...DEF_CFG, ...JSON.parse(localStorage.getItem('arena_cfg') || '{}') });
   const isTouchMode = (G.isTouchMode = () => cfg.touch === 'on' || (cfg.touch === 'auto' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)));
 
@@ -27,16 +27,16 @@
     G.setMusicVol(cfg.vol / 100);
     $('sTouch').value = cfg.touch; $('sSens').value = cfg.sens; $('sSensV').textContent = Number(cfg.sens).toFixed(1);
     $('sInv').checked = cfg.inv; $('sFov').value = cfg.fov; $('sFovV').textContent = cfg.fov;
-    $('sAuto').checked = cfg.auto; $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
+    $('sAuto').checked = cfg.auto; $('sHoldAds').checked = cfg.holdAds; $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
     localStorage.setItem('arena_cfg', JSON.stringify(cfg));
     G.updateTouchUi();
   }
   applyCfg();
 
-  ['sTouch', 'sSens', 'sInv', 'sFov', 'sAuto', 'sShad', 'sVol'].forEach(id => {
+  ['sTouch', 'sSens', 'sInv', 'sFov', 'sAuto', 'sHoldAds', 'sShad', 'sVol'].forEach(id => {
     $(id).oninput = () => {
       cfg.touch = $('sTouch').value; cfg.sens = +$('sSens').value; cfg.inv = $('sInv').checked;
-      cfg.fov = +$('sFov').value; cfg.auto = $('sAuto').checked; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
+      cfg.fov = +$('sFov').value; cfg.auto = $('sAuto').checked; cfg.holdAds = $('sHoldAds').checked; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
       applyCfg();
     };
   });
@@ -422,6 +422,7 @@
   $('optWeps').onchange = pushLanOpts;
   $('lanPrimWep').onchange = () => { G.net.prefPrimary = +$('lanPrimWep').value; };
   $('swapPrompt').onclick = () => { if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };
+  $('swapPrompt').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };
 
   $('lanStartBtn').onclick = () => G.net.startMatch();
   $('lanLeaveBtn').onclick = () => { G.net.leave(); renderLan(); };
@@ -589,7 +590,17 @@
 
   $('tFire').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.tFire = true; $('tFire').classList.add('on'); };
   $('tFire').ontouchend = e => { if (hudEditing) return; e.preventDefault(); G.tFire = false; G.semiLock = false; $('tFire').classList.remove('on'); };
-  $('tAds').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.ads = !G.ads; $('tAds').classList.toggle('on', G.ads); };
+  $('tAds').ontouchstart = e => {
+    if (hudEditing) return; e.preventDefault(); e.stopPropagation();
+    G.ads = cfg.holdAds ? true : !G.ads;
+    $('tAds').classList.toggle('on', G.ads);
+  };
+  const endTouchAds = e => {
+    if (hudEditing || !cfg.holdAds) return; e.preventDefault();
+    G.ads = false; $('tAds').classList.remove('on');
+  };
+  $('tAds').ontouchend = endTouchAds;
+  $('tAds').ontouchcancel = endTouchAds;
   $('tJump').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing && cam.position.y <= groundAt(cam.position, 0.45, cam.position.y - G.eyeH) + G.eyeH + 0.05) G.vy = 7.4; };
   $('tCrouch').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.tCrouch = !G.tCrouch; $('tCrouch').classList.toggle('on', G.tCrouch); };
   $('tDash').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing) doDash(); };

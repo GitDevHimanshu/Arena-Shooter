@@ -392,11 +392,11 @@
     }
 
     const sp = w.scope && !G.ads ? 0.028 : w.spread * (G.ads ? (w.pellets > 1 ? 0.65 : 0.28) : 1.45);
-    const start = cam.localToWorld(tB.set(G.ads ? 0 : 0.25, -0.2, -0.9));
     for (let p = 0; p < w.pellets; p++) {
       ray.setFromCamera({ x: R(-sp, sp), y: R(-sp, sp) }, cam);
       ray.far = 120;
       const hits = ray.intersectObjects(G.hitTargets), h = hits[0];
+      const start = cam.localToWorld(tB.set(G.ads ? 0 : 0.25, -0.2, h && h.distance < 1.0 ? -h.distance * 0.5 : -0.9));
       const end = h ? h.point : ray.ray.at(80, tA);
       spawnTracer(start, end, w.tr, w.pierce ? 0.14 : 0.06);
       if (G.net && G.net.active) G.net.sendShoot(start.x, start.y, start.z, end.x, end.y, end.z, G.wIdx);

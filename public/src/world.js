@@ -168,6 +168,7 @@
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true;
     mapGroup.add(m);
+    solids.push(m);
     return m;
   }
 
@@ -176,6 +177,7 @@
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 3.4, 7), getMat(plankT, 0x6b3e1b, 0.95));
     trunk.position.set(x, 1.7, z); trunk.castShadow = trunk.receiveShadow = true;
     mapGroup.add(trunk);
+    solids.push(trunk);
     cols.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5, y0: 0, h: 3.4 });
     const leafMat = getMat(ruinsFloor, 0x3f6212, 0.92);
     const leafMat2 = getMat(ruinsFloor, 0x4d7c0f, 0.92);
