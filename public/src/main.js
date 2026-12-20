@@ -1,6 +1,6 @@
 (() => {
   const G = window.Game;
-  const { $, R, scene, cam, ren, gun, flash, muzzle, boomLight, JP, PK, WEPS, groundAt, resolve, snd } = G;
+  const { $, R, clamp, scene, cam, ren, gun, flash, muzzle, boomLight, JP, PK, WEPS, groundAt, resolve, snd } = G;
 
   G.playing = false;
   G.musicOn = true;

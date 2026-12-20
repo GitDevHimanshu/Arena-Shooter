@@ -3,7 +3,7 @@
   const { $, clamp, cam, ren, sun, cv, cols, groundAt, snd } = G;
 
   // Settings & persistence
-  const DEF_CFG = { touch: 'auto', sens: 1, inv: false, fov: 75, auto: false, holdAds: false, gyro: false, shad: true, vol: 30 };
+  const DEF_CFG = { touch: 'auto', sens: 1, inv: false, fov: 75, auto: false, holdAds: false, shad: true, vol: 30 };
   const cfg = (G.cfg = { ...DEF_CFG, ...JSON.parse(localStorage.getItem('arena_cfg') || '{}') });
   const isTouchMode = (G.isTouchMode = () => cfg.touch === 'on' || (cfg.touch === 'auto' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)));
 
@@ -30,20 +30,16 @@
     G.setMusicVol(cfg.vol / 100);
     $('sTouch').value = cfg.touch; $('sSens').value = cfg.sens; $('sSensV').textContent = Number(cfg.sens).toFixed(1);
     $('sInv').checked = cfg.inv; $('sFov').value = cfg.fov; $('sFovV').textContent = cfg.fov;
-    $('sAuto').checked = cfg.auto; $('sHoldAds').checked = cfg.holdAds; $('sGyro').checked = cfg.gyro; $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
+    $('sAuto').checked = cfg.auto; $('sHoldAds').checked = cfg.holdAds; $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
     localStorage.setItem('arena_cfg', JSON.stringify(cfg));
     G.updateTouchUi();
   }
   applyCfg();
 
-  ['sTouch', 'sSens', 'sInv', 'sFov', 'sAuto', 'sHoldAds', 'sGyro', 'sShad', 'sVol'].forEach(id => {
+  ['sTouch', 'sSens', 'sInv', 'sFov', 'sAuto', 'sHoldAds', 'sShad', 'sVol'].forEach(id => {
     $(id).oninput = () => {
       cfg.touch = $('sTouch').value; cfg.sens = +$('sSens').value; cfg.inv = $('sInv').checked;
-      cfg.fov = +$('sFov').value; cfg.auto = $('sAuto').checked; cfg.holdAds = $('sHoldAds').checked;
-      cfg.gyro = $('sGyro').checked; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
-      if (id === 'sGyro' && cfg.gyro && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-        DeviceOrientationEvent.requestPermission().catch(() => { });
-      }
+      cfg.fov = +$('sFov').value; cfg.auto = $('sAuto').checked; cfg.holdAds = $('sHoldAds').checked; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
       applyCfg();
     };
   });
@@ -601,15 +597,16 @@
   let joyId = null, lookId = null, lx = 0, ly = 0;
   const joyEl = $('joy'), joyK = $('joyK'), lookEl = $('lookZone');
   function setJoy(t) {
-    const r = joyEl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, max = 42;
+    const r = joyEl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const base = (r.width - joyK.offsetWidth) / 2, max = Math.max(24, base);
     let dx = t.clientX - cx, dy = t.clientY - cy, d = Math.hypot(dx, dy);
     if (d > max) { dx = dx / d * max; dy = dy / d * max; }
-    joyK.style.left = (42 + dx) + 'px'; joyK.style.top = (42 + dy) + 'px';
+    joyK.style.left = (base + dx) + 'px'; joyK.style.top = (base + dy) + 'px';
     G.joyX = dx / max; G.joyY = dy / max;
   }
   joyEl.ontouchstart = e => { e.preventDefault(); if (hudEditing || joyId !== null) return; const t = e.changedTouches[0]; joyId = t.identifier; setJoy(t); };
   joyEl.ontouchmove = e => { e.preventDefault(); if (hudEditing) return; for (const t of e.changedTouches) if (t.identifier === joyId) setJoy(t); };
-  const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; G.joyX = G.joyY = 0; joyK.style.left = '42px'; joyK.style.top = '42px'; } };
+  const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; G.joyX = G.joyY = 0; joyK.style.left = ''; joyK.style.top = ''; } };
   joyEl.ontouchend = endJoy; joyEl.ontouchcancel = endJoy;
 
   function applyTouchLook(dx, dy) {
@@ -652,24 +649,6 @@
   };
   $('tFire').ontouchend = endFire;
   $('tFire').ontouchcancel = endFire;
-
-  // Optional Gyroscope Aiming (DeviceOrientationEvent)
-  let gLastA = null, gLastB = null;
-  addEventListener('deviceorientation', e => {
-    if (!G.playing || !cfg.gyro || !isTouchMode() || e.alpha == null || e.beta == null) {
-      gLastA = gLastB = null; return;
-    }
-    if (gLastA !== null) {
-      let da = e.alpha - gLastA;
-      if (da > 180) da -= 360; else if (da < -180) da += 360;
-      const db = e.beta - gLastB;
-      const adsMul = G.ads ? (G.WEPS[G.wIdx].scope ? 0.45 : 0.65) : 0.9;
-      const gSens = 0.015 * cfg.sens * adsMul * (G.stickyTarget ? 0.6 : 1);
-      if (Math.abs(da) < 25) G.yaw += da * gSens;
-      if (Math.abs(db) < 25) G.pitch = clamp(G.pitch + db * gSens * (cfg.inv ? -1 : 1), -1.5, 1.5);
-    }
-    gLastA = e.alpha; gLastB = e.beta;
-  });
   $('tAds').ontouchstart = e => {
     if (hudEditing) return; e.preventDefault(); e.stopPropagation();
     G.ads = cfg.holdAds ? true : !G.ads;
