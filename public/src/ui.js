@@ -3,7 +3,7 @@
   const { $, clamp, cam, ren, sun, cv, cols, groundAt, snd } = G;
 
   // Settings & persistence
-  const DEF_CFG = { touch: 'auto', sens: 1, inv: false, fov: 75, auto: false, holdAds: false, shad: true, vol: 30 };
+  const DEF_CFG = { touch: 'auto', sens: 1, inv: false, fov: 75, auto: false, holdAds: false, gyro: false, shad: true, vol: 30 };
   const cfg = (G.cfg = { ...DEF_CFG, ...JSON.parse(localStorage.getItem('arena_cfg') || '{}') });
   const isTouchMode = (G.isTouchMode = () => cfg.touch === 'on' || (cfg.touch === 'auto' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)));
 
@@ -30,16 +30,20 @@
     G.setMusicVol(cfg.vol / 100);
     $('sTouch').value = cfg.touch; $('sSens').value = cfg.sens; $('sSensV').textContent = Number(cfg.sens).toFixed(1);
     $('sInv').checked = cfg.inv; $('sFov').value = cfg.fov; $('sFovV').textContent = cfg.fov;
-    $('sAuto').checked = cfg.auto; $('sHoldAds').checked = cfg.holdAds; $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
+    $('sAuto').checked = cfg.auto; $('sHoldAds').checked = cfg.holdAds; $('sGyro').checked = cfg.gyro; $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
     localStorage.setItem('arena_cfg', JSON.stringify(cfg));
     G.updateTouchUi();
   }
   applyCfg();
 
-  ['sTouch', 'sSens', 'sInv', 'sFov', 'sAuto', 'sHoldAds', 'sShad', 'sVol'].forEach(id => {
+  ['sTouch', 'sSens', 'sInv', 'sFov', 'sAuto', 'sHoldAds', 'sGyro', 'sShad', 'sVol'].forEach(id => {
     $(id).oninput = () => {
       cfg.touch = $('sTouch').value; cfg.sens = +$('sSens').value; cfg.inv = $('sInv').checked;
-      cfg.fov = +$('sFov').value; cfg.auto = $('sAuto').checked; cfg.holdAds = $('sHoldAds').checked; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
+      cfg.fov = +$('sFov').value; cfg.auto = $('sAuto').checked; cfg.holdAds = $('sHoldAds').checked;
+      cfg.gyro = $('sGyro').checked; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
+      if (id === 'sGyro' && cfg.gyro && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().catch(() => { });
+      }
       applyCfg();
     };
   });
@@ -608,23 +612,64 @@
   const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; G.joyX = G.joyY = 0; joyK.style.left = '42px'; joyK.style.top = '42px'; } };
   joyEl.ontouchend = endJoy; joyEl.ontouchcancel = endJoy;
 
+  function applyTouchLook(dx, dy) {
+    const adsMul = G.ads ? (G.WEPS[G.wIdx].scope ? 0.35 : 0.55) : 1;
+    const stickyMul = G.stickyTarget ? 0.55 : 1;
+    const sens = 0.0042 * cfg.sens * adsMul * stickyMul, inv = cfg.inv ? -1 : 1;
+    G.yaw -= clamp(dx, -80, 80) * sens;
+    G.pitch = clamp(G.pitch - clamp(dy, -80, 80) * sens * inv, -1.5, 1.5);
+  }
+
   lookEl.ontouchstart = e => { e.preventDefault(); if (hudEditing || lookId !== null) return; const t = e.changedTouches[0]; lookId = t.identifier; lx = t.clientX; ly = t.clientY; };
   lookEl.ontouchmove = e => {
     e.preventDefault(); if (!G.playing || hudEditing) return;
     for (const t of e.changedTouches) if (t.identifier === lookId) {
-      const adsMul = G.ads ? (G.WEPS[G.wIdx].scope ? 0.35 : 0.55) : 1;
-      const sens = 0.0042 * cfg.sens * adsMul, inv = cfg.inv ? -1 : 1;
-      const dx = clamp(t.clientX - lx, -80, 80), dy = clamp(t.clientY - ly, -80, 80);
-      G.yaw -= dx * sens;
-      G.pitch = clamp(G.pitch - dy * sens * inv, -1.5, 1.5);
+      applyTouchLook(t.clientX - lx, t.clientY - ly);
       lx = t.clientX; ly = t.clientY;
     }
   };
   const endLook = e => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
   lookEl.ontouchend = endLook; lookEl.ontouchcancel = endLook;
 
-  $('tFire').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.tFire = true; $('tFire').classList.add('on'); };
-  $('tFire').ontouchend = e => { if (hudEditing) return; e.preventDefault(); G.tFire = false; G.semiLock = false; $('tFire').classList.remove('on'); };
+  let fireId = null, fx = 0, fy = 0;
+  $('tFire').ontouchstart = e => {
+    if (hudEditing) return; e.preventDefault(); e.stopPropagation();
+    const t = e.changedTouches[0];
+    fireId = t.identifier; fx = t.clientX; fy = t.clientY;
+    G.tFire = true; $('tFire').classList.add('on');
+  };
+  $('tFire').ontouchmove = e => {
+    if (hudEditing || !G.playing) return; e.preventDefault(); e.stopPropagation();
+    for (const t of e.changedTouches) if (t.identifier === fireId) {
+      applyTouchLook(t.clientX - fx, t.clientY - fy);
+      fx = t.clientX; fy = t.clientY;
+    }
+  };
+  const endFire = e => {
+    if (hudEditing) return; e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === fireId) fireId = null;
+    if (fireId === null) { G.tFire = false; G.semiLock = false; $('tFire').classList.remove('on'); }
+  };
+  $('tFire').ontouchend = endFire;
+  $('tFire').ontouchcancel = endFire;
+
+  // Optional Gyroscope Aiming (DeviceOrientationEvent)
+  let gLastA = null, gLastB = null;
+  addEventListener('deviceorientation', e => {
+    if (!G.playing || !cfg.gyro || !isTouchMode() || e.alpha == null || e.beta == null) {
+      gLastA = gLastB = null; return;
+    }
+    if (gLastA !== null) {
+      let da = e.alpha - gLastA;
+      if (da > 180) da -= 360; else if (da < -180) da += 360;
+      const db = e.beta - gLastB;
+      const adsMul = G.ads ? (G.WEPS[G.wIdx].scope ? 0.45 : 0.65) : 0.9;
+      const gSens = 0.015 * cfg.sens * adsMul * (G.stickyTarget ? 0.6 : 1);
+      if (Math.abs(da) < 25) G.yaw += da * gSens;
+      if (Math.abs(db) < 25) G.pitch = clamp(G.pitch + db * gSens * (cfg.inv ? -1 : 1), -1.5, 1.5);
+    }
+    gLastA = e.alpha; gLastB = e.beta;
+  });
   $('tAds').ontouchstart = e => {
     if (hudEditing) return; e.preventDefault(); e.stopPropagation();
     G.ads = cfg.holdAds ? true : !G.ads;

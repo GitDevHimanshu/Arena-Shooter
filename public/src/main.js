@@ -228,7 +228,8 @@
       const f = (G.keys.KeyW ? 1 : 0) - (G.keys.KeyS ? 1 : 0) - G.joyY;
       const s = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
       const len = Math.max(1, Math.hypot(f, s)), mv = Math.min(1, Math.hypot(f, s));
-      const wantSprint = !!(G.keys.ShiftLeft && mv > 0.1 && !crouch && !G.ads);
+      const joySprint = Math.hypot(G.joyX, G.joyY) > 0.85;
+      const wantSprint = !!((G.keys.ShiftLeft || joySprint) && mv > 0.1 && !crouch && !G.ads);
       if (G.stamExhaust && G.stamina >= 20) G.stamExhaust = false;
       const canSprint = wantSprint && !G.stamExhaust && G.stamina > 0;
       if (canSprint) {
@@ -315,11 +316,16 @@
       }
 
       let autoAim = false;
-      if (G.cfg.auto && G.isTouchMode() && G.E.length) {
+      G.stickyTarget = false;
+      if (G.isTouchMode() && (G.E.length || (G.net && G.net.active && G.net.remotes.size))) {
         G.ray.setFromCamera({ x: 0, y: 0 }, cam);
-        G.ray.far = 70;
+        G.ray.far = 75;
         const ah = G.ray.intersectObjects(G.hitTargets)[0];
-        autoAim = !!(ah && ah.object.userData && ah.object.userData.e);
+        const u = ah && ah.object.userData;
+        if (u && (u.e || u.peerId)) {
+          G.stickyTarget = true;
+          if (G.cfg.auto && u.e) autoAim = true;
+        }
       }
       if (!G.dead && (G.mouse || G.tFire || G.keys.KeyB || autoAim)) {
         if (G.knifeOut) {
