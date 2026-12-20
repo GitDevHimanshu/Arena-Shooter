@@ -23,7 +23,7 @@
     remotes: new Map(), // peerId -> remote rig & interp state
     roster: new Map(),  // Host authoritative state
     savedStats: new Map(), // nameLower -> { kills, deaths, col } for rejoin
-    opts: { killLimit: 20, timeLimit: 300, wepRule: 'all' },
+    opts: { killLimit: 20, timeLimit: 300, wepRule: 'all', map: G.map || 'ruins' },
     prefPrimary: 1,
     matchT: 0,
     myPing: 0,
@@ -257,6 +257,10 @@
         return;
       }
       if (msg.t === 's') {
+        if (typeof msg.m === 'number') {
+          const hostMap = msg.m ? 'shoothouse' : 'ruins';
+          if (G.map !== hostMap && G.loadMap) G.loadMap(hostMap);
+        }
         if (typeof msg.tl === 'number') net.matchT = msg.tl;
         const seen = new Set();
         for (const p of msg.list) {
@@ -413,6 +417,7 @@
       if (msg.type === 'err') { if (net.onStatus) net.onStatus(msg.msg); return; }
       if (msg.type === 'created') {
         net.id = msg.id; net.code = msg.code; net.isHost = true; net.inLobby = true;
+        net.opts.map = G.map || 'ruins';
         net.roster.set(net.id, { id: net.id, name: myName(), x: 0, y: 1.7, z: 0, yaw: 0, crouch: false, wIdx: 0, st: 0, sp: false, hp: 100, kills: 0, deaths: 0, dead: false, respT: 0, protT: 2, ping: 0, col: COLORS[0] });
         if (net.onLobbyUpdate) net.onLobbyUpdate();
       } else if (msg.type === 'joined') {
@@ -469,7 +474,8 @@
 
   net.startMatch = () => {
     if (!net.isHost) return;
-    if (net.opts.map && G.map !== net.opts.map && G.loadMap) G.loadMap(net.opts.map);
+    net.opts.map = net.opts.map || G.map || 'ruins';
+    if (G.map !== net.opts.map && G.loadMap) G.loadMap(net.opts.map);
     net.active = true;
     net.savedStats.clear();
     net.matchT = net.opts.timeLimit > 0 ? net.opts.timeLimit : 0;
@@ -609,7 +615,7 @@
         st: pl.st, sp: pl.sp, hp: pl.hp, kills: pl.kills, deaths: pl.deaths, dead: pl.dead,
         prot: pl.protT > 0 ? 1 : 0, ping: pl.ping || 0, killer: pl.killer, killerId: pl.killerId, col: pl.col
       }));
-      broadcastDc({ t: 's', tl: +net.matchT.toFixed(1), list });
+      broadcastDc({ t: 's', tl: +net.matchT.toFixed(1), m: G.map === 'shoothouse' ? 1 : 0, list });
     } else {
       sendDc(net.dcs.values().next().value, {
         t: 'u', x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
