@@ -12,6 +12,9 @@
   ren.setSize(innerWidth, innerHeight);
   ren.shadowMap.enabled = true;
   ren.shadowMap.type = THREE.PCFSoftShadowMap;
+  ren.toneMapping = THREE.ACESFilmicToneMapping;
+  ren.toneMappingExposure = 1.06;
+  ren.outputEncoding = THREE.sRGBEncoding;
   document.body.prepend(ren.domElement);
   G.cv = ren.domElement;
 
@@ -64,6 +67,66 @@
   G.metalTex = loadTex('assets/textures/metal.webp', 1);
 
   const skySunset = loadTex('assets/textures/sky_sunset.webp', 1);
+  skySunset.encoding = THREE.sRGBEncoding;
+  skySunset.mapping = THREE.EquirectangularReflectionMapping;
+
+  // Procedural PBR textures for Tactical Shoot House
+  const shFloorTex = tex(256, (g, w) => {
+    g.fillStyle = '#334155'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 1600; i++) {
+      const v = 42 + ((i * 37) % 28);
+      g.fillStyle = `rgb(${v},${v + 8},${v + 18})`;
+      g.fillRect((i * 73) % w, (i * 139) % w, 2, 2);
+    }
+    g.strokeStyle = 'rgba(15,23,42,0.55)'; g.lineWidth = 3;
+    g.strokeRect(1.5, 1.5, w - 3, w - 3);
+    g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, w); g.moveTo(0, w / 2); g.lineTo(w, w / 2); g.stroke();
+  }, 10);
+  const shWallTex = tex(256, (g, w) => {
+    g.fillStyle = '#1e293b'; g.fillRect(0, 0, w, w);
+    for (let x = 0; x < w; x += 32) {
+      g.fillStyle = '#0f172a'; g.fillRect(x, 0, 4, w);
+      g.fillStyle = '#334155'; g.fillRect(x + 4, 0, 2, w);
+      for (let y = 16; y < w; y += 48) {
+        g.fillStyle = '#64748b'; g.fillRect(x + 8, y, 3, 3);
+      }
+    }
+    g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, w - 12, w, 12);
+  }, 4);
+  const hazardTex = tex(128, (g, w) => {
+    g.fillStyle = '#eab308'; g.fillRect(0, 0, w, w);
+    g.fillStyle = '#0f172a';
+    for (let i = -w; i < w * 2; i += 32) {
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 16, 0); g.lineTo(i - 16, w); g.lineTo(i - 32, w); g.closePath(); g.fill();
+    }
+  }, 3);
+  const targetTex = tex(128, (g, w) => {
+    g.fillStyle = '#d97706'; g.fillRect(0, 0, w, w);
+    g.fillStyle = '#f8fafc'; g.fillRect(14, 10, w - 28, w - 16);
+    g.fillStyle = '#1e293b';
+    g.beginPath(); g.arc(w / 2, 34, 14, 0, Math.PI * 2); g.fill();
+    g.fillRect(36, 52, 56, 62);
+    g.strokeStyle = '#ef4444'; g.lineWidth = 2.5;
+    g.beginPath(); g.arc(w / 2, 76, 16, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(w / 2, 76, 7, 0, Math.PI * 2); g.stroke();
+  }, 1);
+  const breachTex = tex(128, (g, w) => {
+    g.fillStyle = '#92400e'; g.fillRect(0, 0, w, w);
+    g.fillStyle = '#78350f';
+    for (let y = 0; y < w; y += 16) g.fillRect(0, y, w, 2);
+    g.strokeStyle = '#ef4444'; g.lineWidth = 10;
+    g.beginPath(); g.moveTo(16, 16); g.lineTo(w - 16, w - 16); g.moveTo(w - 16, 16); g.lineTo(16, w - 16); g.stroke();
+    g.fillStyle = '#facc15'; g.fillRect(14, w / 2 - 13, w - 28, 26);
+    g.fillStyle = '#0f172a'; g.font = 'bold 18px system-ui,sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('BREACH', w / 2, w / 2 + 1);
+  }, 1);
+  const indoorEnvTex = tex(256, (g, w) => {
+    const gr = g.createLinearGradient(0, 0, 0, w);
+    gr.addColorStop(0, '#0f172a'); gr.addColorStop(0.22, '#bae6fd'); gr.addColorStop(0.45, '#1e293b'); gr.addColorStop(1, '#020617');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+  });
+  indoorEnvTex.mapping = THREE.EquirectangularReflectionMapping;
   skySunset.wrapS = skySunset.wrapT = THREE.ClampToEdgeWrapping;
   const skyGeo = new THREE.SphereGeometry(165, 24, 16);
   const skyMatSunset = new THREE.MeshBasicMaterial({ map: skySunset, side: THREE.BackSide, fog: false });
@@ -129,7 +192,7 @@
   }
 
   function addBarricade(x, z, w, h, d) {
-    const { m, col } = box(x, z, w, h, d, plankT, 2, 0xd97706, 0, 0.95);
+    const { m, col } = box(x, z, w, h, d, breachTex, Math.max(w, h), 0xffffff, 0, 0.92);
     const bd = { m, col, hp: 60, dead: false };
     m.userData = { destructible: bd };
     destructibles.push(bd);
@@ -148,7 +211,8 @@
   };
 
   G.MAPS = {
-    ruins: { label: 'Overgrown Ruins', desc: '136×136 Temple, arches & towers', hx: 68, hz: 68 }
+    ruins: { label: 'Overgrown Ruins', desc: '136×136 Temple, arches & towers', hx: 68, hz: 68 },
+    shoothouse: { label: 'Tactical Shoot House', desc: '44×64 Indoor 1v1 CQB', hx: 22, hz: 32 }
   };
 
   function addFloor(w, d, tint, t = tile, rough = 0.9, metal = 0) {
@@ -196,6 +260,7 @@
     mapGroup.add(pl);
   }
 
+  const banners = [];
   function addBanner(x, z, col) {
     const sx = Math.sign(x), sz = Math.sign(z);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.2, 6), getMat(plankT, 0x451a03, 0.9));
@@ -207,7 +272,15 @@
     cloth.position.set(x - sx * 3.8, 5.6, z - sz * 3.8);
     cloth.lookAt(0, 5.6, 0);
     mapGroup.add(pole, cloth);
+    banners.push({ cloth, phase: (x + z) * 0.1 });
   }
+  G.updateMapCosmetics = now => {
+    for (let i = 0; i < banners.length; i++) {
+      const b = banners[i];
+      b.cloth.rotation.z = Math.sin(now * 0.0022 + b.phase) * 0.07;
+      b.cloth.rotation.x = Math.cos(now * 0.0017 + b.phase) * 0.05;
+    }
+  };
 
   function buildRuins() {
     // 136x136 Golden-Hour Overgrown Ruins with wide >=6m bot-safe lanes
@@ -295,6 +368,116 @@
     });
   }
 
+  function buildShootHouse() {
+    // 44x64 Indoor CS:GO-style 1v1 CQB Training Range, symmetrical across Z=0
+    addFloor(44, 64, 0xcbd5e1, shFloorTex, 0.78, 0.12);
+    addWalls(22, 32, 0x94a3b8, shWallTex, 0.65);
+    scene.fog.color.setHex(0x0b1220); scene.fog.near = 18; scene.fog.far = 96;
+    hemi.color.setHex(0xbae6fd); hemi.groundColor.setHex(0x0f172a); hemi.intensity = 0.9;
+
+    // Industrial ceiling, structural steel roof trusses & suspended light fixtures
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(46, 66), getMat(shWallTex, 0x1e293b, 0.9, 0.3));
+    ceil.position.y = 8.0; ceil.rotation.x = Math.PI / 2; mapGroup.add(ceil);
+    for (const lz of [-21, -7, 7, 21]) {
+      decoBox(0, 7.75, lz, 44, 0.5, 0.45, G.metalTex, 2, 0x0f172a, 0.7);
+      decoBox(0, 7.35, lz, 18, 0.18, 0.9, G.metalTex, 2, 0x1e293b, 0.5);
+      strip(0, 7.22, lz, 16, 0.08, 0.65, 0xe0f2fe);
+      const pl = new THREE.PointLight(0xe0f2fe, 0.75, 36);
+      pl.position.set(0, 6.8, lz); mapGroup.add(pl);
+    }
+    // Signature Arena Jump Pads in side lanes & swaying quadrant banners
+    addJP(-14, 0);
+    addJP(14, 0);
+    addBanner(-18, -28, 0x38bdf8);
+    addBanner(18, -28, 0xf59e0b);
+    addBanner(-18, 28, 0xf59e0b);
+    addBanner(18, 28, 0x38bdf8);
+    // Structural steel wall columns along X = ±21.6
+    for (const cz of [-24, -12, 0, 12, 24]) {
+      for (const cx of [-21.6, 21.6]) {
+        decoBox(cx, 4.0, cz, 0.75, 8.0, 0.75, G.metalTex, 2, 0x334155, 0.6);
+      }
+    }
+
+    // Glowing cyan (Mid) & amber (Flank) floor lane strips
+    strip(0, 0.02, 0, 0.22, 0.02, 52, 0x38bdf8);
+    for (const sx of [-14, 14]) strip(sx, 0.02, 0, 0.18, 0.02, 48, 0xf59e0b);
+
+    // Center Overwatch Deck (6x6 at y=1.5) with caution hazard curb, waist-high cover & stepped ramps
+    box(0, 0, 6.2, 1.5, 6.2, G.metalTex, 2, 0x64748b, 0, 0.55, 0.45);
+    decoBox(0, 1.46, 0, 6.4, 0.14, 6.4, hazardTex, 1, 0xffffff, 0.7);
+    const drumMat = getMat(G.metalTex, 0x1d4ed8, 0.45, 0.5);
+    for (const [dx, dz] of [[-2.5, -2.5], [2.5, 2.5]]) {
+      const dr = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.15, 12), drumMat);
+      dr.position.set(dx, 2.08, dz); dr.castShadow = dr.receiveShadow = true; mapGroup.add(dr); solids.push(dr);
+    }
+    for (const sz of [-1, 1]) {
+      // Split front peek wall into left/right cover wings, leaving a 2.3m center opening for stairs
+      box(-1.95, sz * 2.8, 1.6, 1.05, 0.55, G.metalTex, 2, 0x38bdf8, 1.5, 0.45, 0.5);
+      box(1.95, sz * 2.8, 1.6, 1.05, 0.55, G.metalTex, 2, 0x38bdf8, 1.5, 0.45, 0.5);
+      for (let st = 0; st < 6; st++) {
+        box(0, sz * (6.3 - st * 0.6), 2.8, 0.25 * (st + 1), 0.6, G.metalTex, 2, st % 2 ? 0x475569 : 0x334155, 0, 0.65, 0.25);
+      }
+    }
+
+    // Symmetrical angled CQB doorway walls, plywood crouch cover & target silhouettes
+    const tgtMat = getMat(targetTex, 0xffffff, 0.85, 0);
+    const addSign = (text, bg, fg, x, y, z, w, h, rx = 0, ry = 0) => {
+      const st = tex(256, (g, sz) => {
+        g.fillStyle = bg; g.fillRect(0, 0, sz, sz);
+        g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(10, 10, sz - 20, sz - 20);
+        g.fillStyle = fg; g.font = 'bold 44px system-ui,sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(text, sz / 2, sz / 2);
+      });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: st, transparent: true }));
+      m.position.set(x, y, z); m.rotation.set(rx, ry, 0); mapGroup.add(m);
+    };
+
+    // Side Catwalk Balconies (x = ±19.2, y = 1.5) with 6-step end stairs & inner crouch railings
+    for (const sx of [-1, 1]) {
+      box(sx * 19.2, 0, 4.6, 0.35, 20, G.metalTex, 2, 0x475569, 1.15, 0.6, 0.35);
+      box(sx * 17.05, 0, 0.28, 0.95, 19.6, G.metalTex, 2, 0xf59e0b, 1.5, 0.5, 0.4);
+      for (const sz of [-1, 1]) {
+        for (let st = 0; st < 6; st++) {
+          box(sx * 19.2, sz * (13.3 - st * 0.6), 3.6, 0.25 * (st + 1), 0.6, G.metalTex, 2, st % 2 ? 0x475569 : 0x334155, 0, 0.65, 0.25);
+        }
+      }
+    }
+
+    for (const sz of [-1, 1]) {
+      // Facility wall signs & floor lane stencils
+      addSign('SHOOT HOUSE // 01', '#0f172a', '#38bdf8', 0, 5.2, sz * 31.8, 9, 2.2, 0, sz > 0 ? Math.PI : 0);
+      addSign('LANE A', 'rgba(15,23,42,0.75)', '#f59e0b', -14, 0.03, sz * 18.5, 3.2, 1.4, -Math.PI / 2, sz > 0 ? 0 : Math.PI);
+      addSign('MID', 'rgba(15,23,42,0.75)', '#38bdf8', 0, 0.03, sz * 14.5, 2.6, 1.4, -Math.PI / 2, sz > 0 ? 0 : Math.PI);
+      addSign('LANE B', 'rgba(15,23,42,0.75)', '#f59e0b', 14, 0.03, sz * 18.5, 3.2, 1.4, -Math.PI / 2, sz > 0 ? 0 : Math.PI);
+
+      // Inner lane divider walls creating Mid vs Side Halls (with wide 4.2m doorways)
+      box(-7.5, sz * 11, 5.2, 3.4, 0.75, shWallTex, 2, 0x94a3b8, 0, 0.65);
+      box(7.5, sz * 11, 5.2, 3.4, 0.75, shWallTex, 2, 0x94a3b8, 0, 0.65);
+      // Side room doorway partitions & breachable wooden barricades
+      box(-14.2, sz * 5.5, 4.6, 3.4, 0.75, plankT, 2, 0xb45309, 0, 0.9);
+      box(14.2, sz * 5.5, 4.6, 3.4, 0.75, plankT, 2, 0xb45309, 0, 0.9);
+      addBarricade(-10.2, sz * 5.5, 3.4, 2.5, 0.65);
+      addBarricade(10.2, sz * 5.5, 3.4, 2.5, 0.65);
+
+      // Mounted tactical shooting-range target boards
+      for (const tx of [-14.2, 14.2]) {
+        const tb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 0.12), tgtMat);
+        tb.position.set(tx, 1.7, sz * 6.0); tb.castShadow = true; mapGroup.add(tb); solids.push(tb);
+      }
+
+      // Waist-high tactical crouch walls in outer corridors
+      box(-13.8, sz * 16, 4.2, 1.18, 0.85, plankT, 2, 0xd97706, 0, 0.85);
+      box(13.8, sz * 16, 4.2, 1.18, 0.85, plankT, 2, 0xd97706, 0, 0.85);
+
+      // Spawn peek crates (head-glitch / spawn cover at z = ±21)
+      box(-5.2, sz * 21.5, 2.6, 1.45, 2.2, G.metalTex, 2, 0x64748b, 0, 0.5, 0.4);
+      box(5.2, sz * 21.5, 2.6, 1.45, 2.2, G.metalTex, 2, 0x64748b, 0, 0.5, 0.4);
+      box(0, sz * 19.5, 2.8, 1.15, 1.1, hazardTex, 1.5, 0xffffff, 0, 0.75);
+    }
+  }
+
   // Explosive barrels
   const BR = (G.BR = []);
   const bGeo = new THREE.CylinderGeometry(0.42, 0.42, 1.25, 12);
@@ -309,7 +492,8 @@
       const ci = cols.indexOf(b.c); if (ci >= 0) cols.splice(ci, 1);
     }
     BR.length = 0;
-    for (let i = 0; i < 8; i++) {
+    const count = G.map === 'shoothouse' ? 4 : 8;
+    for (let i = 0; i < count; i++) {
       let x = 0, z = 0;
       for (let k = 0; k < 35; k++) {
         x = R(-(G.halfX || 48) + 6, (G.halfX || 48) - 6);
@@ -371,6 +555,23 @@
     gold: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.4 })
   };
 
+  const cShadTex = tex(64, (g, w) => {
+    const gr = g.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2);
+    gr.addColorStop(0, 'rgba(0,0,0,0.48)');
+    gr.addColorStop(0.6, 'rgba(0,0,0,0.2)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, w);
+  });
+  const cShadGeo = new THREE.PlaneGeometry(1, 1);
+  const cShadMat = new THREE.MeshBasicMaterial({ map: cShadTex, transparent: true, depthWrite: false });
+  G.makeContactShadow = (radius = 0.65) => {
+    const m = new THREE.Mesh(cShadGeo, cShadMat);
+    m.rotation.x = -Math.PI / 2;
+    m.scale.set(radius * 2, radius * 2, 1);
+    return m;
+  };
+
   function makePickupMesh(d) {
     const g = new THREE.Group();
     const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0) => {
@@ -404,6 +605,10 @@
     const sp = getPkLabel(lbl, col);
     g.add(sp);
     g.userData.label = sp;
+    const shad = G.makeContactShadow(0.55);
+    shad.position.y = -0.57;
+    g.add(shad);
+    g.userData.shad = shad;
     return g;
   }
 
@@ -448,22 +653,54 @@
     PK.push({ m, d, t: 0 });
   };
 
-  G.loadMap = () => {
-    G.map = 'ruins';
-    G.halfX = 68;
-    G.halfZ = 68;
-    G.arenaHalf = 68;
+  const mapThumbs = {};
+  G.getMapThumb = id => {
+    if (mapThumbs[id]) return mapThumbs[id];
+    const c = document.createElement('canvas');
+    c.width = 240; c.height = 120;
+    const g = c.getContext('2d');
+    if (id === 'shoothouse') {
+      const gr = g.createLinearGradient(0, 0, 0, 120);
+      gr.addColorStop(0, '#0f172a'); gr.addColorStop(1, '#1e293b');
+      g.fillStyle = gr; g.fillRect(0, 0, 240, 120);
+      g.strokeStyle = '#38bdf8'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(120, 10); g.lineTo(120, 110); g.stroke();
+      g.strokeStyle = '#f59e0b'; g.lineWidth = 2;
+      g.strokeRect(24, 18, 192, 84);
+      g.fillStyle = '#475569'; g.fillRect(96, 44, 48, 32);
+      g.fillStyle = '#b45309'; g.fillRect(36, 52, 34, 16); g.fillRect(170, 52, 34, 16);
+    } else {
+      const gr = g.createLinearGradient(0, 0, 0, 120);
+      gr.addColorStop(0, '#fb923c'); gr.addColorStop(0.55, '#fde68a'); gr.addColorStop(1, '#57534e');
+      g.fillStyle = gr; g.fillRect(0, 0, 240, 120);
+      g.fillStyle = '#a8a29e';
+      g.fillRect(96, 36, 48, 48); g.fillRect(42, 46, 18, 28); g.fillRect(180, 46, 18, 28);
+      g.fillStyle = '#4d7c0f';
+      g.beginPath(); g.arc(32, 26, 14, 0, Math.PI * 2); g.arc(208, 92, 14, 0, Math.PI * 2); g.fill();
+    }
+    return (mapThumbs[id] = c.toDataURL());
+  };
+
+  G.loadMap = id => {
+    const mapId = G.MAPS[id] ? id : (G.map && G.MAPS[G.map] ? G.map : 'ruins');
+    G.map = mapId;
+    const cfg = G.MAPS[mapId];
+    G.halfX = cfg.hx;
+    G.halfZ = cfg.hz;
+    G.arenaHalf = Math.max(cfg.hx, cfg.hz);
 
     while (mapGroup.children.length) mapGroup.remove(mapGroup.children[0]);
     solids.length = 0;
     cols.length = 0;
     JP.length = 0;
     destructibles.length = 0;
+    banners.length = 0;
+    scene.environment = skySunset;
     mapGroup.add(new THREE.Mesh(skyGeo, skyMatSunset));
-
-    buildRuins();
+    if (mapId === 'shoothouse') buildShootHouse();
+    else buildRuins();
     G.spawnBarrels();
   };
 
-  G.loadMap('ruins');
+  G.loadMap(localStorage.getItem('arena_map') || 'ruins');
 })();

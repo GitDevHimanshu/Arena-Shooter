@@ -59,17 +59,26 @@
     let gy = 0;
     for (let i = 0; i < G.cols.length; i++) {
       const c = G.cols[i];
-      if (c.h < 8 && p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r && feetY >= c.h - 0.45) {
+      if (c.h < 8 && p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r && feetY >= c.h - 0.55) {
         if (c.h > gy) gy = c.h;
       }
     }
     return gy;
   };
 
+  G.clampToMap = (p, r = 0.6) => {
+    const lx = Math.max(2, (G.halfX || 48) - r - 0.5);
+    const lz = Math.max(2, (G.halfZ || 48) - r - 0.5);
+    p.x = G.clamp(p.x, -lx, lx);
+    p.z = G.clamp(p.z, -lz, lz);
+    return p;
+  };
+
   G.resolve = (p, r, feetY = 0) => {
+    G.clampToMap(p, r);
     for (let i = 0; i < G.cols.length; i++) {
       const c = G.cols[i];
-      if (feetY >= c.h - 0.45 || (c.y0 && feetY + 1.7 <= c.y0)) continue;
+      if (feetY >= c.h - 0.55 || (c.y0 && feetY + 1.7 <= c.y0)) continue;
       const cx = G.clamp(p.x, c.x0, c.x1), cz = G.clamp(p.z, c.z0, c.z1);
       const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
       if (d < r) {
@@ -77,6 +86,7 @@
         else p.x = c.x1 + r;
       }
     }
+    G.clampToMap(p, r);
   };
 
   // Fast 2D slab ray-vs-AABB line-of-sight check (replaces 3D triangle raycast for AI)

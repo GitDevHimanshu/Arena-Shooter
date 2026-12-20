@@ -11,9 +11,9 @@
   G.hp = 100; G.score = 0; G.wave = 0;
   G.spawnT = 0; G.waveDelay = 1.5; G.reloadT = 0; G.relDur = 1; G.fireT = 0;
   G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
-  G.dashCd = 0; G.dashT = 0; G.dashV = G.V();
+  G.dashCd = 0; G.dashT = 0; G.dashV = G.V(); G.stamina = 100; G.stamDelay = 0; G.stamExhaust = false;
   G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
-  G.kick = 0; G.recoilPitch = 0; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0;
+  G.kick = 0; G.recoilPitch = 0; G.boltKick = 0; G.landDip = 0; G.camRoll = 0; G.inspectT = 0; G.crossBloom = 5; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0;
 
   let bestScore = +(localStorage.getItem('arena_best_score') || 0);
   let bestWave = +(localStorage.getItem('arena_best_wave') || 0);
@@ -58,7 +58,7 @@
     flash.position.z = -WEPS[G.wIdx].len - 0.08;
     G.score = 0; G.wave = 0; G.spawnT = 0; G.waveDelay = 1.5; G.myKills = 0; G.myDeaths = 0;
     G.reloadT = 0; G.fireT = 0; G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
-    G.dashCd = 0; G.dashT = 0; G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
+    G.dashCd = 0; G.dashT = 0; G.stamina = 100; G.stamDelay = 0; G.stamExhaust = false; G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
     G.ads = false; G.dead = false; G.blitzT = 180; G.pendingSubmit = false; G.recoilPitch = 0;
     G.velX = 0; G.velZ = 0;
     G.spawnProt = !!keepNet; G.killerId = null; G.killerName = ''; G.respawnLeft = 0; G.deathT = 0;
@@ -73,7 +73,8 @@
     $('playBtn').textContent = '▶ SOLO';
     if ($('multiBtn')) $('multiBtn').style.display = 'inline-block';
     if ($('quitBtn')) $('quitBtn').style.display = 'none';
-    cam.position.set(0, 1.7, G.map === 'ruins' ? 24 : 0);
+    cam.position.set(0, 1.7, G.map === 'shoothouse' ? 26 : 24);
+    G.clampToMap(cam.position, 0.5);
     cam.rotation.set(0, 0, 0);
     G.renderWepHud();
     G.say(keepNet ? 'LAN FREE-FOR-ALL!' : 'Get ready...', 2);
@@ -97,6 +98,10 @@
         dmgDirT = setTimeout(() => { dd.style.opacity = '0'; }, 550);
       }
     }
+    const flinch = Math.min(0.065, 0.02 + (n || 18) * 0.0012);
+    G.pitch = clamp(G.pitch + flinch, -1.5, 1.5);
+    G.recoilPitch = Math.min(0.32, (G.recoilPitch || 0) + flinch * 0.85);
+    G.shake = Math.min(1, G.shake + 0.15);
     snd.hurt();
     if (G.net && G.net.active) return; // Host handles HP in LAN FFA
     G.hp -= n;
@@ -136,7 +141,10 @@
     if (G.knifeModel) G.knifeModel.visible = false;
     G.wepModels.forEach((m, idx) => { m.visible = idx === G.wIdx; });
     G.renderWepHud();
-    cam.position.set(x, Math.max(1.7, groundAt({ x, z }, 0.45, 6) + 1.7), z);
+    const tp = G.clampToMap({ x, z }, 0.6);
+    const fy = groundAt(tp, 0.45, 6);
+    cam.position.set(tp.x, Math.max(1.7, fy + 1.7), tp.z);
+    resolve(cam.position, 0.45, fy);
     cam.rotation.set(0, G.yaw, 0);
     G.say('Respawned! (2s Spawn Shield)', 1.2);
   };
@@ -214,12 +222,25 @@
       const prevEye = G.eyeH, targetEye = crouch ? 1.0 : 1.7;
       G.eyeH += (targetEye - G.eyeH) * Math.min(1, dt * 14);
       const baseGround = groundAt(pos, 0.45, pos.y - prevEye);
+      const wasGrounded = pos.y <= baseGround + prevEye + 0.08;
       if (pos.y <= baseGround + prevEye + 0.03) pos.y = Math.max(pos.y - (prevEye - G.eyeH), baseGround + G.eyeH);
 
       const f = (G.keys.KeyW ? 1 : 0) - (G.keys.KeyS ? 1 : 0) - G.joyY;
       const s = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
       const len = Math.max(1, Math.hypot(f, s)), mv = Math.min(1, Math.hypot(f, s));
-      const sp = (crouch ? 3.8 : (G.keys.ShiftLeft ? 10 : 6.5)) * G.spdMul;
+      const wantSprint = !!(G.keys.ShiftLeft && mv > 0.1 && !crouch && !G.ads);
+      if (G.stamExhaust && G.stamina >= 20) G.stamExhaust = false;
+      const canSprint = wantSprint && !G.stamExhaust && G.stamina > 0;
+      if (canSprint) {
+        G.stamina = Math.max(0, G.stamina - 26 * dt);
+        G.stamDelay = 0.55;
+        if (G.stamina <= 0) G.stamExhaust = true;
+      } else if (G.stamDelay > 0) {
+        G.stamDelay = Math.max(0, G.stamDelay - dt);
+      } else {
+        G.stamina = Math.min(100, G.stamina + 20 * dt);
+      }
+      const sp = (crouch ? 3.8 : (canSprint ? 10 : 6.5)) * G.spdMul;
       pos.x += (-Math.sin(G.yaw) * f + Math.cos(G.yaw) * s) / len * sp * dt;
       pos.z += (-Math.cos(G.yaw) * f - Math.sin(G.yaw) * s) / len * sp * dt;
 
@@ -228,24 +249,43 @@
       G.overT = Math.max(0, G.overT - dt);
       if (G.streakT > 0) { G.streakT -= dt; if (G.streakT <= 0) G.streak = 0; }
 
+      const prevVy = G.vy;
       const gy = groundAt(pos, 0.45, pos.y - G.eyeH), floorY = gy + G.eyeH;
-      if (G.keys.Space && pos.y <= floorY + 0.03) G.vy = 7.4;
-      G.vy -= 22 * dt;
-      pos.y = Math.max(floorY, pos.y + G.vy * dt);
-      if (pos.y === floorY && G.vy < 0) G.vy = 0;
+      G.airborne = pos.y > floorY + 0.12;
+      G.moving = mv > 0.15;
+      G.sprinting = canSprint;
+      G.crouching = !!crouch;
+      if (G.keys.Space && pos.y <= floorY + 0.05) G.vy = 7.4;
+      if (wasGrounded && !G.keys.Space && G.vy <= 0 && Math.abs(floorY - pos.y) <= 0.6) {
+        pos.y += (floorY - pos.y) * Math.min(1, dt * 24);
+        G.vy = 0;
+      } else {
+        G.vy -= 22 * dt;
+        pos.y = Math.max(floorY, pos.y + G.vy * dt);
+        if (pos.y === floorY && G.vy < 0) {
+          if (!wasGrounded && prevVy < -3.5) {
+            G.landDip = Math.min(0.11, Math.abs(prevVy) * 0.0085);
+            snd.step(null, 0.24);
+          }
+          G.vy = 0;
+        }
+      }
 
       for (let i = 0; i < JP.length; i++) {
         if (Math.hypot(pos.x - JP[i].x, pos.z - JP[i].z) < 1.4 && pos.y - G.eyeH < 0.4) {
           G.vy = 14.5; snd.reload(); G.say('BOOST!', 0.6);
         }
       }
-      resolve(pos, 0.45, pos.y - G.eyeH);
+      resolve(pos, 0.45, Math.max(pos.y, floorY) - G.eyeH);
 
+      const strafeCam = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
+      G.camRoll += (-strafeCam * 0.022 - G.camRoll) * Math.min(1, dt * 10);
+      G.landDip += (0 - G.landDip) * Math.min(1, dt * 11);
       G.shake = Math.max(0, G.shake - dt * 2.4);
-      cam.rotation.set(G.pitch + R(-G.shake, G.shake) * 0.04, G.yaw + R(-G.shake, G.shake) * 0.04, 0);
+      cam.rotation.set(G.pitch - G.landDip * 0.4 + R(-G.shake, G.shake) * 0.04, G.yaw + R(-G.shake, G.shake) * 0.04, G.camRoll);
 
       // Only update projection matrix when FOV actually changes
-      const targetFov = G.ads ? Math.min(G.cfg.fov, WEPS[G.wIdx].fov) : G.cfg.fov;
+      const targetFov = G.ads ? Math.min(G.cfg.fov, WEPS[G.wIdx].fov) : G.cfg.fov + (canSprint ? 4 : 0) + (G.dashT > 0 ? 5 : 0);
       if (Math.abs(targetFov - cam.fov) > 0.01) {
         cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 12);
         cam.updateProjectionMatrix();
@@ -298,6 +338,7 @@
       G.nearCrate = null;
       for (let i = PK.length - 1; i >= 0; i--) {
         const k = PK[i]; k.t += dt; k.m.rotation.y += dt * 2.5; k.m.position.y = 0.6 + Math.sin(k.t * 4) * 0.15;
+        if (k.m.userData.shad) k.m.userData.shad.position.y = -k.m.position.y + 0.03;
         const dist = Math.hypot(pos.x - k.m.position.x, pos.z - k.m.position.z);
         if (dist < 1.8 && k.d.type === 'wep') {
           const wNew = WEPS[k.d.wIdx];
@@ -383,10 +424,21 @@
 
     const moving = G.keys.KeyW || G.keys.KeyS || G.keys.KeyA || G.keys.KeyD || G.joyX || G.joyY;
     const strafe = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
-    const sprinting = G.playing && G.keys.ShiftLeft && moving && !G.ads && G.reloadT <= 0 && G.fireT <= 0;
+    const sprinting = G.playing && G.sprinting && moving && !G.ads && G.reloadT <= 0 && G.fireT <= 0;
     let targetTilt = (G.playing && !G.ads) ? -strafe * 0.065 : 0;
     let targetRotX = G.kick * 0.12 + (sprinting ? -0.22 : 0);
-    let relBumpY = 0, relKickZ = 0;
+    let targetRotY = 0;
+    let relBumpY = 0, relKickZ = 0, insOffX = 0;
+    G.boltKick = Math.max(0, G.boltKick - dt * 14);
+    if (G.ads || G.reloadT > 0 || G.knifeOut) G.inspectT = 0;
+    if (G.inspectT > 0) {
+      G.inspectT = Math.max(0, G.inspectT - dt);
+      const ins = Math.sin((G.inspectT / 1.8) * Math.PI);
+      targetRotX = 0.16 * ins;
+      targetRotY = 0.65 * ins;
+      targetTilt = -0.58 * ins;
+      insOffX = -0.07 * ins;
+    }
 
     if (G.knifeSwingT > 0) {
       G.knifeSwingT = Math.max(0, G.knifeSwingT - dt);
@@ -424,26 +476,38 @@
         if (wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ + 0.06 * rack;
         if (wp && wp.hinge) wp.hinge.rotation.x = 0;
       }
+    } else {
+      const wp = G.wepParts && G.wepParts[G.wIdx];
+      if (wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ + G.boltKick * 0.055;
     }
 
-    gun.position.x += ((G.ads ? 0 : 0.25) - G.swayX * 0.4 - gun.position.x) * Math.min(1, dt * 14);
+    const br = G.ads ? 0.0012 : 0.0032;
+    const brX = Math.cos(now * 0.0011) * br * 0.7, brY = Math.sin(now * 0.0022) * br;
+    gun.position.x += ((G.ads ? 0 : 0.25 + insOffX) + brX - G.swayX * 0.4 - gun.position.x) * Math.min(1, dt * 14);
     gun.position.z = -0.45 + G.kick * 0.09 + relKickZ;
     gun.rotation.x += (targetRotX - G.swayY - gun.rotation.x) * Math.min(1, dt * 16);
-    gun.rotation.y += (-G.swayX - gun.rotation.y) * Math.min(1, dt * 14);
+    gun.rotation.y += (targetRotY - G.swayX - gun.rotation.y) * Math.min(1, dt * 14);
     gun.rotation.z += (targetTilt - gun.rotation.z) * Math.min(1, dt * 12);
-    gun.position.y = (G.ads ? -0.18 : (sprinting ? -0.25 : -0.22)) + relBumpY + Math.sin(now / (sprinting ? 140 : 200)) * (moving ? (sprinting ? 0.013 : 0.008) : 0);
+    gun.position.y = (G.ads ? -0.18 : (sprinting ? -0.25 : -0.22)) - G.landDip + brY + relBumpY + Math.sin(now / (sprinting ? 140 : 200)) * (moving ? (sprinting ? 0.013 : 0.008) : 0);
     const scoped = G.playing && !G.dead && !G.knifeOut && G.ads && WEPS[G.wIdx].scope && G.reloadT <= 0;
     gun.visible = !G.dead && !scoped;
     if ($('scopeOverlay')) $('scopeOverlay').style.display = scoped ? 'block' : 'none';
-    if (!G.dead) $('cross').style.display = scoped ? 'none' : 'block';
+    if (!G.dead) {
+      $('cross').style.display = scoped ? 'none' : 'block';
+      const targetBloom = (G.ads ? 2 : (G.airborne ? 16 : sprinting ? 13 : moving ? 8 : G.crouching ? 3.5 : 5)) + Math.abs(G.kick) * 7;
+      G.crossBloom += (targetBloom - G.crossBloom) * Math.min(1, dt * 16);
+      $('cross').style.setProperty('--gap', G.crossBloom.toFixed(1) + 'px');
+    }
     muzzle.intensity = Math.max(0, muzzle.intensity - dt * 60);
     flash.visible = muzzle.intensity > 1;
     boomLight.intensity = Math.max(0, boomLight.intensity - dt * 20);
 
     G.updateTracers(dt);
+    if (G.updateMapCosmetics) G.updateMapCosmetics(now);
     if (!G.playing && !G.net.active && !G.dead && G.wave === 0 && G.score === 0) {
       const a = now * 0.00012;
-      cam.position.set(Math.sin(a) * 26, 9, Math.cos(a) * 26);
+      const rx = Math.min(26, (G.halfX || 22) - 4), rz = Math.min(26, (G.halfZ || 26) - 4);
+      cam.position.set(Math.sin(a) * rx, G.map === 'shoothouse' ? 5.8 : 9, Math.cos(a) * rz);
       cam.lookAt(0, 2, 0);
     }
     if (G.msgT > 0) { G.msgT -= dt; if (G.msgT <= 0) $('msg').textContent = ''; }

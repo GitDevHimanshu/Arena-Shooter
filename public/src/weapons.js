@@ -14,6 +14,26 @@
   const mCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
   const mOlive = new THREE.MeshStandardMaterial({ color: 0x3f4d36, roughness: 0.6 });
   const mGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  const mGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+  const mSleeve = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 });
+  const addHand = (par, x, y, z, sx = 1, rx = 0, ry = 0) => {
+    const hg = new THREE.Group();
+    hg.position.set(x, y, z); hg.rotation.set(rx, ry, 0);
+    // Palm + curled fingers grip
+    gP(new THREE.BoxGeometry(0.056, 0.05, 0.07), mGlove, 0, 0, 0, hg);
+    gP(new THREE.BoxGeometry(0.058, 0.022, 0.036), mGlove, 0, -0.022, -0.018, hg, 0.45);
+    // Articulated wrist + angled forearm sleeve toward shoulder
+    const arm = new THREE.Group();
+    arm.position.set(0.018 * sx, -0.022, 0.095);
+    arm.rotation.set(0.24, -0.18 * sx, 0);
+    gP(new THREE.CylinderGeometry(0.032, 0.038, 0.22, 8), mSleeve, 0, 0, 0.03, arm, Math.PI / 2);
+    if (sx < 0) {
+      gP(new THREE.BoxGeometry(0.044, 0.014, 0.032), mDark, 0, 0.032, -0.05, arm);
+      gP(new THREE.BoxGeometry(0.028, 0.006, 0.022), mCyan, 0, 0.039, -0.05, arm);
+    }
+    hg.add(arm);
+    par.add(hg);
+  };
 
   // 0: Tactical Pistol
   const mPistol = new THREE.Group();
@@ -24,6 +44,8 @@
   pistolMag.userData.baseY = -0.075;
   const pistolBolt = gP(new THREE.BoxGeometry(0.05, 0.032, 0.24), mSteel, 0, 0.032, -0.04, mPistol);
   pistolBolt.userData.baseZ = -0.04;
+  addHand(mPistol, 0, -0.075, 0.055, 1, -0.2);
+  addHand(mPistol, -0.025, -0.095, 0.035, -1, -0.1, 0.35);
 
   // 1: Assault Rifle
   const mRifle = new THREE.Group();
@@ -38,6 +60,8 @@
   gP(new THREE.BoxGeometry(0.05, 0.11, 0.18), mWood, 0, -0.02, 0.22, mRifle);
   gP(new THREE.BoxGeometry(0.038, 0.042, 0.09), mSteel, 0, 0.065, -0.05, mRifle);
   gP(new THREE.BoxGeometry(0.015, 0.015, 0.01), new THREE.MeshBasicMaterial({ color: 0xff3333 }), 0, 0.07, -0.06, mRifle);
+  addHand(mRifle, 0, -0.11, 0.09, 1, -0.2);
+  addHand(mRifle, -0.02, -0.035, -0.22, -1, 0.08, 0.35);
 
   // 1: Double-Barrel Shotgun (hinged break-action)
   const mShot = new THREE.Group();
@@ -49,6 +73,8 @@
   gP(new THREE.CylinderGeometry(0.022, 0.022, 0.48, 8), mSteel, -0.024, 0.03, -0.25, shotHinge, Math.PI / 2);
   gP(new THREE.CylinderGeometry(0.022, 0.022, 0.48, 8), mSteel, 0.024, 0.03, -0.25, shotHinge, Math.PI / 2);
   gP(new THREE.BoxGeometry(0.07, 0.05, 0.2), mWood, 0, -0.02, -0.16, shotHinge);
+  addHand(mShot, 0, -0.11, 0.16, 1, -0.25);
+  addHand(shotHinge, -0.015, -0.035, -0.18, -1, 0.08, 0.32);
 
   // 3: Sniper Rifle (with high-zoom scope & 2-round mag)
   const mSniper = new THREE.Group();
@@ -63,6 +89,8 @@
   gP(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 10), mCyan, 0, 0.085, -0.18, mSniper, Math.PI / 2);
   gP(new THREE.BoxGeometry(0.055, 0.15, 0.075), mDark, 0, -0.11, 0.08, mSniper, -0.15);
   gP(new THREE.BoxGeometry(0.05, 0.11, 0.2), mDark, 0, -0.02, 0.24, mSniper);
+  addHand(mSniper, 0, -0.11, 0.09, 1, -0.15);
+  addHand(mSniper, -0.02, -0.035, -0.22, -1, 0.08, 0.35);
 
   // 4: Rocket Launcher
   const mRock = new THREE.Group();
@@ -72,6 +100,8 @@
   gP(new THREE.CylinderGeometry(0.078, 0.078, 0.05, 12), mGold, 0, 0.02, -0.42, mRock, Math.PI / 2);
   gP(new THREE.BoxGeometry(0.04, 0.06, 0.12), mDark, -0.08, 0.05, -0.12, mRock);
   gP(new THREE.BoxGeometry(0.06, 0.16, 0.08), mDark, 0, -0.11, 0.06, mRock);
+  addHand(mRock, 0, -0.11, 0.07, 1, -0.15);
+  addHand(mRock, -0.04, -0.03, -0.18, -1, 0.05, 0.4);
 
   // Melee: Combat Knife
   const mKnife = (G.knifeModel = new THREE.Group());
@@ -79,6 +109,7 @@
   gP(new THREE.BoxGeometry(0.055, 0.018, 0.06), mSteel, 0, 0.0, 0.0, mKnife);
   gP(new THREE.BoxGeometry(0.012, 0.18, 0.042), mSteel, 0, 0.095, -0.01, mKnife, 0.12);
   gP(new THREE.BoxGeometry(0.008, 0.06, 0.026), mSteel, 0, 0.19, -0.025, mKnife, 0.35);
+  addHand(mKnife, 0, -0.065, 0.03, 1, -0.2);
   mKnife.position.set(0.02, -0.04, 0.06);
   mKnife.visible = false;
   gun.add(mKnife);
@@ -187,6 +218,30 @@
     s.m.visible = true;
   }
 
+  // Pooled barrel smoke wisps for heavy weapons (ring buffer of 14)
+  const smPool = [];
+  const smGeo = new THREE.SphereGeometry(0.045, 7, 5);
+  for (let i = 0; i < 14; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xd1d5db, transparent: true, opacity: 0, depthWrite: false });
+    const m = new THREE.Mesh(smGeo, mat);
+    m.visible = false;
+    scene.add(m);
+    smPool.push({ m, mat, vx: 0, vy: 0, vz: 0, t: 0 });
+  }
+  let smCur = 0;
+  function spawnSmoke(pt, count = 3) {
+    for (let i = 0; i < count; i++) {
+      const s = smPool[smCur];
+      smCur = (smCur + 1) % smPool.length;
+      s.m.position.copy(pt);
+      s.m.scale.setScalar(1);
+      s.vx = R(-0.25, 0.25); s.vy = R(0.45, 0.9); s.vz = R(-0.25, 0.25);
+      s.t = 0.65;
+      s.mat.opacity = 0.38;
+      s.m.visible = true;
+    }
+  }
+
   G.updateTracers = dt => {
     for (let i = 0; i < trPool.length; i++) {
       const item = trPool[i];
@@ -214,6 +269,16 @@
       s.vy -= 14 * dt;
       s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt;
       s.m.rotation.x += s.rx * dt; s.m.rotation.z += s.rz * dt;
+    }
+    for (let i = 0; i < smPool.length; i++) {
+      const s = smPool[i];
+      if (!s.m.visible) continue;
+      s.t -= dt;
+      if (s.t <= 0) { s.m.visible = false; continue; }
+      s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt;
+      const p = 1 - s.t / 0.65;
+      s.m.scale.setScalar(1 + p * 2.4);
+      s.mat.opacity = 0.38 * (1 - p);
     }
   };
 
@@ -374,11 +439,14 @@
     if (G.overT <= 0) ws.ammo--;
     G.fireT = w.rate / G.rateMul / (G.overT > 0 ? 1.6 : 1);
     G.kick = 1;
+    G.boltKick = 1;
+    G.inspectT = 0;
     const rk = w.kick * (G.ads ? 0.55 : 1);
     G.recoilPitch = Math.min(0.32, (G.recoilPitch || 0) + rk);
     G.pitch = clamp(G.pitch + rk, -1.5, 1.5);
     G.snd.shot(); flash.visible = true; muzzle.intensity = 4;
     if (w.shell) ejectShell();
+    if (G.wIdx >= 2) spawnSmoke(cam.localToWorld(tA.set(G.ads ? 0 : 0.25, -0.18, -w.len - 0.52)), G.wIdx === 4 ? 4 : 3);
 
     if (w.rocket) {
       const dir = V(0, 0, -1).applyEuler(cam.rotation).normalize();
@@ -391,7 +459,8 @@
       return;
     }
 
-    const sp = w.scope && !G.ads ? 0.028 : w.spread * (G.ads ? (w.pellets > 1 ? 0.65 : 0.28) : 1.45);
+    const movePen = G.airborne ? 2.15 : (G.sprinting ? 1.7 : (G.moving ? 1.25 : (G.crouching ? 0.78 : 1)));
+    const sp = (w.scope && !G.ads ? 0.028 : w.spread * (G.ads ? (w.pellets > 1 ? 0.65 : 0.28) : 1.45)) * movePen;
     for (let p = 0; p < w.pellets; p++) {
       ray.setFromCamera({ x: R(-sp, sp), y: R(-sp, sp) }, cam);
       ray.far = 120;

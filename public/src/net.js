@@ -4,7 +4,12 @@
 
   const COLORS = [0x38bdf8, 0xf97316, 0x22c55e, 0xd946ef, 0xfacc15, 0xf43f5e];
   const SPAWNS = [[-54, 0], [54, 0], [0, -54], [0, 54], [-36, -54], [36, 54]];
-  const getSpawns = () => SPAWNS;
+  const SH_SPAWNS = [[0, 26], [0, -26], [-15, 24], [15, -24], [15, 24], [-15, -24]];
+  const getSpawns = () => {
+    const list = G.map === 'shoothouse' ? SH_SPAWNS : SPAWNS;
+    const lx = Math.max(2, (G.halfX || 48) - 2), lz = Math.max(2, (G.halfZ || 48) - 2);
+    return list.map(([x, z]) => [clamp(x, -lx, lx), clamp(z, -lz, lz)]);
+  };
 
   const net = (G.net = {
     active: false,
@@ -83,12 +88,14 @@
     shield.position.set(0, 1.15, 0);
     shield.visible = false;
     g.add(shield);
+    const shad = G.makeContactShadow ? G.makeContactShadow(0.65) : null;
+    if (shad) { shad.position.y = 0.03; g.add(shad); }
 
     const parts = [torso, head, legL.mesh, legR.mesh, armL.mesh, armR.mesh];
     parts.forEach(p => { p.userData = { peerId: id, mult: p === head ? 2.4 : p === torso ? 1 : 0.6, head: p === head }; });
     scene.add(g);
     const r = {
-      id, name, col, g, body, tag, shield, parts, legL, legR, armL, armR,
+      id, name, col, g, body, tag, shield, shad, parts, legL, legR, armL, armR,
       tx: 0, ty: 0, tz: 0, tyaw: 0, vx: 0, vz: 0, lastSnapT: 0, ph: 0,
       hp: 100, kills: 0, deaths: 0, dead: false, deathAnim: 0, crouch: false, crouchV: 0,
       strafe: 0, sprint: false, prot: false, ping: 0
@@ -544,6 +551,7 @@
       r.body.rotation.x += ((r.sprint ? 0.16 : 0) - r.body.rotation.x) * k;
 
       r.shield.visible = !!r.prot;
+      if (r.shad) r.shad.visible = !r.dead;
       if (r.prot) r.shield.material.opacity = 0.25 + 0.18 * Math.sin(now * 0.012);
 
       r.ph += dt * (r.sprint ? 15 : 10) * mv;

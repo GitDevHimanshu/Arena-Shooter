@@ -13,8 +13,10 @@
 
   const geo = {};
   const BX = (w, h, d) => (geo[[w, h, d]] ??= new THREE.BoxGeometry(w, h, d));
+  const CY = (rt, rb, l) => (geo['c' + rt + rb + l] ??= new THREE.CylinderGeometry(rt, rb, l, 10));
   const SP = r => (geo['s' + r] ??= new THREE.SphereGeometry(r, 12, 10));
   const EYE = new THREE.MeshBasicMaterial({ color: 0xff3333 });
+  const FLASH_M = new THREE.MeshBasicMaterial({ color: 0xffdd55 });
   const DARK = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.55 });
   const ARMOR = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 });
   const CORE = new THREE.MeshBasicMaterial({ color: 0xa855f7 });
@@ -28,19 +30,19 @@
       const o = new THREE.Mesh(ge, mat);
       o.position.set(x, y, z); o.castShadow = true; par.add(o); return o;
     };
-    const torso = P(BX(0.78, 1.04, 0.44), m, 0, 1.25, 0, g);
+    const torso = P(CY(0.36, 0.3, 1.02), m, 0, 1.25, 0, g);
     // Tactical chestplate, belt & neck
-    P(BX(0.68, 0.56, 0.5), ARMOR, 0, 0.16, 0.01, torso);
-    P(BX(0.82, 0.14, 0.48), DARK, 0, -0.42, 0, torso);
-    P(BX(0.24, 0.16, 0.24), DARK, 0, 0.56, 0, torso);
+    P(BX(0.66, 0.54, 0.46), ARMOR, 0, 0.16, 0.01, torso);
+    P(CY(0.33, 0.34, 0.14), DARK, 0, -0.42, 0, torso);
+    P(CY(0.12, 0.14, 0.16), DARK, 0, 0.56, 0, torso);
     if (type === 'boss') P(BX(0.24, 0.24, 0.08), CORE, 0, 0.18, 0.25, torso);
     if (type === 'runner') for (const sx of [-0.18, 0.18]) P(BX(0.1, 0.42, 0.18), DARK, sx, 0.14, -0.28, torso);
     if (type === 'thrower') P(BX(0.46, 0.52, 0.26), ARMOR, 0, 0.14, -0.32, torso);
 
     const head = P(SP(0.26), mh, 0, 2.08, 0, g);
-    // Helmet dome & glowing tactical visor
-    P(BX(0.56, 0.22, 0.56), ARMOR, 0, 0.14, -0.02, head);
-    P(BX(0.36, 0.08, 0.12), EYE, 0, 0.03, 0.24, head);
+    // Rounded tactical helmet dome & glowing visor
+    P(SP(0.285), ARMOR, 0, 0.06, -0.02, head);
+    P(BX(0.34, 0.08, 0.12), EYE, 0, 0.03, 0.24, head);
     if (type === 'boss') {
       for (const sx of [-1, 1]) {
         const h = P(bossHornGeo, DARK, sx * 0.22, 0.32, 0, head);
@@ -50,36 +52,44 @@
 
     const limb = (w, l, x, y, boot) => {
       const piv = new THREE.Group(); piv.position.set(x, y, 0); g.add(piv);
-      const mesh = P(BX(w, l, w + 0.02), m, 0, -l / 2, 0, piv);
+      P(SP(w * 0.54), DARK, 0, 0, 0, piv);
+      const mesh = P(CY(w * 0.52, w * 0.42, l), m, 0, -l / 2, 0, piv);
       if (boot) {
-        P(BX(w + 0.04, 0.22, w + 0.08), DARK, 0, -l / 2 + 0.11, 0.02, mesh);
-        P(BX(w + 0.03, 0.1, w + 0.05), ARMOR, 0, 0.08, 0.02, mesh);
+        P(BX(w + 0.04, 0.22, w + 0.1), DARK, 0, -l / 2 + 0.11, 0.02, mesh);
+        P(SP(w * 0.48), ARMOR, 0, 0.04, 0.04, mesh);
       } else if (type === 'tank' || type === 'boss') {
-        P(BX(w + 0.12, 0.22, w + 0.12), ARMOR, 0, l / 2 - 0.1, 0, mesh);
+        P(SP(w * 0.72), ARMOR, 0, l / 2 - 0.04, 0, mesh);
       }
       return { piv, mesh };
     };
     const legL = limb(0.27, 0.72, -0.2, 0.72, true), legR = limb(0.27, 0.72, 0.2, 0.72, true);
-    const armL = limb(0.21, 0.74, -0.52, 1.7, false), armR = limb(0.21, 0.74, 0.52, 1.7, false);
+    const armL = limb(0.21, 0.74, -0.48, 1.7, false), armR = limb(0.21, 0.74, 0.48, 1.7, false);
+    let flash = null;
     if (d.rng) {
       P(BX(0.11, 0.14, 0.58), DARK, 0, -0.58, 0.18, armR.mesh);
       if (type === 'shooter') P(BX(0.06, 0.08, 0.28), ARMOR, 0, -0.48, 0.22, armR.mesh);
+      flash = new THREE.Mesh(SP(0.13), FLASH_M);
+      flash.position.set(0, -0.58, 0.54);
+      flash.visible = false;
+      armR.mesh.add(flash);
     }
     g.scale.setScalar(d.s);
+    const shad = G.makeContactShadow ? G.makeContactShadow(0.65) : null;
+    if (shad) { shad.position.y = 0.03; g.add(shad); }
 
     const df = G.DIFFS[G.diff];
     const hp = d.hp * df.hp * (1 + G.wave * (type === 'boss' ? 0.1 : 0.12));
     const e = {
-      type, d, g, hp, max: hp, head, legL, legR, armL, armR, m, mh,
+      type, d, g, hp, max: hp, torso, head, legL, legR, armL, armR, m, mh, shad, flash,
       parts: [torso, head, legL.mesh, legR.mesh, armL.mesh, armR.mesh],
       ph: R(0, 6), atk: R(0.8, 2), mT: 0, cnt: 0, strafe: Math.random() < 0.5 ? 1 : -1,
-      sT: 0, los: false, losT: 0, hitT: 0, gT: R(2, 6), ps: 0, swing: 0, gy: 0, stuckT: 0, detourT: 0
+      sT: 0, los: false, losT: 0, hitT: 0, flinchT: 0, flashT: 0, gT: R(2, 6), ps: 0, swing: 0, gy: 0, stuckT: 0, detourT: 0
     };
     e.parts.forEach(p => { p.userData = { e, mult: p === head ? 2.4 : p === torso ? 1 : 0.6, head: p === head }; });
     return e;
   }
 
-  const E = (G.E = []), Q = (G.Q = []), PR = (G.PR = []), RG = (G.RG = []), FX = (G.FX = []);
+  const E = (G.E = []), Q = (G.Q = []), PR = (G.PR = []), RG = (G.RG = []), FX = (G.FX = []), DY = [];
 
   G.spawn = type => {
     const e = mk(type);
@@ -151,6 +161,7 @@
     const tx = cam.position.x - o.x, ty = cam.position.y - 0.4 - y, tz = cam.position.z - o.z;
     const L = Math.hypot(tx, ty, tz);
     e.swing = 0.3;
+    e.flashT = 0.06;
     if (e.type === 'shooter') shot(e, tx / L, ty / L, tz / L);
     else if (e.type === 'thrower') lob(e, tx, tz);
     else if (e.cnt++ % 3 === 2) for (let i = -1; i <= 1; i++) lob(e, tx + i * 5, tz + R(-3, 3));
@@ -161,21 +172,11 @@
   G.kill = (e, hs, melee = false) => {
     const idx = E.indexOf(e); if (idx < 0) return;
     E.splice(idx, 1);
-    const gp = e.g.position;
-    tA.set(gp.x - cam.position.x, 0, gp.z - cam.position.z).normalize().multiplyScalar(5);
-    e.g.updateMatrixWorld(true);
-    for (let i = 0; i < e.parts.length; i++) {
-      const p = e.parts[i];
-      scene.attach(p);
-      RG.push({
-        m: p,
-        v: V(tA.x + R(-2, 2), R(2, 6) + (hs && p === e.head ? 5 : 0), tA.z + R(-2, 2)),
-        w: V(R(-8, 8), R(-8, 8), R(-8, 8)),
-        t: 0,
-        r: Math.max(0.12, 0.14 * e.d.s)
-      });
-    }
-    scene.remove(e.g);
+    const gp = e.g.position.clone();
+    if (e.flash) e.flash.visible = false;
+    const kb = hs || melee ? 7.5 : 5.2;
+    tA.set(gp.x - cam.position.x, 0, gp.z - cam.position.z).normalize().multiplyScalar(kb);
+    DY.push({ e, vx: tA.x, vy: hs || melee ? 3.2 : 2.2, vz: tA.z, yOff: 0, t: 0 });
     G.rebuildTargets();
     const pts = Math.round((e.d.sc + (hs ? 50 : 0) + (melee ? 40 : 0)) * G.DIFFS[G.diff].sc);
     G.score += pts;
@@ -196,16 +197,22 @@
       const nx = dx / dist, nz = dz / dist;
       let mx = 0, mz = 0, aim = false;
       e.atk -= dt; e.mT -= dt;
+      let tx = pos.x, tz = pos.z;
+      if (G.map === 'shoothouse' && pos.y - G.eyeH >= 1.1 && Math.hypot(pos.x, pos.z) < 4.5 && e.gy < 1.1 && Math.abs(gp.x) > 1.1 && Math.abs(gp.z) < 9) {
+        tx = 0; tz = (gp.z >= 0 ? 1 : -1) * 7.2;
+      }
+      const sdx = tx - gp.x, sdz = tz - gp.z, sdist = Math.hypot(sdx, sdz) || 1;
+      const snx = sdx / sdist, snz = sdz / sdist;
       if (d.rng) {
         e.losT -= dt;
         if (e.losT <= 0) { e.losT = 0.35; e.los = hasLOS(gp.x, gp.z, pos.x, pos.z); }
         const [lo, hi] = d.rng;
-        if (!e.los || dist > hi) { mx = nx; mz = nz; }
+        if (!e.los || dist > hi) { mx = snx; mz = snz; }
         else if (dist < lo) { mx = -nx; mz = -nz; }
         else { e.sT -= dt; if (e.sT <= 0) { e.sT = R(1, 2.5); e.strafe *= -1; } mx = -nz * e.strafe; mz = nx * e.strafe; }
         aim = e.los && dist < hi + 8;
         if (aim && e.atk <= 0) { e.atk = d.cd * R(0.8, 1.2); attack(e); }
-      } else if (dist > 1.1 * d.s) { mx = nx; mz = nz; }
+      } else if (dist > 1.1 * d.s) { mx = snx; mz = snz; }
 
       if (d.melee && dist < 1.1 * d.s + (d.rng ? 2 : 0.9) && e.mT <= 0) {
         e.mT = 0.9; e.swing = 0.3; G.hurt(d.melee * G.DIFFS[G.diff].dmg * (1 + G.wave * 0.03), gp);
@@ -219,6 +226,7 @@
       gp.x += mx * spd * dt; gp.z += mz * spd * dt;
       e.gy = groundAt(gp, 0.45 * d.s, e.gy || 0);
       resolve(gp, 0.45 * d.s, e.gy);
+      e.visY = e.visY == null ? e.gy : e.visY + (e.gy - e.visY) * Math.min(1, dt * 16);
       if (mvE && e.detourT <= 0) {
         if (Math.hypot(gp.x - ox, gp.z - oz) < spd * dt * 0.25) {
           e.stuckT += dt;
@@ -228,13 +236,25 @@
       e.g.rotation.y = Math.atan2(dx, dz);
       e.ph += dt * spd * 2.4 * mvE;
       const sw = Math.sin(e.ph) * 0.8 * mvE;
-      gp.y = e.gy + Math.abs(Math.sin(e.ph)) * 0.1 * d.s * mvE;
+      gp.y = e.visY + Math.abs(Math.sin(e.ph)) * 0.1 * d.s * mvE;
+      if (e.shad) e.shad.position.y = -(gp.y - e.visY) / d.s + 0.03;
       e.legL.piv.rotation.x = sw; e.legR.piv.rotation.x = -sw;
-      if (aim) { e.armR.piv.rotation.x = -1.5; e.armL.piv.rotation.x = -1.3; }
-      else { e.armL.piv.rotation.x = -sw * 0.7; e.armR.piv.rotation.x = sw * 0.7; }
+      if (aim) {
+        e.armR.piv.rotation.set(-1.5, -0.22, 0);
+        e.armL.piv.rotation.set(-1.35, 0.45, 0);
+      } else {
+        e.armL.piv.rotation.set(-sw * 0.7, 0, 0);
+        e.armR.piv.rotation.set(sw * 0.7, 0, 0);
+      }
       if (e.swing > 0) { e.swing -= dt; if (!aim) e.armR.piv.rotation.x = -2.4 * Math.sin(Math.max(0, e.swing) / 0.3 * Math.PI); }
+      if (e.flash) { e.flashT = Math.max(0, e.flashT - dt); e.flash.visible = e.flashT > 0; }
       if (mvE && Math.sign(sw) !== e.ps && sw) { e.ps = Math.sign(sw); if (dist < 30) snd.step(gp, 0.12 + 0.1 * d.s); }
       e.gT -= dt; if (e.gT <= 0) { e.gT = R(4, 9); snd.growl(gp, e.type); }
+      if (e.hitT > 0 && e.flinchT <= 0) e.flinchT = 0.14;
+      e.flinchT = Math.max(0, e.flinchT - dt);
+      const fl = e.flinchT > 0 ? -0.26 * (e.flinchT / 0.14) : 0;
+      if (e.torso) e.torso.rotation.x = fl;
+      e.head.rotation.x = fl * 1.4;
       e.hitT -= dt; const em = e.hitT > 0 ? 0x886666 : 0; e.m.emissive.setHex(em); e.mh.emissive.setHex(em);
     }
     for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) {
@@ -283,6 +303,21 @@
       f.m.scale.setScalar(0.3 + f.t * f.r * 3);
       f.m.material.opacity = Math.max(0, 0.9 - f.t * 2.2);
       if (f.t > 0.4) { scene.remove(f.m); f.m.material.dispose(); FX.splice(i, 1); }
+    }
+    for (let i = DY.length - 1; i >= 0; i--) {
+      const d = DY[i], g = d.e.g;
+      d.t += dt;
+      const p = Math.min(1, d.t / 0.42);
+      g.rotation.x = -p * (Math.PI / 2);
+      const damp = Math.max(0, 1 - d.t * 2.1);
+      g.position.x += d.vx * dt * damp;
+      g.position.z += d.vz * dt * damp;
+      resolve(g.position, 0.45 * d.e.d.s, d.e.gy);
+      d.vy -= 18 * dt;
+      d.yOff = Math.max(0, d.yOff + d.vy * dt);
+      g.position.y = d.e.gy + d.yOff + 0.22 * p;
+      if (d.t > 0.75) { g.scale.multiplyScalar(Math.max(0.01, 1 - dt * 6)); }
+      if (d.t > 1.1) { scene.remove(g); DY.splice(i, 1); }
     }
     const lim = G.arenaHalf - 1;
     for (let i = RG.length - 1; i >= 0; i--) {

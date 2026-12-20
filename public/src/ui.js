@@ -56,7 +56,7 @@
   function startPlay() {
     G.initAudio();
     if (G.dead) G.reset();
-    else if (!G.playing && G.wave === 0 && G.score === 0 && !G.net.active) cam.position.set(0, 1.7, G.map === 'ruins' ? 24 : 0);
+    else if (!G.playing && G.wave === 0 && G.score === 0 && !G.net.active) cam.position.set(0, 1.7, G.map === 'shoothouse' ? 26 : 24);
     if (isTouchMode()) {
       enterFullscreen();
       G.playing = true; menu.style.display = 'none'; G.resumeAudio(true); G.updateTouchUi();
@@ -141,10 +141,30 @@
   $('soloPlayBtn').onclick = () => { $('soloModal').style.display = 'none'; soloOpen = false; startPlay(); };
   $('multiBtn').onclick = e => { e.stopPropagation(); toggleLan(true); };
 
+  function renderMapGrid(elId, activeId, onPick) {
+    const el = $(elId);
+    if (!el || !G.MAPS) return;
+    el.innerHTML = Object.entries(G.MAPS).map(([id, m]) =>
+      `<div class="map-card${activeId === id ? ' on' : ''}" data-map="${id}">
+        <img src="${G.getMapThumb(id)}" alt="${m.label}">
+        <div class="mc-info"><div class="mc-name">${m.label}</div><div class="mc-desc">${m.desc}</div></div>
+      </div>`
+    ).join('');
+    el.querySelectorAll('.map-card').forEach(c => {
+      c.onclick = e => { e.stopPropagation(); onPick(c.dataset.map); };
+    });
+  }
+
   function renderOpts() {
+    renderMapGrid('soloMapGrid', G.map, id => {
+      localStorage.setItem('arena_map', id);
+      if (G.loadMap) G.loadMap(id);
+      G.reset();
+      renderOpts();
+    });
     $('modeSel').innerHTML = Object.entries(G.MODES).map(([k, v]) => `<button class="mopt${G.mode === k ? ' on' : ''}" data-mode="${k}">${v.label}</button>`).join('');
     $('diffSel').innerHTML = Object.entries(G.DIFFS).map(([k, v]) => `<button class="mopt${G.diff === k ? ' on' : ''}" data-diff="${k}">${v.label}</button>`).join('');
-    if ($('title').textContent === 'ARENA SHOOTER') $('sub').textContent = 'Overgrown Ruins';
+    if ($('title').textContent === 'ARENA SHOOTER' && G.MAPS[G.map]) $('sub').textContent = G.MAPS[G.map].label;
     $('modeSel').querySelectorAll('.mopt').forEach(b => {
       b.onclick = e => {
         e.stopPropagation();
@@ -337,14 +357,19 @@
     $('lanPrimWep').value = String(net.prefPrimary ?? 1);
     if (net.isHost) {
       $('lanLinkOut').value = `${lanBaseUrl}/?join=${net.code}`;
+      renderMapGrid('lanMapGrid', net.opts.map || G.map, id => {
+        G.net.setOpts({ map: id });
+        renderLan();
+      });
       $('optKills').value = String(net.opts.killLimit);
       $('optTime').value = String(net.opts.timeLimit);
       $('optWeps').value = net.opts.wepRule || 'all';
     } else {
+      const ml = (G.MAPS[net.opts.map || 'ruins'] || {}).label || 'Overgrown Ruins';
       const kl = net.opts.killLimit > 0 ? `${net.opts.killLimit} Kills` : 'Unlimited Kills';
       const tl = net.opts.timeLimit > 0 ? `${Math.round(net.opts.timeLimit / 60)} Min` : 'No Time Limit';
       const wl = WEP_LABELS[net.opts.wepRule || 'all'] || 'All Weapons';
-      $('lanOptSum').textContent = `Match Rules: ${kl}  •  ${tl}  •  ${wl}`;
+      $('lanOptSum').textContent = `${ml}  •  ${kl}  •  ${tl}  •  ${wl}`;
     }
     if (net.isHost) {
       const rows = [...net.roster.values()].map(p => {
@@ -439,7 +464,10 @@
     $('ffaEnd').style.display = 'none';
     G.reset(true);
     if (rejoin) G.say('Rejoined active match!', 2);
-    if (sp) cam.position.set(sp[0], sp[2] || 1.7, sp[1]);
+    if (sp) {
+      const tp = G.clampToMap ? G.clampToMap({ x: sp[0], z: sp[1] }, 0.6) : { x: sp[0], z: sp[1] };
+      cam.position.set(tp.x, sp[2] || 1.7, tp.z);
+    }
     if (!isTouchMode() && !G.net.isHost) {
       $('title').textContent = rejoin ? 'REJOINED MATCH!' : 'MATCH STARTED!';
       $('sub').textContent = 'Click Enter Match to lock mouse and play.';
@@ -508,12 +536,15 @@
   });
 
   function doDash() {
-    if (G.dashCd > 0) return;
+    if (G.dashCd > 0 || G.stamina < 35) return;
     const f = (G.keys.KeyW ? 1 : 0) - (G.keys.KeyS ? 1 : 0) - G.joyY;
     const s = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
     const df = f || s ? f : 1, ds = f || s ? s : 0, ln = Math.hypot(df, ds) || 1;
     G.dashV.set((-Math.sin(G.yaw) * df + Math.cos(G.yaw) * ds) / ln * 24, 0, (-Math.cos(G.yaw) * df - Math.sin(G.yaw) * ds) / ln * 24);
-    G.dashT = 0.14; G.dashCd = 1.8; snd.step(null, 0.25);
+    G.stamina = Math.max(0, G.stamina - 35);
+    G.stamDelay = 0.65;
+    if (G.stamina <= 0) G.stamExhaust = true;
+    G.dashT = 0.14; G.dashCd = 0.9; snd.step(null, 0.25);
   }
 
   addEventListener('keydown', e => {
@@ -534,6 +565,7 @@
     if (e.code === 'Digit2') G.selSlot(1);
     if (e.code === 'Digit3') G.selKnife();
     if (e.code === 'KeyQ') doDash();
+    if (e.code === 'KeyI' && !G.knifeOut && G.reloadT <= 0 && !G.ads) G.inspectT = 1.8;
   });
   addEventListener('keyup', e => {
     G.keys[e.code] = false;
@@ -741,7 +773,8 @@
     $('hp').style.background = G.hp > G.maxHp * 0.5 ? '#3c6' : G.hp > G.maxHp * 0.25 ? '#ca3' : '#d33';
     const ws = G.wState[G.wIdx];
     $('ammo').textContent = G.knifeOut ? 'Combat Knife: ∞' : G.reloadT > 0 ? 'Reloading...' : `${G.WEPS[G.wIdx].name}: ${ws.ammo} / ${G.net.active ? '∞' : ws.res}${G.overT > 0 ? '  ⚡OVERDRIVE' : ''}`;
-    $('dashfill').style.width = ((1 - G.dashCd / 1.8) * 100) + '%';
+    $('dashfill').style.width = G.stamina + '%';
+    $('dashfill').style.background = G.stamExhaust ? '#ef4444' : G.stamina < 35 ? '#f59e0b' : '#38bdf8';
     $('relwrap').style.display = G.reloadT > 0 ? 'block' : 'none';
     if (G.reloadT > 0) $('relfill').style.width = ((1 - G.reloadT / G.relDur) * 100) + '%';
     if (G.net.active) {
