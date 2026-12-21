@@ -792,19 +792,28 @@
     mc.fillStyle = '#4f8'; mc.beginPath(); mc.moveTo(S, S - 7); mc.lineTo(S - 5, S + 5); mc.lineTo(S + 5, S + 5); mc.fill();
   };
 
+  const _hud = {};
   G.updateHud = () => {
-    $('hp').style.width = (G.hp / G.maxHp * 100) + '%';
-    $('hp').style.background = G.hp > G.maxHp * 0.5 ? '#3c6' : G.hp > G.maxHp * 0.25 ? '#ca3' : '#d33';
+    const hpPct = (G.hp / G.maxHp * 100).toFixed(1) + '%';
+    const hpCol = G.hp > G.maxHp * 0.5 ? '#3c6' : G.hp > G.maxHp * 0.25 ? '#ca3' : '#d33';
+    if (_hud.hpPct !== hpPct) { _hud.hpPct = hpPct; $('hp').style.width = hpPct; }
+    if (_hud.hpCol !== hpCol) { _hud.hpCol = hpCol; $('hp').style.background = hpCol; }
     const ws = G.wState[G.wIdx];
-    $('ammo').textContent = G.knifeOut ? 'Combat Knife: ∞' : G.reloadT > 0 ? 'Reloading...' : `${G.WEPS[G.wIdx].name}: ${ws.ammo} / ${G.net.active ? '∞' : ws.res}${G.overT > 0 ? '  ⚡OVERDRIVE' : ''}`;
-    $('dashfill').style.width = G.stamina + '%';
-    $('dashfill').style.background = G.stamExhaust ? '#ef4444' : G.stamina < 35 ? '#f59e0b' : '#38bdf8';
-    $('relwrap').style.display = G.reloadT > 0 ? 'block' : 'none';
+    const ammoTxt = G.knifeOut ? 'Combat Knife: ∞' : G.reloadT > 0 ? 'Reloading...' : `${G.WEPS[G.wIdx].name}: ${ws.ammo} / ${G.net.active ? '∞' : ws.res}${G.overT > 0 ? '  ⚡OVERDRIVE' : ''}`;
+    if (_hud.ammo !== ammoTxt) { _hud.ammo = ammoTxt; $('ammo').textContent = ammoTxt; }
+    const stamW = G.stamina.toFixed(1) + '%';
+    const stamCol = G.stamExhaust ? '#ef4444' : G.stamina < 35 ? '#f59e0b' : '#38bdf8';
+    if (_hud.stamW !== stamW) { _hud.stamW = stamW; $('dashfill').style.width = stamW; }
+    if (_hud.stamCol !== stamCol) { _hud.stamCol = stamCol; $('dashfill').style.background = stamCol; }
+    const relVis = G.reloadT > 0 ? 'block' : 'none';
+    if (_hud.relVis !== relVis) { _hud.relVis = relVis; $('relwrap').style.display = relVis; }
     if (G.reloadT > 0) $('relfill').style.width = ((1 - G.reloadT / G.relDur) * 100) + '%';
     if (G.net.active) {
       const kl = G.net.opts.killLimit > 0 ? ` / ${G.net.opts.killLimit}K` : '';
-      $('wave').textContent = `LAN FFA (${G.net.code})  •  ${G.myKills || 0}${kl}  •  ${G.myDeaths || 0}D`;
-      $('score').textContent = `Players ${G.net.remotes.size + 1}  •  ${G.net.myPing || 0}ms  •  [Tab] Scoreboard`;
+      const wvTxt = `LAN FFA (${G.net.code})  •  ${G.myKills || 0}${kl}  •  ${G.myDeaths || 0}D`;
+      const scTxt = `Players ${G.net.remotes.size + 1}  •  ${G.net.myPing || 0}ms  •  [Tab] Scoreboard`;
+      if (_hud.wave !== wvTxt) { _hud.wave = wvTxt; $('wave').textContent = wvTxt; }
+      if (_hud.score !== scTxt) { _hud.score = scTxt; $('score').textContent = scTxt; }
       if ($('shieldBadge')) $('shieldBadge').style.display = (G.spawnProt && !G.dead) ? 'block' : 'none';
       if ($('ffaBoard').style.display === 'block') {
         const myPing = G.net.isHost ? 0 : (G.net.myPing || 0);
@@ -821,8 +830,10 @@
       }
     } else {
       if ($('shieldBadge')) $('shieldBadge').style.display = 'none';
-      $('wave').textContent = 'Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length);
-      $('score').textContent = 'Score ' + G.score;
+      const wvTxt = 'Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length);
+      const scTxt = 'Score ' + G.score;
+      if (_hud.wave !== wvTxt) { _hud.wave = wvTxt; $('wave').textContent = wvTxt; }
+      if (_hud.score !== scTxt) { _hud.score = scTxt; $('score').textContent = scTxt; }
     }
     const tEl = $('timer');
     if (G.net.active && G.net.opts.timeLimit > 0) {

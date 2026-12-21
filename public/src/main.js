@@ -187,11 +187,22 @@
 
   G.reset();
 
-  let last = performance.now();
+  let last = performance.now(), radarT = 0, fpsT = 0, fpsFrames = 0, curDpr = null;
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
+    if (G.playing) {
+      fpsT += dt; fpsFrames++;
+      if (fpsT >= 1.5) {
+        const avgFps = fpsFrames / fpsT;
+        const baseDpr = G.isTouchMode() ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, 2);
+        if (curDpr === null) curDpr = baseDpr;
+        if (avgFps < 44 && curDpr > 0.85) { curDpr = Math.max(0.85, +(curDpr - 0.15).toFixed(2)); ren.setPixelRatio(curDpr); }
+        else if (avgFps > 56 && curDpr < baseDpr) { curDpr = Math.min(baseDpr, +(curDpr + 0.1).toFixed(2)); ren.setPixelRatio(curDpr); }
+        fpsT = 0; fpsFrames = 0;
+      }
+    }
     const pos = cam.position;
 
     for (let i = 0; i < JP.length; i++) JP[i].m.rotation.y += dt * 2;
@@ -518,7 +529,8 @@
     }
     if (G.msgT > 0) { G.msgT -= dt; if (G.msgT <= 0) $('msg').textContent = ''; }
     G.updateHud();
-    G.radar(dt);
+    radarT -= dt;
+    if (radarT <= 0) { radarT = 0.05; G.radar(0.05); }
     ren.render(scene, cam);
   }
 

@@ -8,10 +8,11 @@
   cam.rotation.order = 'YXZ';
   scene.add(cam);
 
-  const ren = (G.ren = new THREE.WebGLRenderer({ antialias: true }));
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  const ren = (G.ren = new THREE.WebGLRenderer({ antialias: !isTouch }));
   ren.setSize(innerWidth, innerHeight);
   ren.shadowMap.enabled = true;
-  ren.shadowMap.type = THREE.PCFSoftShadowMap;
+  ren.shadowMap.type = isTouch ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   ren.toneMapping = THREE.ACESFilmicToneMapping;
   ren.toneMappingExposure = 1.06;
   ren.outputEncoding = THREE.sRGBEncoding;
@@ -187,6 +188,7 @@
   function addJP(x, z, y = 0, power = 14.5) {
     const m = new THREE.Mesh(jpGeo, jpMat);
     m.position.set(x, y + 0.08, z);
+    m.userData.noMerge = true;
     mapGroup.add(m);
     JP.push({ x, y, z, power, m });
   }
@@ -194,7 +196,7 @@
   function addBarricade(x, z, w, h, d) {
     const { m, col } = box(x, z, w, h, d, breachTex, Math.max(w, h), 0xffffff, 0, 0.92);
     const bd = { m, col, hp: 60, dead: false };
-    m.userData = { destructible: bd };
+    m.userData = { destructible: bd, noMerge: true };
     destructibles.push(bd);
   }
 
@@ -255,9 +257,11 @@
   function addBrazier(x, z, y = 0) {
     box(x, z, 1.0, 0.9, 1.0, mossStone, 2, 0x57534e, y, 0.95);
     strip(x, y + 1.05, z, 0.6, 0.35, 0.6, 0xf97316);
-    const pl = new THREE.PointLight(0xff7b00, 1.2, 24);
-    pl.position.set(x, y + 1.8, z);
-    mapGroup.add(pl);
+    if (!isTouch) {
+      const pl = new THREE.PointLight(0xff7b00, 1.2, 24);
+      pl.position.set(x, y + 1.8, z);
+      mapGroup.add(pl);
+    }
   }
 
   const banners = [];
@@ -271,6 +275,7 @@
     );
     cloth.position.set(x - sx * 3.8, 5.6, z - sz * 3.8);
     cloth.lookAt(0, 5.6, 0);
+    cloth.userData.noMerge = true;
     mapGroup.add(pole, cloth);
     banners.push({ cloth, phase: (x + z) * 0.1 });
   }
@@ -382,8 +387,10 @@
       decoBox(0, 7.75, lz, 44, 0.5, 0.45, G.metalTex, 2, 0x0f172a, 0.7);
       decoBox(0, 7.35, lz, 18, 0.18, 0.9, G.metalTex, 2, 0x1e293b, 0.5);
       strip(0, 7.22, lz, 16, 0.08, 0.65, 0xe0f2fe);
-      const pl = new THREE.PointLight(0xe0f2fe, 0.75, 36);
-      pl.position.set(0, 6.8, lz); mapGroup.add(pl);
+      if (!isTouch) {
+        const pl = new THREE.PointLight(0xe0f2fe, 0.75, 36);
+        pl.position.set(0, 6.8, lz); mapGroup.add(pl);
+      }
     }
     // Signature Arena Jump Pads in side lanes & swaying quadrant banners
     addJP(-14, 0);
@@ -681,6 +688,60 @@
     return (mapThumbs[id] = c.toDataURL());
   };
 
+  function mergeStaticMapMeshes() {
+    const solidSet = new Set(solids);
+    const groups = new Map();
+    for (let i = 0; i < mapGroup.children.length; i++) {
+      const m = mapGroup.children[i];
+      if (!m.isMesh || m.userData.noMerge || !m.geometry) continue;
+      const g = m.geometry;
+      if (!g.attributes.position || !g.attributes.normal || !g.attributes.uv || !g.index) continue;
+      const key = `${m.material.uuid}|${solidSet.has(m) ? 1 : 0}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}`;
+      let list = groups.get(key);
+      if (!list) { list = []; groups.set(key, list); }
+      list.push(m);
+    }
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      let vTot = 0, iTot = 0;
+      for (const m of list) {
+        vTot += m.geometry.attributes.position.count;
+        iTot += m.geometry.index.count;
+      }
+      const pos = new Float32Array(vTot * 3), norm = new Float32Array(vTot * 3), uv = new Float32Array(vTot * 2);
+      const idx = vTot > 65535 ? new Uint32Array(iTot) : new Uint16Array(iTot);
+      let vOff = 0, iOff = 0;
+      for (const m of list) {
+        m.updateMatrix();
+        const g = m.geometry.clone();
+        g.applyMatrix4(m.matrix);
+        const gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv, gi = g.index;
+        pos.set(gp.array, vOff * 3);
+        norm.set(gn.array, vOff * 3);
+        uv.set(gu.array, vOff * 2);
+        const ia = gi.array;
+        for (let k = 0; k < ia.length; k++) idx[iOff + k] = ia[k] + vOff;
+        vOff += gp.count;
+        iOff += ia.length;
+        g.dispose();
+        mapGroup.remove(m);
+        if (solidSet.has(m)) { const si = solids.indexOf(m); if (si >= 0) solids.splice(si, 1); }
+        m.geometry.dispose();
+      }
+      const mg = new THREE.BufferGeometry();
+      mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      mg.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+      mg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      mg.setIndex(new THREE.BufferAttribute(idx, 1));
+      const first = list[0];
+      const merged = new THREE.Mesh(mg, first.material);
+      merged.castShadow = first.castShadow;
+      merged.receiveShadow = first.receiveShadow;
+      mapGroup.add(merged);
+      if (solidSet.has(first)) solids.push(merged);
+    }
+  }
+
   G.loadMap = id => {
     const mapId = G.MAPS[id] ? id : (G.map && G.MAPS[G.map] ? G.map : 'ruins');
     G.map = mapId;
@@ -689,16 +750,23 @@
     G.halfZ = cfg.hz;
     G.arenaHalf = Math.max(cfg.hx, cfg.hz);
 
-    while (mapGroup.children.length) mapGroup.remove(mapGroup.children[0]);
+    while (mapGroup.children.length) {
+      const ch = mapGroup.children[0];
+      mapGroup.remove(ch);
+      if (ch.isMesh && ch.geometry && ch.geometry !== skyGeo && ch.geometry !== jpGeo) ch.geometry.dispose();
+    }
     solids.length = 0;
     cols.length = 0;
     JP.length = 0;
     destructibles.length = 0;
     banners.length = 0;
     scene.environment = skySunset;
-    mapGroup.add(new THREE.Mesh(skyGeo, skyMatSunset));
+    const sky = new THREE.Mesh(skyGeo, skyMatSunset);
+    sky.userData.noMerge = true;
+    mapGroup.add(sky);
     if (mapId === 'shoothouse') buildShootHouse();
     else buildRuins();
+    mergeStaticMapMeshes();
     G.spawnBarrels();
   };
 
