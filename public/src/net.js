@@ -199,8 +199,6 @@
       .map(p => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, ping: p.ping || 0 }))
       .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     broadcastDc({ t: 'end', reason, standings });
-    if (standings[0] && standings[0].id === net.id && G.addXp) G.addXp(50, true);
-    else if (G.flushXp) G.flushXp();
     if (net.onMatchEnd) net.onMatchEnd(reason, standings);
   }
 
@@ -255,8 +253,6 @@
       }
       if (msg.t === 'end') {
         net.active = false;
-        if (msg.standings && msg.standings[0] && msg.standings[0].id === net.id && G.addXp) G.addXp(50, true);
-        else if (G.flushXp) G.flushXp();
         if (net.onMatchEnd) net.onMatchEnd(msg.reason, msg.standings);
         return;
       }
@@ -298,7 +294,7 @@
       }
       if (msg.t === 'kf') {
         if (G.addKillFeed) G.addKillFeed(msg.a, msg.w, msg.v, msg.hs);
-        if (msg.aId === net.id) { snd.kill(msg.hs); if (G.showHitMarker) G.showHitMarker(true, msg.hs); if (G.addXp) G.addXp(15 + (msg.hs ? 8 : 0)); }
+        if (msg.aId === net.id) { snd.kill(msg.hs); if (G.showHitMarker) G.showHitMarker(true, msg.hs); }
       }
     }
   }
@@ -321,7 +317,7 @@
       const wepName = (G.WEPS[wIdx || 0] || G.WEPS[0]).name;
       const kf = { t: 'kf', a: attacker ? attacker.name : '?', w: wepName, v: target.name, hs: !!hs, aId: attacker ? attacker.id : '', vId: target.id };
       if (G.addKillFeed) G.addKillFeed(kf.a, kf.w, kf.v, kf.hs);
-      if (attacker && attacker.id === net.id) { snd.kill(hs); if (G.showHitMarker) G.showHitMarker(true, hs); if (G.addXp) G.addXp(15 + (hs ? 8 : 0)); }
+      if (attacker && attacker.id === net.id) { snd.kill(hs); if (G.showHitMarker) G.showHitMarker(true, hs); }
       broadcastDc(kf);
       if (target.id === net.id) G.ffaDie(target.killer, target.killerId);
       if (net.opts.killLimit > 0 && attacker && attacker.kills >= net.opts.killLimit) {

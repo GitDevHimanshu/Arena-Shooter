@@ -180,7 +180,6 @@
     G.rebuildTargets();
     const pts = Math.round((e.d.sc + (hs ? 50 : 0) + (melee ? 40 : 0)) * G.DIFFS[G.diff].sc);
     G.score += pts;
-    if (G.addXp) G.addXp(8 + (hs ? 6 : 0) + (melee ? 8 : 0));
     snd.die(gp);
     G.dropPickup(gp, hs || melee);
     G.streak++; G.streakT = 3.5;

@@ -14,22 +14,6 @@
   const mCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
   const mOlive = new THREE.MeshStandardMaterial({ color: 0x3f4d36, roughness: 0.6 });
   const mGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-  const mBlue = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.4 });
-  G.SKINS = [
-    { id: 'default', name: 'Standard Issue', lvl: 1, swatch: '#475569', dark: 0x334155, accent: 0x94a3b8, rough: 0.4, metal: 0.55, em: 0 },
-    { id: 'carbon', name: 'Matte Carbon', lvl: 3, swatch: '#111827', dark: 0x0f172a, accent: 0x475569, rough: 0.35, metal: 0.78, em: 0 },
-    { id: 'arctic', name: 'Arctic Spec', lvl: 6, swatch: '#e2e8f0', dark: 0xe2e8f0, accent: 0x64748b, rough: 0.38, metal: 0.35, em: 0 },
-    { id: 'crimson', name: 'Crimson Ops', lvl: 9, swatch: '#b91c1c', dark: 0x991b1b, accent: 0x1e293b, rough: 0.32, metal: 0.65, em: 0x220404 },
-    { id: 'neon', name: 'Cyber Cyan', lvl: 12, swatch: '#0ea5e9', dark: 0x0f172a, accent: 0x0ea5e9, rough: 0.28, metal: 0.7, em: 0x0369a1 },
-    { id: 'gold', name: '24K Gold', lvl: 16, swatch: '#facc15', dark: 0xd97706, accent: 0xfacc15, rough: 0.22, metal: 0.88, em: 0x332200 }
-  ];
-  G.applyGunSkin = id => {
-    const sk = G.SKINS.find(s => s.id === id) || G.SKINS[0];
-    mDark.color.setHex(sk.dark); mDark.roughness = sk.rough; mDark.metalness = sk.metal; mDark.emissive.setHex(sk.em);
-    mSteel.color.setHex(sk.accent); mSteel.roughness = Math.max(0.18, sk.rough - 0.08); mSteel.metalness = Math.min(0.95, sk.metal + 0.1);
-    mBlue.color.setHex(sk.id === 'default' ? 0x1e3a5f : sk.dark); mBlue.roughness = sk.rough; mBlue.metalness = sk.metal;
-    mOlive.color.setHex(sk.id === 'default' ? 0x3f4d36 : sk.dark); mOlive.roughness = sk.rough; mOlive.metalness = sk.metal;
-  };
   const mGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
   const mSleeve = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 });
   const addHand = (par, x, y, z, sx = 1, rx = 0, ry = 0) => {
@@ -94,6 +78,7 @@
 
   // 3: Sniper Rifle (with high-zoom scope & 2-round mag)
   const mSniper = new THREE.Group();
+  const mBlue = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.4 });
   gP(new THREE.BoxGeometry(0.068, 0.085, 0.48), mBlue, 0, 0, -0.06, mSniper);
   gP(new THREE.CylinderGeometry(0.015, 0.018, 0.56, 8), mSteel, 0, 0.015, -0.52, mSniper, Math.PI / 2);
   const sniperMag = gP(new THREE.BoxGeometry(0.042, 0.09, 0.085), mDark, 0, -0.075, -0.08, mSniper);

@@ -164,7 +164,6 @@
     $('menu').style.display = 'flex';
     $('touch').style.display = 'none';
     G.submitScore();
-    if (G.flushXp) G.flushXp();
   };
 
   function nextWave() {
@@ -420,7 +419,6 @@
           G.waveDelay -= dt;
           if (G.waveDelay <= 0) {
             if (G.wave > 0) {
-              if (G.addXp) G.addXp(25, true);
               if (G.diff !== 'hard') G.hp = Math.min(G.maxHp, G.hp + (G.mode === 'boss' ? 50 : 25));
               G.slots.forEach(j => { if (j >= 0) G.wState[j].res += Math.max(1, Math.ceil(WEPS[j].mag * 0.35)); });
               if (G.wave < WEPS.length && !G.slots.includes(G.wave) && G.spawnWepCrate) {

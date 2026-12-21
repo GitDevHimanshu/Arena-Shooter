@@ -320,10 +320,7 @@
           G.authToken = d.token; G.authName = d.name;
           localStorage.setItem('arena_token', d.token);
           localStorage.setItem('arena_name', d.name);
-          if (typeof d.xp === 'number') { G.xp = Math.max(G.xp || 0, d.xp); G.skin = d.skin || G.skin || 'default'; saveProg(); }
           renderAuth();
-          renderProg();
-          if (G.applyGunSkin) G.applyGunSkin(G.skin);
           $('subStatus').textContent = '';
           if (pendingJoinCode) {
             const c = pendingJoinCode; pendingJoinCode = '';
@@ -336,101 +333,6 @@
     }
   }
   renderAuth();
-
-  // Slow Progression, Ranks & Unlockable Gun Skins
-  const RANKS = [
-    [1, 'Recruit'], [3, 'Trooper'], [5, 'Vanguard'],
-    [8, 'Specialist'], [11, 'Phantom'], [15, 'Apex Legend']
-  ];
-  const xpForNext = lvl => 150 + lvl * 120 + lvl * lvl * 25;
-  function getLevelInfo(xp = 0) {
-    let lvl = 1, rem = Math.max(0, Math.floor(xp));
-    while (rem >= xpForNext(lvl)) { rem -= xpForNext(lvl); lvl++; }
-    let rank = 'Recruit';
-    for (const [req, name] of RANKS) if (lvl >= req) rank = name;
-    return { lvl, rem, need: xpForNext(lvl), rank };
-  }
-  const savedProg = JSON.parse(localStorage.getItem('arena_prog') || '{}');
-  G.xp = Number(savedProg.xp) || 0;
-  G.skin = savedProg.skin || 'default';
-  let pendingXp = 0, skinOpen = false;
-  function saveProg() {
-    localStorage.setItem('arena_prog', JSON.stringify({ xp: G.xp, skin: G.skin }));
-  }
-  function renderProg() {
-    const info = getLevelInfo(G.xp);
-    if ($('progRank')) $('progRank').textContent = `Lv.${info.lvl} ${info.rank}`;
-    if ($('progXp')) $('progXp').textContent = `${info.rem} / ${info.need} XP`;
-    if ($('progFill')) $('progFill').style.width = Math.min(100, (info.rem / info.need) * 100).toFixed(1) + '%';
-    if ($('skinRankSub')) $('skinRankSub').textContent = `Current Rank: Lv.${info.lvl} ${info.rank} • Total ${G.xp} XP`;
-  }
-  G.flushXp = async (skinOverride = null) => {
-    const add = pendingXp;
-    pendingXp = 0;
-    if (!G.authToken || (!add && !skinOverride)) return;
-    try {
-      const r = await fetch('/api/progress', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${G.authToken}` },
-        body: JSON.stringify({ addXp: add, skin: skinOverride })
-      });
-      if (r.ok) {
-        const d = await r.json();
-        G.xp = d.xp; G.skin = d.skin || G.skin;
-        saveProg(); renderProg();
-      }
-    } catch { }
-  };
-  G.addXp = (amt, flush = false) => {
-    const prevLvl = getLevelInfo(G.xp).lvl;
-    G.xp += Math.max(0, Math.floor(amt));
-    pendingXp += Math.max(0, Math.floor(amt));
-    saveProg(); renderProg();
-    const newLvl = getLevelInfo(G.xp).lvl;
-    if (newLvl > prevLvl) G.say(`⭐ RANK UP! Lv.${newLvl} ${getLevelInfo(G.xp).rank}`, 2.4);
-    if (flush) G.flushXp();
-  };
-  function renderSkins() {
-    const lvl = getLevelInfo(G.xp).lvl;
-    $('skinGrid').innerHTML = (G.SKINS || []).map(s => {
-      const unlocked = lvl >= s.lvl, active = G.skin === s.id;
-      return `<button class="skin-card${active ? ' on' : ''}${unlocked ? '' : ' locked'}" data-skin="${s.id}">
-        <span class="skin-sw" style="background:${s.swatch}"></span>
-        <span><div class="skin-nm">${s.name}</div><div class="skin-lv">${active ? '✓ Equipped' : unlocked ? 'Unlocked' : `Unlocks Lv.${s.lvl}`}</div></span>
-      </button>`;
-    }).join('');
-    $('skinGrid').querySelectorAll('.skin-card').forEach(b => {
-      b.onclick = e => {
-        e.stopPropagation();
-        const sk = (G.SKINS || []).find(x => x.id === b.dataset.skin);
-        if (!sk || lvl < sk.lvl) return;
-        G.skin = sk.id;
-        saveProg();
-        if (G.applyGunSkin) G.applyGunSkin(G.skin);
-        renderSkins();
-        G.flushXp(G.skin);
-      };
-    });
-  }
-  function toggleSkins(show) {
-    skinOpen = show !== undefined ? show : !skinOpen;
-    $('skinModal').style.display = skinOpen ? 'flex' : 'none';
-    menu.style.display = skinOpen ? 'none' : 'flex';
-    if (skinOpen) { renderProg(); renderSkins(); }
-  }
-  $('skinBtn').onclick = e => { e.stopPropagation(); toggleSkins(true); };
-  $('skinClose').onclick = () => toggleSkins(false);
-  renderProg();
-  if (G.applyGunSkin) G.applyGunSkin(G.skin);
-  if (G.authToken) {
-    fetch('/api/me', { headers: { Authorization: `Bearer ${G.authToken}` } }).then(r => r.ok ? r.json() : null).then(d => {
-      if (!d) return;
-      G.xp = Math.max(G.xp, d.xp || 0);
-      G.skin = d.skin || G.skin;
-      saveProg(); renderProg();
-      if (G.applyGunSkin) G.applyGunSkin(G.skin);
-    }).catch(() => { });
-  }
 
   // LAN / Nearby P2P FFA Lobby
   const lanEl = $('lan');
@@ -665,7 +567,6 @@
     if (e.code === 'KeyU' && !G.dead && (G.playing || shopOpen) && !setOpen) { toggleShop(); return; }
     if (e.code === 'Escape' && setOpen) { toggleSet(); return; }
     if (e.code === 'Escape' && lbOpen) { toggleLb(false); return; }
-    if (e.code === 'Escape' && skinOpen) { toggleSkins(false); return; }
     if (e.code === 'Escape' && lanOpen) { toggleLan(false); return; }
     if (e.code === 'Escape' && soloOpen) { toggleSolo(false); return; }
     if (e.code === 'Tab' && G.net.active && G.playing) { e.preventDefault(); $('ffaBoard').style.display = 'block'; return; }
