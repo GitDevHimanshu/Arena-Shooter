@@ -693,10 +693,12 @@
     const groups = new Map();
     for (let i = 0; i < mapGroup.children.length; i++) {
       const m = mapGroup.children[i];
-      if (!m.isMesh || m.userData.noMerge || !m.geometry) continue;
+      // Keep raycastable solids unmerged so Raycaster bounding-sphere & frustum culling stay fast
+      if (!m.isMesh || m.userData.noMerge || !m.geometry || solidSet.has(m)) continue;
       const g = m.geometry;
       if (!g.attributes.position || !g.attributes.normal || !g.attributes.uv || !g.index) continue;
-      const key = `${m.material.uuid}|${solidSet.has(m) ? 1 : 0}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}`;
+      const quad = (m.position.x >= 0 ? 1 : 0) + (m.position.z >= 0 ? 2 : 0);
+      const key = `${m.material.uuid}|${quad}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}`;
       let list = groups.get(key);
       if (!list) { list = []; groups.set(key, list); }
       list.push(m);
@@ -725,7 +727,6 @@
         iOff += ia.length;
         g.dispose();
         mapGroup.remove(m);
-        if (solidSet.has(m)) { const si = solids.indexOf(m); if (si >= 0) solids.splice(si, 1); }
         m.geometry.dispose();
       }
       const mg = new THREE.BufferGeometry();
@@ -733,12 +734,12 @@
       mg.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
       mg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       mg.setIndex(new THREE.BufferAttribute(idx, 1));
+      mg.computeBoundingSphere();
       const first = list[0];
       const merged = new THREE.Mesh(mg, first.material);
       merged.castShadow = first.castShadow;
       merged.receiveShadow = first.receiveShadow;
       mapGroup.add(merged);
-      if (solidSet.has(first)) solids.push(merged);
     }
   }
 

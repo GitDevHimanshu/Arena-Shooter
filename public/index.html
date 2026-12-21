@@ -109,32 +109,42 @@
   </div>
 
   <div id="set">
-    <h2>SETTINGS</h2>
-    <div class="sgrid">
-      <label for="sTouch">Mobile Touch Controls</label>
-      <select id="sTouch">
-        <option value="auto">Auto</option>
-        <option value="on">Always On</option>
-        <option value="off">Off</option>
-      </select>
-      <label for="sSens">Look Sensitivity (<span id="sSensV">1.0</span>x)</label>
-      <input id="sSens" type="range" min="0.4" max="2.5" step="0.1" value="1">
-      <label for="sInv">Invert Y-Axis</label>
-      <input id="sInv" type="checkbox">
-      <label for="sFov">Field of View (<span id="sFovV">75</span>°)</label>
-      <input id="sFov" type="range" min="60" max="100" step="1" value="75">
-      <label for="sAuto">Mobile Auto-Fire on Aim</label>
-      <input id="sAuto" type="checkbox">
-      <label for="sHoldAds">Hold to Aim (Mobile)</label>
-      <input id="sHoldAds" type="checkbox">
-      <label for="sShad">Shadows (High Quality)</label>
-      <input id="sShad" type="checkbox" checked>
-      <label for="sVol">Music Volume (<span id="sVolV">30</span>%)</label>
-      <input id="sVol" type="range" min="0" max="100" step="5" value="30">
-      <label>Touch HUD Layout</label>
-      <button id="sEditHud" type="button">Customize Controls</button>
+    <div class="mcard set-card">
+      <div class="set-head">
+        <h2>⚙ SETTINGS</h2>
+        <p>Controls, Touch &amp; Graphics</p>
+      </div>
+      <div class="sgrid">
+        <div class="set-sec">AIM &amp; CONTROLS</div>
+        <label for="sSens">Look Sensitivity <span class="sbadge"><span id="sSensV">1.0</span>x</span></label>
+        <input id="sSens" type="range" min="0.4" max="2.5" step="0.1" value="1">
+        <label for="sInv">Invert Y-Axis</label>
+        <input id="sInv" type="checkbox">
+
+        <div class="set-sec">MOBILE TOUCH</div>
+        <label for="sTouch">Touch Controls</label>
+        <select id="sTouch">
+          <option value="auto">Auto</option>
+          <option value="on">Always On</option>
+          <option value="off">Off</option>
+        </select>
+        <label for="sAuto">Auto-Fire on Aim</label>
+        <input id="sAuto" type="checkbox">
+        <label for="sHoldAds">Hold to Aim (ADS)</label>
+        <input id="sHoldAds" type="checkbox">
+        <label>Touch HUD Layout</label>
+        <button id="sEditHud" type="button">Customize HUD</button>
+
+        <div class="set-sec">DISPLAY &amp; AUDIO</div>
+        <label for="sFov">Field of View <span class="sbadge"><span id="sFovV">75</span>°</span></label>
+        <input id="sFov" type="range" min="60" max="100" step="1" value="75">
+        <label for="sShad">Shadows (High Quality)</label>
+        <input id="sShad" type="checkbox" checked>
+        <label for="sVol">Music Volume <span class="sbadge"><span id="sVolV">30</span>%</span></label>
+        <input id="sVol" type="range" min="0" max="100" step="5" value="30">
+      </div>
+      <button id="setClose" class="playbtn set-done">✓ Done (O / Esc)</button>
     </div>
-    <button id="setClose">Done (O / Esc)</button>
   </div>
 
   <div id="lb">
@@ -142,6 +152,17 @@
     <div id="lbTabs" class="mrow"></div>
     <div id="lbList" class="lbbox"></div>
     <button id="lbClose">Close (Esc)</button>
+  </div>
+
+  <div id="skinModal">
+    <div class="mcard set-card">
+      <div class="set-head">
+        <h2>🎨 WEAPON SKINS</h2>
+        <p id="skinRankSub">Earn XP from kills, headshots &amp; waves to unlock</p>
+      </div>
+      <div id="skinGrid" class="skin-grid"></div>
+      <button id="skinClose" class="playbtn set-done">✓ Done (Esc)</button>
+    </div>
   </div>
 
   <div id="lan">
@@ -264,6 +285,7 @@
           <p id="sub">Overgrown Ruins</p>
         </div>
         <div class="mhead-acts">
+          <button id="skinBtn" class="iconbtn" title="Weapon Skins">🎨</button>
           <button id="lbBtn" class="iconbtn" title="Leaderboard">🏆</button>
           <button id="setBtn" class="iconbtn" title="Settings">⚙</button>
           <button id="ctrlBtn" class="iconbtn" title="Controls">?</button>
@@ -275,6 +297,10 @@
       <div class="auth-card">
         <div id="authWarn" class="auth-hint"><span class="dot"></span> Set Callsign &amp; 4-digit PIN for Multiplayer &amp; Leaderboard</div>
         <div id="authBar" class="authbar"></div>
+        <div id="progWrap" class="prog-wrap">
+          <div class="prog-top"><span id="progRank">Lv.1 Recruit</span><span id="progXp">0 / 270 XP</span></div>
+          <div class="prog-track"><div id="progFill"></div></div>
+        </div>
       </div>
 
       <div class="mactions">

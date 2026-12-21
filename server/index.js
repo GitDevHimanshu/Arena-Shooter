@@ -15,6 +15,13 @@ const LB_FILE = path.join(DATA_DIR, 'leaderboard.json');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const MODES = ['endless', 'blitz', 'boss'];
 const DIFFS = ['easy', 'normal', 'hard'];
+const SKIN_UNLOCKS = { default: 1, carbon: 3, arctic: 6, crimson: 9, neon: 12, gold: 16 };
+const xpForNext = lvl => 150 + lvl * 120 + lvl * lvl * 25;
+function levelFromXp(xp = 0) {
+  let lvl = 1, rem = Math.max(0, Math.floor(xp));
+  while (rem >= xpForNext(lvl)) { rem -= xpForNext(lvl); lvl++; }
+  return lvl;
+}
 
 function getLanUrls() {
   const real = [];
@@ -93,9 +100,9 @@ app.post('/api/auth', (req, res) => {
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = hashPin(pin, salt);
     const token = crypto.randomBytes(24).toString('hex');
-    users[key] = { name: rawName, salt, hash, token, createdAt: Date.now() };
+    users[key] = { name: rawName, salt, hash, token, xp: 0, skin: 'default', createdAt: Date.now() };
     writeJson(USERS_FILE, users);
-    return res.json({ ok: true, name: rawName, token, isNew: true });
+    return res.json({ ok: true, name: rawName, token, xp: 0, skin: 'default', isNew: true });
   }
 
   const attempt = Buffer.from(hashPin(pin, existing.salt), 'hex');
@@ -104,13 +111,27 @@ app.post('/api/auth', (req, res) => {
     return res.status(401).json({ error: 'Handle already claimed or wrong PIN' });
   }
 
-  return res.json({ ok: true, name: existing.name, token: existing.token, isNew: false });
+  return res.json({ ok: true, name: existing.name, token: existing.token, xp: existing.xp || 0, skin: existing.skin || 'default', isNew: false });
 });
 
 app.get('/api/me', (req, res) => {
   const user = findUserByToken(readUsers(), req.headers.authorization);
   if (!user) return res.status(401).json({ error: 'Not signed in' });
-  res.json({ name: user.name });
+  res.json({ name: user.name, xp: user.xp || 0, skin: user.skin || 'default' });
+});
+
+app.post('/api/progress', (req, res) => {
+  const users = readUsers();
+  const user = findUserByToken(users, req.headers.authorization);
+  if (!user) return res.status(401).json({ error: 'Not signed in' });
+  const rec = users[user.key];
+  const addXp = Math.max(0, Math.min(500, Math.floor(Number(req.body && req.body.addXp) || 0)));
+  rec.xp = (rec.xp || 0) + addXp;
+  const lvl = levelFromXp(rec.xp);
+  const reqSkin = req.body && typeof req.body.skin === 'string' ? req.body.skin : null;
+  if (reqSkin && SKIN_UNLOCKS[reqSkin] && lvl >= SKIN_UNLOCKS[reqSkin]) rec.skin = reqSkin;
+  writeJson(USERS_FILE, users);
+  res.json({ ok: true, xp: rec.xp, skin: rec.skin || 'default', level: lvl });
 });
 
 app.get('/api/leaderboard', (req, res) => {
