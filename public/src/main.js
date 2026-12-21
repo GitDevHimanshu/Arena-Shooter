@@ -526,7 +526,7 @@
     boomLight.intensity = Math.max(0, boomLight.intensity - dt * 20);
 
     G.updateTracers(dt);
-    if (G.updateMapCosmetics) G.updateMapCosmetics(now);
+    if (G.updateMapCosmetics) G.updateMapCosmetics(now, dt);
     if (!G.playing && !G.net.active && !G.dead && G.wave === 0 && G.score === 0) {
       const a = now * 0.00012;
       const rx = Math.min(26, (G.halfX || 22) - 4), rz = Math.min(26, (G.halfZ || 26) - 4);

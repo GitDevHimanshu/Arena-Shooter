@@ -135,6 +135,7 @@
     growl(p, t) { A(() => tone(t === 'boss' ? 45 : t === 'tank' ? 60 : R(80, 130), 0.5, { p, type: 'sawtooth', v: 0.12, sl: -20, lp: 400 })); },
     shoot(p) { A(() => { noise(0.1, { p, v: 0.25, f: 3000, hp: 1 }); tone(500, 0.15, { p, v: 0.1, sl: -350 }); }); },
     boom(p) { A(() => noise(0.8, { p, v: 0.8, f: 600 })); },
+    woodBreak(p) { A(() => { const t = ac.currentTime; noise(0.18, { p, v: 0.45, f: 1100, t }); tone(160, 0.12, { p, type: 'triangle', v: 0.25, sl: -95, t }); noise(0.14, { p, v: 0.28, f: 2200, t: t + 0.05 }); }); },
     die(p) { A(() => tone(200, 0.5, { p, type: 'sawtooth', v: 0.15, sl: -150, lp: 600 })); },
     hit(p, h) { A(() => tone(h ? 1100 : 450, 0.05, { p, v: 0.1 })); },
     kill(h) { A(() => { tone(h ? 1046 : 784, 0.07, { type: 'triangle', v: 0.22 }); tone(h ? 1568 : 1175, 0.14, { type: 'triangle', v: 0.22, t: ac.currentTime + 0.06 }); }); },

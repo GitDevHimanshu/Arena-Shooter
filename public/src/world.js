@@ -200,16 +200,38 @@
     destructibles.push(bd);
   }
 
+  const plankChunks = [];
+  const plankGeoA = new THREE.BoxGeometry(0.95, 0.22, 0.12);
+  const plankGeoB = new THREE.BoxGeometry(0.65, 0.16, 0.1);
+
   G.damageBarricade = (bd, dmg) => {
     if (!bd || bd.dead) return;
     bd.hp -= dmg;
-    if (bd.hp <= 0) {
-      bd.dead = true;
-      mapGroup.remove(bd.m);
-      const si = solids.indexOf(bd.m); if (si >= 0) solids.splice(si, 1);
-      const ci = cols.indexOf(bd.col); if (ci >= 0) cols.splice(ci, 1);
-      G.rebuildTargets();
+    if (bd.hp > 0) {
+      bd.m.rotation.z = R(-0.04, 0.04);
+      bd.m.rotation.x = R(-0.03, 0.03);
+      return;
     }
+    bd.dead = true;
+    const c = bd.col, cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2;
+    const bw = Math.max(0.6, c.x1 - c.x0), bh = Math.max(1, c.h), bd_ = Math.max(0.4, c.z1 - c.z0);
+    const m1 = getMat(plankT, 0xb45309, 0.92), m2 = getMat(breachTex, 0xffffff, 0.92);
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(i % 2 ? plankGeoA : plankGeoB, i % 3 === 0 ? m2 : m1);
+      m.position.set(cx + R(-bw * 0.4, bw * 0.4), R(0.3, bh * 0.9), cz + R(-bd_ * 0.4, bd_ * 0.4));
+      m.rotation.set(R(0, 3), R(0, 3), R(0, 3));
+      m.castShadow = true;
+      scene.add(m);
+      plankChunks.push({
+        m, vx: R(-5.5, 5.5), vy: R(2.2, 6.8), vz: R(-5.5, 5.5),
+        rx: R(-9, 9), ry: R(-9, 9), rz: R(-9, 9), t: 0
+      });
+    }
+    if (G.snd && G.snd.woodBreak) G.snd.woodBreak({ x: cx, y: bh * 0.5, z: cz });
+    mapGroup.remove(bd.m);
+    const si = solids.indexOf(bd.m); if (si >= 0) solids.splice(si, 1);
+    const ci = cols.indexOf(bd.col); if (ci >= 0) cols.splice(ci, 1);
+    G.rebuildTargets();
   };
 
   G.MAPS = {
@@ -279,11 +301,25 @@
     mapGroup.add(pole, cloth);
     banners.push({ cloth, phase: (x + z) * 0.1 });
   }
-  G.updateMapCosmetics = now => {
+  G.updateMapCosmetics = (now, dt = 0.016) => {
     for (let i = 0; i < banners.length; i++) {
       const b = banners[i];
       b.cloth.rotation.z = Math.sin(now * 0.0022 + b.phase) * 0.07;
       b.cloth.rotation.x = Math.cos(now * 0.0017 + b.phase) * 0.05;
+    }
+    for (let i = plankChunks.length - 1; i >= 0; i--) {
+      const k = plankChunks[i], m = k.m;
+      k.t += dt;
+      k.vy -= 20 * dt;
+      m.position.x += k.vx * dt; m.position.y += k.vy * dt; m.position.z += k.vz * dt;
+      m.rotation.x += k.rx * dt; m.rotation.y += k.ry * dt; m.rotation.z += k.rz * dt;
+      if (m.position.y < 0.08) {
+        m.position.y = 0.08;
+        k.vy *= -0.35; k.vx *= 0.68; k.vz *= 0.68;
+        k.rx *= 0.5; k.ry *= 0.5; k.rz *= 0.5;
+      }
+      if (k.t > 1.1) m.scale.multiplyScalar(Math.max(0.01, 1 - dt * 3.5));
+      if (k.t > 1.65) { scene.remove(m); plankChunks.splice(i, 1); }
     }
   };
 
