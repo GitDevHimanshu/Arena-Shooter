@@ -1,7 +1,7 @@
 (() => {
   const G = window.Game;
   const { R } = G;
-  const ROOTS = [55, 65.41, 49, 41.2];
+  const ROOTS = [65.41, 77.78, 58.27, 49.0];
 
   let ac = null, mas = null, mus = null, nb = null, nextT = 0, mstep = 0;
 
@@ -50,15 +50,25 @@
   function sched() {
     if (!ac || !G.playing || !G.musicOn || ac.state !== 'running') return;
     const wave = G.wave || 0;
-    const sd = 60 / (wave && wave % 5 === 0 ? 132 : 108) / 4;
+    const bpm = (G.net && G.net.active) || (wave && wave % 5 === 0) ? 124 : 114;
+    const sd = 60 / bpm / 4;
     if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
     while (nextT < ac.currentTime + 0.25) {
-      const s = mstep % 16, r = ROOTS[(mstep >> 4) % 4], o = { t: nextT, out: mus };
-      if (s % 4 === 0) tone(120, 0.18, { ...o, type: 'sine', v: 0.5, sl: -90 });
-      if (s === 4 || s === 12) noise(0.12, { ...o, v: 0.25, f: 1800, hp: 1 });
-      if (wave > 1 && s % 2) noise(0.04, { ...o, v: 0.08, f: 7000, hp: 1 });
-      if (s % 2 === 0) tone(r * (s % 8 === 6 ? 1.5 : 1), sd * 1.8, { ...o, type: 'sawtooth', v: 0.22, lp: 300 + Math.min(wave, 10) * 60 });
-      if (wave >= 3 && s % 2) tone(r * 4 * [1, 1.2, 1.5, 1.2][(s >> 1) & 3], sd, { ...o, v: 0.05, lp: 2000 });
+      const s = mstep % 16, bar = (mstep >> 4) % 4, r = ROOTS[bar], o = { t: nextT, out: mus };
+      // Tight kick + crisp snare + driving hi-hat groove
+      if (s === 0 || s === 6 || s === 10) tone(105, 0.16, { ...o, type: 'sine', v: 0.48, sl: -75 });
+      if (s === 4 || s === 12) noise(0.11, { ...o, v: 0.2, f: 2100, hp: 1 });
+      if (s % 2 === 1) noise(0.035, { ...o, v: s % 4 === 2 ? 0.08 : 0.05, f: 6500, hp: 1 });
+      // Rolling octave bassline
+      const bassMul = (s === 3 || s === 11 || s === 15) ? 2 : 1;
+      if (s % 2 === 0 || s === 11 || s === 15) {
+        tone(r * bassMul, sd * 1.4, { ...o, type: 'sawtooth', v: 0.16, lp: 420 });
+      }
+      // Atmospheric minor-7th synth arp
+      const arp = [1, 1.189, 1.498, 1.782, 1.498, 1.189, 2, 1.498];
+      if (s % 2 === 0) {
+        tone(r * 4 * arp[(s >> 1) & 7], sd * 1.7, { ...o, type: 'triangle', v: 0.065, lp: 2200 });
+      }
       nextT += sd;
       mstep++;
     }
@@ -96,7 +106,31 @@
 
   const A = f => { if (ac && G.playing) f(); };
   G.snd = {
-    shot() { A(() => { noise(0.12, { v: 0.35, f: 2500 }); tone(150, 0.12, { type: 'sawtooth', v: 0.15, sl: -100 }); }); },
+    shot(w = 1) {
+      A(() => {
+        const t = ac.currentTime;
+        if (w === 3) {
+          // Heavy Sniper: supersonic crack + deep sub punch + echoing tail + bolt click
+          noise(0.06, { v: 0.42, f: 4500, hp: 1, t });
+          tone(145, 0.28, { type: 'sine', v: 0.5, sl: -112, t });
+          noise(0.55, { v: 0.36, f: 1150, t });
+          tone(760, 0.03, { type: 'triangle', v: 0.08, t: t + 0.28 });
+          tone(980, 0.035, { type: 'triangle', v: 0.09, t: t + 0.36 });
+        } else if (w === 2) {
+          noise(0.24, { v: 0.46, f: 1500, t });
+          tone(115, 0.2, { type: 'sawtooth', v: 0.24, sl: -80, t });
+        } else if (w === 4) {
+          noise(0.32, { v: 0.4, f: 850, t });
+          tone(95, 0.25, { type: 'sine', v: 0.38, sl: -55, t });
+        } else if (w === 0) {
+          noise(0.08, { v: 0.28, f: 3200, t });
+          tone(220, 0.08, { type: 'sawtooth', v: 0.13, sl: -140, t });
+        } else {
+          noise(0.11, { v: 0.35, f: 2500, t });
+          tone(160, 0.11, { type: 'sawtooth', v: 0.16, sl: -110, t });
+        }
+      });
+    },
     step(p, v = 0.1) { A(() => noise(0.08, { p, v, f: 350 })); },
     growl(p, t) { A(() => tone(t === 'boss' ? 45 : t === 'tank' ? 60 : R(80, 130), 0.5, { p, type: 'sawtooth', v: 0.12, sl: -20, lp: 400 })); },
     shoot(p) { A(() => { noise(0.1, { p, v: 0.25, f: 3000, hp: 1 }); tone(500, 0.15, { p, v: 0.1, sl: -350 }); }); },

@@ -134,7 +134,11 @@
     if (pd < 24) G.shake = Math.min(1, G.shake + (1 - pd / 24) * 0.6);
     if (dmg && hurtP) {
       const d = p.distanceTo(tA.set(cam.position.x, cam.position.y - 0.6, cam.position.z));
-      if (d < rad) G.hurt(dmg * (1 - d / rad), p);
+      if (d < rad) {
+        const selfDmg = dmg * (1 - d / rad);
+        if (G.net && G.net.active) G.net.sendHit(G.net.id, selfDmg, false, 4);
+        else G.hurt(selfDmg, p);
+      }
     }
     if (dmg && hurtE) {
       for (let i = E.length - 1; i >= 0; i--) {
@@ -144,8 +148,12 @@
       if (G.net && G.net.active) {
         for (const r of G.net.remotes.values()) {
           if (!r.dead) {
-            const d = p.distanceTo(r.g.position);
-            if (d < rad) G.net.sendHit(r.id, dmg * (1 - d / rad * 0.65), false);
+            const d = p.distanceTo(tA.set(r.g.position.x, r.g.position.y + 1.0, r.g.position.z));
+            if (d < rad) {
+              G.net.sendHit(r.id, dmg * (1 - d / rad * 0.65), false, 4);
+              if (G.showHitMarker) G.showHitMarker(false, false);
+              snd.hit(r.g.position, false);
+            }
           }
         }
       }
@@ -283,6 +291,11 @@
         for (let k = 0; k < E.length; k++) {
           const e = E[k];
           if (q.distanceTo(tA.set(e.g.position.x, e.d.s * 1.2, e.g.position.z)) < e.d.s * 0.95) { hitE = true; break; }
+        }
+        if (!hitE && G.net && G.net.active) {
+          for (const r of G.net.remotes.values()) {
+            if (!r.dead && q.distanceTo(tA.set(r.g.position.x, r.g.position.y + 1.0, r.g.position.z)) < 1.05) { hitE = true; break; }
+          }
         }
         if (q.y < 0.2 || hitCol || hitE || p.t > 5) { G.boom(q, p.dmg, 5.5, true, true); scene.remove(p.m); PR.splice(i, 1); }
       } else {

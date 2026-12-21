@@ -84,10 +84,11 @@
     <div id="tDash" class="tbtn">DASH</div>
     <div id="tRel" class="tbtn">RELOAD</div>
     <div id="tTop">
-      <button id="tPause">⏸ Pause</button>
-      <button id="tShop">🛒 Shop</button>
-      <button id="tSet">⚙ Settings</button>
-      <button id="tFull">⛶ Full</button>
+      <button id="tPause" title="Pause">⏸</button>
+      <button id="tBoard" title="Scoreboard" style="display:none">📊</button>
+      <button id="tShop" title="Shop">🛒</button>
+      <button id="tSet" title="Settings">⚙</button>
+      <button id="tFull" title="Fullscreen">⛶</button>
     </div>
   </div>
 
@@ -102,26 +103,33 @@
   </div>
 
   <div id="shop">
-    <h2>UPGRADE SHOP</h2>
-    <p id="shopPts"></p>
-    <div class="grid" id="shopGrid"></div>
-    <button id="shopClose">Resume (U / Esc)</button>
+    <div class="mcard modal-card">
+      <div class="mhead">
+        <div><h2>🛒 UPGRADE SHOP</h2><p id="shopPts"></p></div>
+        <button id="shopClose" class="iconbtn" title="Resume (U / Esc)">✕</button>
+      </div>
+      <div class="grid" id="shopGrid"></div>
+    </div>
   </div>
 
   <div id="set">
-    <div class="mcard set-card">
-      <div class="set-head">
-        <h2>⚙ SETTINGS</h2>
-        <p>Controls, Touch &amp; Graphics</p>
+    <div class="mcard modal-card">
+      <div class="mhead">
+        <div><h2>⚙ SETTINGS</h2><p>Controls, Touch &amp; Graphics</p></div>
+        <button id="setClose" class="iconbtn" title="Done (O / Esc)">✓</button>
       </div>
-      <div class="sgrid">
-        <div class="set-sec">AIM &amp; CONTROLS</div>
+      <div id="setTabs" class="mrow" style="margin-bottom:10px">
+        <button type="button" class="mopt on" data-stab="aim">🎯 Aim</button>
+        <button type="button" class="mopt" data-stab="touch">📱 Touch</button>
+        <button type="button" class="mopt" data-stab="video">🖥 Video</button>
+      </div>
+      <div class="sgrid set-pane on" data-pane="aim">
         <label for="sSens">Look Sensitivity <span class="sbadge"><span id="sSensV">1.0</span>x</span></label>
         <input id="sSens" type="range" min="0.4" max="2.5" step="0.1" value="1">
         <label for="sInv">Invert Y-Axis</label>
         <input id="sInv" type="checkbox">
-
-        <div class="set-sec">MOBILE TOUCH</div>
+      </div>
+      <div class="sgrid set-pane" data-pane="touch">
         <label for="sTouch">Touch Controls</label>
         <select id="sTouch">
           <option value="auto">Auto</option>
@@ -132,32 +140,38 @@
         <input id="sAuto" type="checkbox">
         <label for="sHoldAds">Hold to Aim (ADS)</label>
         <input id="sHoldAds" type="checkbox">
-        <label>Touch HUD Layout</label>
-        <button id="sEditHud" type="button">Customize HUD</button>
-
-        <div class="set-sec">DISPLAY &amp; AUDIO</div>
+        <label>HUD Layout</label>
+        <button id="sEditHud" type="button">⊞ Edit</button>
+      </div>
+      <div class="sgrid set-pane" data-pane="video">
         <label for="sFov">Field of View <span class="sbadge"><span id="sFovV">75</span>°</span></label>
         <input id="sFov" type="range" min="60" max="100" step="1" value="75">
-        <label for="sShad">Shadows (High Quality)</label>
+        <label for="sShad">Shadows</label>
         <input id="sShad" type="checkbox" checked>
-        <label for="sVol">Music Volume <span class="sbadge"><span id="sVolV">30</span>%</span></label>
+        <label for="sVol">Music <span class="sbadge"><span id="sVolV">30</span>%</span></label>
         <input id="sVol" type="range" min="0" max="100" step="5" value="30">
       </div>
-      <button id="setClose" class="playbtn set-done">✓ Done (O / Esc)</button>
     </div>
   </div>
 
   <div id="lb">
-    <h2>LEADERBOARD</h2>
-    <div id="lbTabs" class="mrow"></div>
-    <div id="lbList" class="lbbox"></div>
-    <button id="lbClose">Close (Esc)</button>
+    <div class="mcard modal-card">
+      <div class="mhead">
+        <div><h2>🏆 LEADERBOARD</h2><p>Global Top Scores</p></div>
+        <button id="lbClose" class="iconbtn" title="Close (Esc)">✕</button>
+      </div>
+      <div id="lbTabs" class="mrow" style="margin-bottom:8px"></div>
+      <div id="lbList" class="lbbox" style="margin:0;width:100%;box-sizing:border-box"></div>
+    </div>
   </div>
 
   <div id="lan">
-    <h2>LAN / NEARBY FFA</h2>
-    <p id="lanUrl" style="color:#94a3b8;font-size:13px;max-width:460px"></p>
-    <div id="lanLobby" class="lbbox" style="width:min(500px,94vw)">
+    <div class="mcard modal-card" style="width:min(520px,94vw)">
+      <div class="mhead">
+        <div><h2>📡 LAN / NEARBY FFA</h2><p id="lanUrl"></p></div>
+        <button id="lanClose" class="iconbtn" title="Back (Esc)">✕</button>
+      </div>
+      <div id="lanLobby" class="lbbox" style="width:100%;box-sizing:border-box;max-height:70vh;margin:0">
       <div id="lanPre" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div style="background:#1e293b88;border:1px solid #334155;border-radius:8px;padding:12px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;gap:8px">
           <div>
@@ -180,89 +194,86 @@
       <div id="lanRoom" style="display:none;text-align:center">
         <div id="lanRole" style="font-size:12px;font-weight:700;color:#38bdf8;letter-spacing:1px"></div>
         <div style="font-size:14px;color:#94a3b8;margin-top:4px">Room Code: <b id="lanCodeOut" style="font-size:26px;color:#fff;letter-spacing:4px"></b></div>
-        <div id="lanShare" style="display:none;margin:8px 0;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap">
-          <input id="lanLinkOut" type="text" readonly style="width:240px;padding:6px 8px;font-size:12px;background:#0f172a;color:#cbd5e1;border:1px solid #334155;border-radius:6px">
-          <button id="lanCopyBtn" class="mbtn" style="padding:6px 10px;font-size:12px">Copy Link</button>
-        </div>
         <div id="lanPeers" style="margin:10px 0;font-size:14px;background:#0f172a88;border-radius:6px;padding:8px"></div>
-        <div id="lanOpts" style="display:none;margin:10px 0;padding:10px;background:#0f172a99;border:1px solid #334155;border-radius:8px;text-align:left;font-size:13px">
-          <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px;text-align:center">MAP</div>
-          <div id="lanMapGrid" class="map-grid compact" style="margin-bottom:8px"></div>
-          <div style="display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center">
-            <label for="optKills">Kill Limit</label>
-            <select id="optKills" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:4px 8px">
-              <option value="10">10 Kills</option>
-              <option value="20" selected>20 Kills</option>
-              <option value="30">30 Kills</option>
-              <option value="0">Unlimited</option>
-            </select>
-            <label for="optTime">Time Limit</label>
-            <select id="optTime" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:4px 8px">
-              <option value="180">3 Minutes</option>
-              <option value="300" selected>5 Minutes</option>
-              <option value="600">10 Minutes</option>
-              <option value="0">Unlimited</option>
-            </select>
-            <label for="optWeps">Weapon Rules</label>
-            <select id="optWeps" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:4px 8px">
-              <option value="all" selected>All Weapons</option>
-              <option value="pistol">Pistols Only</option>
-              <option value="rifle">Assault Rifles Only</option>
-              <option value="shotgun">Shotguns Only</option>
-              <option value="sniper">Snipers Only</option>
-              <option value="rocket">Rockets Only</option>
-            </select>
-          </div>
-        </div>
-        <div id="lanOptSum" style="display:none;margin:6px 0;font-size:12px;color:#94a3b8"></div>
-        <div id="lanWepPick" style="margin:8px 0;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap">
-          <label for="lanPrimWep" style="color:#94a3b8">Primary:</label>
-          <select id="lanPrimWep" style="background:#0b1220;color:#fff;border:1px solid #334155;border-radius:6px;padding:4px 8px">
-            <option value="1" selected>Rifle (AR)</option>
-            <option value="2">Shotgun</option>
-            <option value="3">Sniper (Scope)</option>
-            <option value="4">Rocket</option>
-          </select>
-          <span style="color:#94a3b8">Secondary: <b style="color:#e2e8f0">Pistol</b></span>
-        </div>
+        <div id="lanOptSum" style="margin:6px 0;font-size:12px;color:#94a3b8"></div>
         <div class="mrow">
-          <button id="lanStartBtn" class="playbtn" style="width:210px;font-size:16px;display:none">▶ START MATCH</button>
-          <button id="lanLeaveBtn" class="mbtn">Leave Room</button>
+          <button id="lanStartBtn" class="playbtn" style="width:170px;font-size:15px;display:none">▶ START</button>
+          <button id="lanOptsBtn" class="mbtn" style="display:none" title="Match Settings">⚙ SETUP</button>
+          <button id="lanLeaveBtn" class="mbtn" title="Leave Room">✕ LEAVE</button>
         </div>
       </div>
       <p id="lanMsg" style="color:#f87171;font-size:13px;text-align:center;margin:8px 0 0"></p>
     </div>
-    <button id="lanClose">Back (Esc)</button>
+    </div>
+  </div>
+
+  <div id="lanOptsModal" style="z-index:22">
+    <div class="mcard modal-card">
+      <div class="mhead">
+        <div><h2>⚙ MATCH SETTINGS</h2><p>Map, Limits &amp; Weapons</p></div>
+        <button id="lanOptsClose" class="iconbtn" title="Done (Esc)">✓</button>
+      </div>
+      <div id="lanOpts" style="text-align:left;font-size:13px">
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px;text-align:center">MAP</div>
+        <div id="lanMapGrid" class="map-grid compact" style="margin-bottom:10px"></div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center">
+          <label for="optKills">Kill Limit</label>
+          <select id="optKills" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:4px 8px">
+            <option value="10">10 Kills</option>
+            <option value="20" selected>20 Kills</option>
+            <option value="30">30 Kills</option>
+            <option value="0">Unlimited</option>
+          </select>
+          <label for="optTime">Time Limit</label>
+          <select id="optTime" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:4px 8px">
+            <option value="180">3 Minutes</option>
+            <option value="300" selected>5 Minutes</option>
+            <option value="600">10 Minutes</option>
+            <option value="0">Unlimited</option>
+          </select>
+          <label for="optWeps">Weapon Rules</label>
+          <select id="optWeps" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:4px 8px">
+            <option value="all" selected>All Weapons</option>
+            <option value="pistol">Pistols Only</option>
+            <option value="rifle">Assault Rifles Only</option>
+            <option value="shotgun">Shotguns Only</option>
+            <option value="sniper">Snipers Only</option>
+            <option value="rocket">Rockets Only</option>
+          </select>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="ffaBoard" class="lbbox" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:15;pointer-events:none"></div>
 
-  <div id="ffaEnd" style="display:none;position:fixed;inset:0;background:#020617e6;backdrop-filter:blur(8px);z-index:22;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px">
+  <div id="ffaEnd" style="display:none;position:fixed;inset:0;background:radial-gradient(circle at center,rgba(2,6,23,0.65) 0%,rgba(2,6,23,0.92) 100%);backdrop-filter:blur(8px);z-index:22;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px">
     <div class="mcard" style="width:min(520px,94vw)">
       <h2 id="ffaEndTitle" style="margin:0 0 6px;font-size:32px;letter-spacing:2px;color:#facc15">MATCH OVER</h2>
       <p id="ffaEndSub" style="color:#cbd5e1;margin:0 0 12px"></p>
+      <div id="ffaPodium" class="podium"></div>
       <div id="ffaEndList" class="lbbox" style="width:100%;box-sizing:border-box;margin:0 0 14px"></div>
       <div class="mrow">
-        <button id="ffaRematchBtn" class="playbtn" style="width:200px;font-size:16px;display:none">▶ REMATCH</button>
-        <button id="ffaLeaveBtn" class="mbtn">Leave Match</button>
+        <button id="ffaRematchBtn" class="playbtn" style="width:190px;font-size:15px;display:none">↻ REMATCH</button>
+        <button id="ffaLeaveBtn" class="mbtn">✕ LEAVE</button>
       </div>
       <p id="ffaWaitMsg" style="display:none;color:#94a3b8;font-size:13px;margin:8px 0 0">Waiting for Host to start rematch...</p>
     </div>
   </div>
 
   <div id="soloModal">
-    <h2>SOLO MATCH</h2>
-    <div class="lbbox" style="width:min(440px,94vw);text-align:center">
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;letter-spacing:1px">MAP</div>
-      <div id="soloMapGrid" class="map-grid" style="margin-bottom:12px"></div>
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;letter-spacing:1px">MODE</div>
-      <div id="modeSel" class="mrow" style="margin-bottom:14px"></div>
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;letter-spacing:1px">DIFFICULTY</div>
-      <div id="diffSel" class="mrow"></div>
-    </div>
-    <div class="mrow">
-      <button id="soloPlayBtn" class="playbtn" style="width:190px;font-size:16px">▶ PLAY</button>
-      <button id="soloClose" class="mbtn">Back (Esc)</button>
+    <div class="mcard modal-card">
+      <div class="mhead">
+        <div><h2>🎯 SOLO MATCH</h2><p>Select Map, Mode &amp; Difficulty</p></div>
+        <button id="soloClose" class="iconbtn" title="Back (Esc)">✕</button>
+      </div>
+      <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px">MAP</div>
+      <div id="soloMapGrid" class="map-grid" style="margin-bottom:10px"></div>
+      <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px">MODE</div>
+      <div id="modeSel" class="mrow" style="margin-bottom:10px"></div>
+      <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px">DIFFICULTY</div>
+      <div id="diffSel" class="mrow" style="margin-bottom:14px"></div>
+      <button id="soloPlayBtn" class="playbtn" style="width:100%;font-size:16px">▶ DEPLOY</button>
     </div>
   </div>
 

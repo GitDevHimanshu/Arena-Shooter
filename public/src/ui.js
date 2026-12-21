@@ -15,6 +15,8 @@
   G.updateTouchUi = () => {
     $('hud').style.display = G.playing ? 'block' : 'none';
     $('touch').style.display = (G.playing && isTouchMode()) ? 'block' : 'none';
+    if ($('tBoard')) $('tBoard').style.display = (G.net && G.net.active) ? 'inline-block' : 'none';
+    if ($('tShop')) $('tShop').style.display = (G.net && G.net.active) ? 'none' : 'inline-block';
   };
 
   function applyCfg() {
@@ -68,6 +70,7 @@
 
   function pausePlay() {
     G.playing = false; G.ads = false; G.mouse = false; G.tFire = false;
+    $('ffaBoard').style.display = 'none';
     if (document.pointerLockElement) document.exitPointerLock();
     G.resumeAudio(false);
     if (!G.dead && !shopOpen && !setOpen) {
@@ -100,6 +103,12 @@
   }
   $('setBtn').onclick = e => { e.stopPropagation(); toggleSet(); };
   $('setClose').onclick = () => toggleSet();
+  document.querySelectorAll('#setTabs [data-stab]').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('#setTabs [data-stab]').forEach(x => x.classList.toggle('on', x === b));
+      document.querySelectorAll('#set .set-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === b.dataset.stab));
+    };
+  });
 
   // Shop
   const UPGRADES = [
@@ -359,13 +368,13 @@
     $('lanRole').textContent = net.isHost ? 'HOSTING ROOM' : 'JOINED ROOM';
     $('lanCodeOut').textContent = net.code;
     $('lanStartBtn').style.display = net.isHost ? 'inline-block' : 'none';
-    $('lanShare').style.display = net.isHost ? 'flex' : 'none';
-    $('lanOpts').style.display = net.isHost ? 'block' : 'none';
-    $('lanOptSum').style.display = net.isHost ? 'none' : 'block';
-    $('lanWepPick').style.display = (net.opts.wepRule || 'all') === 'all' ? 'flex' : 'none';
-    $('lanPrimWep').value = String(net.prefPrimary ?? 1);
+    $('lanOptsBtn').style.display = net.isHost ? 'inline-block' : 'none';
+    const ml = (G.MAPS[net.opts.map || 'ruins'] || {}).label || 'Overgrown Ruins';
+    const kl = net.opts.killLimit > 0 ? `${net.opts.killLimit} Kills` : 'Unlimited Kills';
+    const tl = net.opts.timeLimit > 0 ? `${Math.round(net.opts.timeLimit / 60)} Min` : 'No Time Limit';
+    const wl = WEP_LABELS[net.opts.wepRule || 'all'] || 'All Weapons';
+    $('lanOptSum').textContent = `${ml}  •  ${kl}  •  ${tl}  •  ${wl}`;
     if (net.isHost) {
-      $('lanLinkOut').value = `${lanBaseUrl}/?join=${net.code}`;
       renderMapGrid('lanMapGrid', net.opts.map || G.map, id => {
         G.net.setOpts({ map: id });
         renderLan();
@@ -373,26 +382,22 @@
       $('optKills').value = String(net.opts.killLimit);
       $('optTime').value = String(net.opts.timeLimit);
       $('optWeps').value = net.opts.wepRule || 'all';
-    } else {
-      const ml = (G.MAPS[net.opts.map || 'ruins'] || {}).label || 'Overgrown Ruins';
-      const kl = net.opts.killLimit > 0 ? `${net.opts.killLimit} Kills` : 'Unlimited Kills';
-      const tl = net.opts.timeLimit > 0 ? `${Math.round(net.opts.timeLimit / 60)} Min` : 'No Time Limit';
-      const wl = WEP_LABELS[net.opts.wepRule || 'all'] || 'All Weapons';
-      $('lanOptSum').textContent = `${ml}  •  ${kl}  •  ${tl}  •  ${wl}`;
     }
     if (net.isHost) {
       const rows = [...net.roster.values()].map(p => {
         const dc = net.dcs.get(p.id);
-        const st = p.id === net.id ? 'Host' : (dc && dc.readyState === 'open' ? (dc.isRelay ? '✓ LAN Relay' : '✓ P2P Ready') : 'Connecting...');
-        return `<div style="padding:3px 0">${esc(p.name)} <span style="color:#38bdf8;font-size:12px">(${st})</span></div>`;
+        const col = '#' + (p.col || 0x38bdf8).toString(16).padStart(6, '0');
+        const isH = p.id === net.id, ready = dc && dc.readyState === 'open';
+        const badge = isH ? '<span class="lan-badge host">HOST</span>' : (ready ? `<span class="lan-badge ready">${dc.isRelay ? 'LAN' : 'READY'}</span>` : '<span class="lan-badge wait">WAIT</span>');
+        return `<div class="lan-peer"><span class="lan-pinfo"><span class="lan-dot" style="background:${col};color:${col}"></span>${esc(p.name)}</span>${badge}</div>`;
       });
-      $('lanPeers').innerHTML = `<div style="color:#94a3b8;font-size:12px;margin-bottom:4px">Players (${rows.length}/6)</div>` + rows.join('');
+      $('lanPeers').innerHTML = `<div style="color:#94a3b8;font-size:11px;letter-spacing:1px;margin-bottom:4px">PLAYERS (${rows.length}/6)</div>` + rows.join('');
     } else {
       const dc = net.dcs.values().next().value;
       const ready = dc && dc.readyState === 'open';
       $('lanPeers').innerHTML = ready
-        ? '<span style="color:#22c55e">✓ Connected to Host! Waiting for Host to start...</span>'
-        : '<span style="color:#fbbf24">Connecting P2P to Host...</span>';
+        ? '<div class="lan-peer"><span class="lan-pinfo"><span class="lan-dot" style="background:#22c55e;color:#22c55e"></span>Connected to Host</span><span class="lan-badge ready">READY</span></div>'
+        : '<div class="lan-peer"><span class="lan-pinfo"><span class="lan-dot" style="background:#facc15;color:#facc15"></span>Connecting P2P...</span><span class="lan-badge wait">WAIT</span></div>';
     }
   }
 
@@ -418,15 +423,10 @@
     }
   }
 
-  $('lanClose').onclick = () => toggleLan(false);
+  $('lanClose').onclick = () => { $('lanOptsModal').style.display = 'none'; toggleLan(false); };
   $('lanHostBtn').onclick = () => { $('lanMsg').textContent = ''; G.net.host(); };
-  $('lanCopyBtn').onclick = () => {
-    const inp = $('lanLinkOut');
-    inp.select();
-    navigator.clipboard?.writeText(inp.value).catch(() => document.execCommand('copy'));
-    $('lanCopyBtn').textContent = 'Copied!';
-    setTimeout(() => { $('lanCopyBtn').textContent = 'Copy Link'; }, 1500);
-  };
+  $('lanOptsBtn').onclick = () => { $('lanOptsModal').style.display = 'flex'; };
+  $('lanOptsClose').onclick = () => { $('lanOptsModal').style.display = 'none'; renderLan(); };
   $('lanJoinBtn').onclick = () => {
     const c = $('lanCodeIn').value.trim().toUpperCase();
     if (c.length !== 4) { $('lanMsg').textContent = 'Enter 4-character room code'; return; }
@@ -457,7 +457,6 @@
   $('optKills').onchange = pushLanOpts;
   $('optTime').onchange = pushLanOpts;
   $('optWeps').onchange = pushLanOpts;
-  $('lanPrimWep').onchange = () => { G.net.prefPrimary = +$('lanPrimWep').value; };
   $('swapPrompt').onclick = () => { if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };
   $('swapPrompt').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };
 
@@ -497,8 +496,17 @@
     const winner = standings && standings[0] ? standings[0].name : 'Nobody';
     $('ffaEndTitle').textContent = `🏆 ${winner} WINS!`;
     $('ffaEndSub').textContent = reason || 'Match Complete';
+    const list = standings || [];
+    const minDeaths = list.length ? Math.min(...list.map(r => r.deaths)) : 0;
+    const medals = ['🥇', '🥈', '🥉'];
+    if ($('ffaPodium')) {
+      $('ffaPodium').innerHTML = list.slice(0, 3).map((r, i) => {
+        const tag = i === 0 ? 'MVP' : (r.deaths === minDeaths ? 'SURVIVOR' : 'CONTENDER');
+        return `<div class="pod-card p${i + 1}"><div class="pod-rank">${medals[i]}</div><div class="pod-name">${esc(r.name)}</div><div class="pod-kd">${r.kills}K / ${r.deaths}D</div><div class="pod-tag">${tag}</div></div>`;
+      }).join('');
+    }
     $('ffaEndList').innerHTML = `<div class="ffarow head"><span>#</span><span>Player</span><span>K</span><span>D</span><span>Score</span><span>Ping</span></div>` +
-      (standings || []).map((r, i) => {
+      list.map((r, i) => {
         const sc = Math.max(0, r.kills * 100 - r.deaths * 25);
         const me = r.id === G.net.id;
         return `<div class="ffarow${me ? ' me' : ''}"><span>${i + 1}</span><span>${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${sc}</span><span>${r.ping ? r.ping + 'ms' : '-'}</span></div>`;
@@ -575,9 +583,11 @@
     if (e.code === 'KeyF') G.melee();
     if (e.code === 'KeyE' && G.nearCrate) G.swapWeapon(G.nearCrate);
     if (e.code === 'KeyM') { G.musicOn = !G.musicOn; G.say(G.musicOn ? 'Music on' : 'Music off', 1); }
-    if (e.code === 'Digit1') G.selSlot(0);
-    if (e.code === 'Digit2') G.selSlot(1);
-    if (e.code === 'Digit3') G.selKnife();
+    if (/^Digit[1-6]$/.test(e.code)) {
+      const n = +e.code.slice(5) - 1;
+      if (n === G.slots.length) G.selKnife();
+      else if (n < G.slots.length) G.selSlot(n);
+    }
     if (e.code === 'KeyQ') doDash();
     if (e.code === 'KeyI' && !G.knifeOut && G.reloadT <= 0 && !G.ads) G.inspectT = 1.8;
   });
@@ -588,12 +598,13 @@
   });
   addEventListener('wheel', e => {
     if (!G.playing) return;
-    if (G.knifeOut) { G.selSlot(e.deltaY > 0 ? 0 : (G.slots[1] >= 0 ? 1 : 0)); return; }
-    if (G.slots[1] >= 0) {
-      if (e.deltaY > 0 && G.slotIdx === 1) G.selKnife();
-      else if (e.deltaY < 0 && G.slotIdx === 0) G.selKnife();
-      else G.selSlot(G.slotIdx === 0 ? 1 : 0);
-    } else G.selKnife();
+    const valid = G.slots.map((w, i) => (w >= 0 ? i : -1)).filter(i => i >= 0);
+    const order = [...valid, 'knife'];
+    const cur = G.knifeOut ? 'knife' : G.slotIdx;
+    const idx = Math.max(0, order.indexOf(cur));
+    const next = order[(idx + (e.deltaY > 0 ? 1 : order.length - 1)) % order.length];
+    if (next === 'knife') G.selKnife();
+    else G.selSlot(next);
   });
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousedown', e => { if (e.button === 0) G.mouse = true; if (e.button === 2 && G.playing) G.ads = true; });
@@ -679,6 +690,12 @@
   $('tDash').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing) doDash(); };
   $('tRel').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing) G.reload(); };
   $('tPause').onclick = e => { e.stopPropagation(); if (!hudEditing) pausePlay(); };
+  $('tBoard').onclick = e => {
+    e.stopPropagation();
+    if (!hudEditing && G.net && G.net.active) {
+      $('ffaBoard').style.display = $('ffaBoard').style.display === 'block' ? 'none' : 'block';
+    }
+  };
   $('tShop').onclick = e => { e.stopPropagation(); if (!hudEditing) toggleShop(); };
   $('tSet').onclick = e => { e.stopPropagation(); if (!hudEditing) toggleSet(); };
   $('tFull').onclick = e => {
@@ -825,9 +842,9 @@
     if (G.net.active) {
       const kl = G.net.opts.killLimit > 0 ? ` / ${G.net.opts.killLimit}K` : '';
       const wvTxt = `LAN FFA (${G.net.code})  •  ${G.myKills || 0}${kl}  •  ${G.myDeaths || 0}D`;
-      const scTxt = `Players ${G.net.remotes.size + 1}  •  ${G.net.myPing || 0}ms  •  [Tab] Scoreboard`;
+      const scTxt = `Players ${G.net.remotes.size + 1}  •  ${G.net.myPing || 0}ms  •  <kbd>Tab</kbd> Scoreboard`;
       if (_hud.wave !== wvTxt) { _hud.wave = wvTxt; $('wave').textContent = wvTxt; }
-      if (_hud.score !== scTxt) { _hud.score = scTxt; $('score').textContent = scTxt; }
+      if (_hud.score !== scTxt) { _hud.score = scTxt; $('score').innerHTML = scTxt; }
       if ($('shieldBadge')) $('shieldBadge').style.display = (G.spawnProt && !G.dead) ? 'block' : 'none';
       if ($('ffaBoard').style.display === 'block') {
         const myPing = G.net.isHost ? 0 : (G.net.myPing || 0);

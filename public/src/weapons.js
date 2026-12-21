@@ -306,7 +306,7 @@
   };
 
   G.selSlot = s => {
-    if (s < 0 || s > 1 || !G.slots || G.slots[s] < 0) return;
+    if (!G.slots || s < 0 || s >= G.slots.length || G.slots[s] < 0) return;
     G.knifeOut = false; mKnife.visible = false;
     G.slotIdx = s;
     const i = G.slots[s];
@@ -360,7 +360,7 @@
       if (wIdx < 0) return `<div class="wslot" style="opacity:0.4">${s + 1} [Empty]</div>`;
       const w = WEPS[wIdx], ws = G.wState[wIdx];
       return `<div class="wslot${!G.knifeOut && s === G.slotIdx ? ' on' : ''}" data-s="${s}">${s + 1} ${WEP_ICONS[wIdx]}${w.name} (${ws.ammo}/${netInf ? '∞' : ws.res})</div>`;
-    }).join('') + `<div class="wslot${G.knifeOut ? ' on' : ''}" data-s="knife">3 ${WEP_ICONS[5]}Knife</div>`;
+    }).join('') + `<div class="wslot${G.knifeOut ? ' on' : ''}" data-s="knife">${slots.length + 1} ${WEP_ICONS[5]}Knife</div>`;
     $('wep').querySelectorAll('.wslot[data-s]').forEach(el => {
       const pick = e => {
         e.stopPropagation();
@@ -444,7 +444,7 @@
     const rk = w.kick * (G.ads ? 0.55 : 1);
     G.recoilPitch = Math.min(0.32, (G.recoilPitch || 0) + rk);
     G.pitch = clamp(G.pitch + rk, -1.5, 1.5);
-    G.snd.shot(); flash.visible = true; muzzle.intensity = 4;
+    G.snd.shot(G.wIdx); flash.visible = true; muzzle.intensity = 4;
     if (w.shell) ejectShell();
     if (G.wIdx >= 2) spawnSmoke(cam.localToWorld(tA.set(G.ads ? 0 : 0.25, -0.18, -w.len - 0.52)), G.wIdx === 4 ? 4 : 3);
 

@@ -37,11 +37,10 @@
     if (keepNet && G.net) {
       const rule = (G.net.opts && G.net.opts.wepRule) || 'all';
       if (rule === 'all') {
-        const p1 = G.net.prefPrimary ?? 1;
-        G.slots = p1 === 0 ? [0, -1] : [p1, 0];
+        G.slots = [0, 1, 2, 3, 4];
       } else {
         const allow = G.allowedWeps ? G.allowedWeps() : [0];
-        G.slots = [allow[0], -1];
+        G.slots = allow[0] === 0 ? [0, -1] : [allow[0], 0];
       }
     } else {
       G.slots = [0, -1];
@@ -399,7 +398,7 @@
         if (G.nearCrate) {
           const nw = WEPS[G.nearCrate.d.wIdx];
           spEl.style.display = 'block';
-          spEl.textContent = `[E] Swap ${WEPS[G.wIdx].name} for ${nw.name}`;
+          spEl.innerHTML = `<kbd>E</kbd> Swap ${WEPS[G.wIdx].name} for ${nw.name}`;
         } else spEl.style.display = 'none';
       }
 
