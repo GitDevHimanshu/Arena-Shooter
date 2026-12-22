@@ -475,6 +475,7 @@
       for (let k = 0; k < toProcess.length; k++) {
         const hit = toProcess[k], u = hit.object.userData;
         if (u && u.barrel) { spawnSparks(hit.point, 7); G.popBarrel(u.barrel); if (!w.pierce) break; }
+        else if (u && u.shootLight) { spawnSparks(hit.point, 8); G.hitShootLight(u.shootLight); if (!w.pierce) break; }
         else if (u && u.destructible) { spawnSparks(hit.point, 5); G.damageBarricade(u.destructible, w.dmg * G.dmgMul); if (!w.pierce) break; }
         else if (u && u.peerId) {
           G.net.sendHit(u.peerId, w.dmg * G.dmgMul * u.mult, u.head, G.wIdx);

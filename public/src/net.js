@@ -240,6 +240,7 @@
         broadcastDc(msg, fromId);
         if (msg.k === 'brk' && G.destructibles && G.destructibles[msg.i]) G.damageBarricade(G.destructibles[msg.i], 9999, true);
         else if (msg.k === 'brl' && G.BR && G.BR[msg.i]) G.popBarrel(G.BR[msg.i], true);
+        else if (msg.k === 'lgt' && G.shootLights && G.shootLights[msg.i]) G.hitShootLight(G.shootLights[msg.i], true);
         return;
       }
       if (msg.t === 'hit') {
@@ -308,6 +309,7 @@
       if (msg.t === 'mev') {
         if (msg.k === 'brk' && G.destructibles && G.destructibles[msg.i]) G.damageBarricade(G.destructibles[msg.i], 9999, true);
         else if (msg.k === 'brl' && G.BR && G.BR[msg.i]) G.popBarrel(G.BR[msg.i], true);
+        else if (msg.k === 'lgt' && G.shootLights && G.shootLights[msg.i]) G.hitShootLight(G.shootLights[msg.i], true);
         return;
       }
       if (msg.t === 'dmg') {

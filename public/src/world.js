@@ -305,11 +305,37 @@
     mapGroup.add(pole, cloth);
     banners.push({ cloth, phase: (x + z) * 0.1 });
   }
+  const shootLights = (G.shootLights = []);
+  G.hitShootLight = (sl, fromNet = false) => {
+    if (!sl) return;
+    sl.offT = 6.0;
+    sl.mat.color.setHex(0x1e293b);
+    if (sl.pl) sl.pl.intensity = 0;
+    if (G.snd && G.snd.hit) G.snd.hit(sl.pos, true);
+    if (!fromNet && G.net && G.net.active && G.net.sendMapEvt) {
+      const idx = shootLights.indexOf(sl);
+      if (idx >= 0) G.net.sendMapEvt('lgt', idx);
+    }
+  };
+
   G.updateMapCosmetics = (now, dt = 0.016) => {
     for (let i = 0; i < banners.length; i++) {
       const b = banners[i];
       b.cloth.rotation.z = Math.sin(now * 0.0022 + b.phase) * 0.07;
       b.cloth.rotation.x = Math.cos(now * 0.0017 + b.phase) * 0.05;
+    }
+    for (let i = 0; i < shootLights.length; i++) {
+      const sl = shootLights[i];
+      if (sl.offT <= 0) continue;
+      sl.offT -= dt;
+      if (sl.offT <= 0) {
+        sl.mat.color.setHex(0xe0f2fe);
+        if (sl.pl) sl.pl.intensity = 0.75;
+      } else if (sl.offT < 0.85) {
+        const on = Math.random() < 0.35;
+        sl.mat.color.setHex(on ? 0xe0f2fe : 0x1e293b);
+        if (sl.pl) sl.pl.intensity = on ? 0.5 : 0;
+      }
     }
     for (let i = plankChunks.length - 1; i >= 0; i--) {
       const k = plankChunks[i], m = k.m;
@@ -428,11 +454,28 @@
     for (const lz of [-21, -7, 7, 21]) {
       decoBox(0, 7.75, lz, 44, 0.5, 0.45, G.metalTex, 2, 0x0f172a, 0.7);
       decoBox(0, 7.35, lz, 18, 0.18, 0.9, G.metalTex, 2, 0x1e293b, 0.5);
-      strip(0, 7.22, lz, 16, 0.08, 0.65, 0xe0f2fe);
+      const lm = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+      const lMesh = new THREE.Mesh(new THREE.BoxGeometry(16, 0.12, 0.65), lm);
+      lMesh.position.set(0, 7.22, lz);
+      lMesh.userData.noMerge = true;
+      mapGroup.add(lMesh);
+      solids.push(lMesh);
+      let pl = null;
       if (!isTouch) {
-        const pl = new THREE.PointLight(0xe0f2fe, 0.75, 36);
+        pl = new THREE.PointLight(0xe0f2fe, 0.75, 36);
         pl.position.set(0, 6.8, lz); mapGroup.add(pl);
       }
+      const sl = { mesh: lMesh, mat: lm, pl, pos: { x: 0, y: 7.2, z: lz }, offT: 0 };
+      lMesh.userData.shootLight = sl;
+      shootLights.push(sl);
+    }
+    // Overhead galvanized ventilation ducts & industrial wall piping
+    for (const dx of [-13.5, 13.5]) decoBox(dx, 7.4, 0, 1.4, 0.7, 62, G.metalTex, 3, 0x64748b, 0.45);
+    const pGeo = new THREE.CylinderGeometry(0.14, 0.14, 62, 8);
+    const pYel = getMat(G.metalTex, 0xeab308, 0.45, 0.4), pRed = getMat(G.metalTex, 0xdc2626, 0.45, 0.4);
+    for (const cx of [-21.4, 21.4]) {
+      const py = new THREE.Mesh(pGeo, pYel); py.rotation.x = Math.PI / 2; py.position.set(cx, 4.6, 0); mapGroup.add(py);
+      const pr = new THREE.Mesh(pGeo, pRed); pr.rotation.x = Math.PI / 2; pr.position.set(cx, 5.1, 0); mapGroup.add(pr);
     }
     // Signature Arena Jump Pads in side lanes & swaying quadrant banners
     addJP(-14, 0);
@@ -520,11 +563,13 @@
       box(-13.8, sz * 16, 4.2, 1.18, 0.85, plankT, 2, 0xd97706, 0, 0.85);
       box(13.8, sz * 16, 4.2, 1.18, 0.85, plankT, 2, 0xd97706, 0, 0.85);
 
-      // Spawn peek crates (head-glitch / spawn cover at z = ±21)
+      // Spawn peek crates & mid-catwalk tactical cover
       box(-5.2, sz * 21.5, 2.6, 1.45, 2.2, G.metalTex, 2, 0x64748b, 0, 0.5, 0.4);
       box(5.2, sz * 21.5, 2.6, 1.45, 2.2, G.metalTex, 2, 0x64748b, 0, 0.5, 0.4);
       box(0, sz * 19.5, 2.8, 1.15, 1.1, hazardTex, 1.5, 0xffffff, 0, 0.75);
+      addSign(sz > 0 ? 'SPAWN 01' : 'SPAWN 02', 'rgba(15,23,42,0.8)', '#e2e8f0', 0, 0.03, sz * 26, 4.4, 1.6, -Math.PI / 2, sz > 0 ? 0 : Math.PI);
     }
+    for (const sx of [-19.2, 19.2]) box(sx, 0, 1.6, 1.05, 1.4, G.metalTex, 2, 0x475569, 1.5, 0.5, 0.4);
   }
 
   // Explosive barrels
@@ -809,6 +854,7 @@
     JP.length = 0;
     destructibles.length = 0;
     banners.length = 0;
+    shootLights.length = 0;
     scene.environment = skySunset;
     const sky = new THREE.Mesh(skyGeo, skyMatSunset);
     sky.userData.noMerge = true;
