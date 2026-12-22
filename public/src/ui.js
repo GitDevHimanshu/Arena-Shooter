@@ -1124,12 +1124,13 @@
           $('tdmBlue').textContent = ts.blue || 0;
         }
       }
+      if ($('top')) $('top').classList.toggle('under-tdm', isTdm);
       const kl = G.net.opts.killLimit > 0 ? `/${G.net.opts.killLimit}K` : 'K';
       const touch = isTouchMode();
       const modeTag = isTdm ? `TDM ${(G.net.myTeam || 'red').toUpperCase()}` : 'FFA';
       const wvTxt = touch
-        ? `${G.myKills || 0}${kl} • ${G.myDeaths || 0}D`
-        : `${modeTag} • ${G.myKills || 0}${kl} • ${G.myDeaths || 0}D`;
+        ? `${G.myKills || 0}${kl}`
+        : `${modeTag} • ${G.myKills || 0}${kl}`;
       const scTxt = touch ? '' : `${G.net.myPing || 0}ms • <kbd>Tab</kbd>`;
       if (_hud.wave !== wvTxt) { _hud.wave = wvTxt; $('wave').textContent = wvTxt; }
       if (_hud.score !== scTxt) { _hud.score = scTxt; $('score').innerHTML = scTxt; }
@@ -1152,6 +1153,7 @@
       }
     } else {
       if ($('tdmBar')) $('tdmBar').style.display = 'none';
+      if ($('top')) $('top').classList.remove('under-tdm');
       $('score').style.display = 'block';
       if ($('shieldBadge')) $('shieldBadge').style.display = 'none';
       const wvTxt = 'Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length);
