@@ -227,8 +227,24 @@ body.dead-fx #dmg { opacity: 0.45 !important; }
 }
 
 .char-wrap { display: flex; gap: 14px; align-items: center; text-align: left; }
-#charPrev { background: radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 100%); border: 1px solid #334155; border-radius: 8px; flex-shrink: 0; }
-.char-opts { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+#charPrev { width: 140px; height: 170px; background: radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 100%); border: 1px solid #334155; border-radius: 8px; flex-shrink: 0; }
+.char-opts { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 900px), (pointer: coarse) {
+  #setTabs { gap: 5px; margin-bottom: 8px !important; }
+  #setTabs .mopt { padding: 5px 8px; font-size: 11px; }
+  #charPrev { width: 100px; height: 120px; }
+  .char-wrap { gap: 10px; }
+}
+@media (max-width: 440px) {
+  .char-wrap { flex-direction: column; text-align: center; }
+  #charGear { justify-content: center !important; }
+  #charPrev { width: 110px; height: 132px; }
+}
+@media (max-height: 500px) {
+  .modal-card { padding: 10px 14px; }
+  #set .sgrid { padding: 10px; gap: 8px 12px; }
+  #charPrev { width: 90px; height: 108px; }
+}
 .char-lbl { font-size: 10px; font-weight: 800; letter-spacing: 1.2px; color: #94a3b8; margin-top: 2px; }
 .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
 .swatch { width: 24px; height: 24px; padding: 0 !important; border-radius: 50%; clip-path: none !important; border: 2px solid #334155 !important; cursor: pointer; transition: transform .12s, border-color .12s; }
