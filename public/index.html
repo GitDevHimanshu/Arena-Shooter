@@ -261,6 +261,26 @@
     </div>
   </div>
 
+  <div id="charModal">
+    <div class="mcard modal-card">
+      <div class="mhead">
+        <div><h2>👤 CHARACTER</h2><p>Suit, Visor &amp; Tactical Gear</p></div>
+        <button id="charClose" class="iconbtn" title="Done (Esc)">✓</button>
+      </div>
+      <div class="char-wrap">
+        <canvas id="charPrev" width="120" height="150"></canvas>
+        <div class="char-opts">
+          <div class="char-lbl">SUIT COLOR</div>
+          <div id="charSuit" class="swatches"></div>
+          <div class="char-lbl">VISOR GLOW</div>
+          <div id="charVisor" class="swatches"></div>
+          <div class="char-lbl">GEAR STYLE</div>
+          <div id="charGear" class="mrow" style="justify-content:flex-start"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="soloModal">
     <div class="mcard modal-card">
       <div class="mhead">
@@ -285,6 +305,7 @@
           <p id="sub">Overgrown Ruins</p>
         </div>
         <div class="mhead-acts">
+          <button id="charBtn" class="iconbtn" title="Customize Character">👤</button>
           <button id="lbBtn" class="iconbtn" title="Leaderboard">🏆</button>
           <button id="setBtn" class="iconbtn" title="Settings">⚙</button>
           <button id="ctrlBtn" class="iconbtn" title="Controls">?</button>

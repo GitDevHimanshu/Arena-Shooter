@@ -56,28 +56,46 @@
     return sp;
   }
 
-  function makeRemoteRig(id, name, col) {
+  function makeRemoteRig(id, name, col, visor = 0x38bdf8, gear = 'standard') {
     const g = new THREE.Group();
     const body = new THREE.Group();
     g.add(body);
-    const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 });
-    const mh = new THREE.MeshStandardMaterial({ color: 0xd9a98a, roughness: 0.7 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x151515 });
-    const eye = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.62 });
+    const mh = new THREE.MeshStandardMaterial({ color: 0xd9a98a, roughness: 0.68 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.55 });
+    const armor = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.25 });
+    const eye = new THREE.MeshBasicMaterial({ color: visor });
     const P = (geo, mat, x, y, z, par) => {
       const o = new THREE.Mesh(geo, mat);
       o.position.set(x, y, z); o.castShadow = true; par.add(o); return o;
     };
-    const torso = P(new THREE.BoxGeometry(0.8, 1.1, 0.45), m, 0, 1.25, 0, body);
-    const head = P(new THREE.SphereGeometry(0.27, 12, 10), mh, 0, 2.1, 0, body);
-    P(new THREE.BoxGeometry(0.3, 0.07, 0.1), eye, 0, 0.03, 0.25, head);
-    const limb = (w, l, x, y) => {
+    const torso = P(new THREE.CylinderGeometry(0.36, 0.3, 1.04, 10), m, 0, 1.25, 0, body);
+    P(new THREE.BoxGeometry(0.66, 0.54, 0.46), armor, 0, 0.16, 0.01, torso);
+    P(new THREE.CylinderGeometry(0.33, 0.34, 0.14, 10), dark, 0, -0.42, 0, torso);
+    if (gear === 'heavy') P(new THREE.BoxGeometry(0.46, 0.52, 0.26), armor, 0, 0.14, -0.32, torso);
+    if (gear === 'recon') P(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 6), dark, -0.22, 0.58, -0.22, torso);
+    const head = P(new THREE.SphereGeometry(0.26, 12, 10), mh, 0, 2.08, 0, body);
+    P(new THREE.SphereGeometry(0.285, 12, 10), armor, 0, 0.06, -0.02, head);
+    P(new THREE.BoxGeometry(0.34, 0.08, 0.12), eye, 0, 0.03, 0.24, head);
+    if (gear === 'visor') {
+      P(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 8), eye, -0.1, 0.05, 0.26, head).rotation.x = Math.PI / 2;
+      P(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 8), eye, 0.1, 0.05, 0.26, head).rotation.x = Math.PI / 2;
+    }
+    const limb = (w, l, x, y, boot) => {
       const piv = new THREE.Group(); piv.position.set(x, y, 0); body.add(piv);
-      return { piv, mesh: P(new THREE.BoxGeometry(w, l, w + 0.02), m, 0, -l / 2, 0, piv) };
+      P(new THREE.SphereGeometry(w * 0.54, 10, 8), dark, 0, 0, 0, piv);
+      const mesh = P(new THREE.CylinderGeometry(w * 0.52, w * 0.42, l, 10), m, 0, -l / 2, 0, piv);
+      if (boot) {
+        P(new THREE.BoxGeometry(w + 0.04, 0.22, w + 0.1), dark, 0, -l / 2 + 0.11, 0.02, mesh);
+        P(new THREE.SphereGeometry(w * 0.48, 8, 6), armor, 0, 0.04, 0.04, mesh);
+      } else if (gear === 'heavy') {
+        P(new THREE.SphereGeometry(w * 0.72, 8, 6), armor, 0, l / 2 - 0.04, 0, mesh);
+      }
+      return { piv, mesh };
     };
-    const legL = limb(0.28, 0.7, -0.2, 0.7), legR = limb(0.28, 0.7, 0.2, 0.7);
-    const armL = limb(0.22, 0.75, -0.53, 1.7), armR = limb(0.22, 0.75, 0.53, 1.7);
-    P(new THREE.BoxGeometry(0.1, 0.1, 0.5), dark, 0, -0.6, 0.2, armR.mesh);
+    const legL = limb(0.27, 0.72, -0.2, 0.72, true), legR = limb(0.27, 0.72, 0.2, 0.72, true);
+    const armL = limb(0.21, 0.74, -0.48, 1.7, false), armR = limb(0.21, 0.74, 0.48, 1.7, false);
+    P(new THREE.BoxGeometry(0.11, 0.14, 0.56), dark, 0, -0.58, 0.18, armR.mesh);
     const tag = makeTag(name, col);
     g.add(tag);
 
@@ -95,7 +113,7 @@
     parts.forEach(p => { p.userData = { peerId: id, mult: p === head ? 2.4 : p === torso ? 1 : 0.6, head: p === head }; });
     scene.add(g);
     const r = {
-      id, name, col, g, body, tag, shield, shad, parts, legL, legR, armL, armR,
+      id, name, col, visor, gear, g, body, tag, shield, shad, parts, legL, legR, armL, armR,
       tx: 0, ty: 0, tz: 0, tyaw: 0, vx: 0, vz: 0, lastSnapT: 0, ph: 0,
       hp: 100, kills: 0, deaths: 0, dead: false, deathAnim: 0, crouch: false, crouchV: 0,
       strafe: 0, sprint: false, prot: false, ping: 0
@@ -221,6 +239,9 @@
         p.x = msg.x; p.y = msg.y; p.z = msg.z; p.yaw = msg.y_;
         p.crouch = !!msg.c; p.wIdx = msg.w || 0;
         p.st = msg.st || 0; p.sp = !!msg.sp;
+        if (msg.col) p.col = msg.col;
+        if (msg.vis) p.visor = msg.vis;
+        if (msg.gr) p.gear = msg.gr;
         if (typeof msg.pg === 'number') p.ping = msg.pg;
         return;
       }
@@ -285,7 +306,10 @@
           }
           seen.add(p.id);
           let r = net.remotes.get(p.id);
-          if (!r) r = makeRemoteRig(p.id, p.name, p.col);
+          if (r && (r.col !== (p.col || r.col) || r.visor !== (p.vis || r.visor) || r.gear !== (p.gr || r.gear))) {
+            scene.remove(r.g); net.remotes.delete(p.id); r = null;
+          }
+          if (!r) r = makeRemoteRig(p.id, p.name, p.col, p.vis, p.gr);
           applySnapshot(r, p);
         }
         for (const id of [...net.remotes.keys()]) {
@@ -442,7 +466,8 @@
       if (msg.type === 'created') {
         net.id = msg.id; net.code = msg.code; net.isHost = true; net.inLobby = true;
         net.opts.map = G.map || 'ruins';
-        net.roster.set(net.id, { id: net.id, name: myName(), x: 0, y: 1.7, z: 0, yaw: 0, crouch: false, wIdx: 0, st: 0, sp: false, hp: 100, kills: 0, deaths: 0, dead: false, respT: 0, protT: 2, ping: 0, col: COLORS[0] });
+        const ch = G.charCfg || {};
+        net.roster.set(net.id, { id: net.id, name: myName(), x: 0, y: 1.7, z: 0, yaw: 0, crouch: false, wIdx: 0, st: 0, sp: false, hp: 100, kills: 0, deaths: 0, dead: false, respT: 0, protT: 2, ping: 0, col: ch.suit || COLORS[0], visor: ch.visor || 0x38bdf8, gear: ch.gear || 'standard' });
         if (net.onLobbyUpdate) net.onLobbyUpdate();
       } else if (msg.type === 'joined') {
         net.id = msg.id; net.code = msg.code; net.isHost = false; net.inLobby = true;
@@ -628,8 +653,12 @@
       }
       const me = net.roster.get(net.id);
       if (me) {
+        const ch = G.charCfg || {};
         me.x = +p.x.toFixed(2); me.y = +p.y.toFixed(2); me.z = +p.z.toFixed(2);
         me.yaw = +G.yaw.toFixed(3); me.crouch = !!crouch; me.wIdx = G.wIdx; me.st = strafe; me.sp = sprint;
+        if (ch.suit) me.col = ch.suit;
+        if (ch.visor) me.visor = ch.visor;
+        if (ch.gear) me.gear = ch.gear;
         G.hp = me.hp; G.myKills = me.kills; G.myDeaths = me.deaths; G.spawnProt = me.protT > 0;
       }
       for (const pl of net.roster.values()) {
@@ -644,20 +673,25 @@
         }
         if (pl.id !== net.id) {
           let r = net.remotes.get(pl.id);
-          if (!r) r = makeRemoteRig(pl.id, pl.name, pl.col);
+          if (r && (r.col !== (pl.col || r.col) || r.visor !== (pl.visor || r.visor) || r.gear !== (pl.gear || r.gear))) {
+            scene.remove(r.g); net.remotes.delete(pl.id); r = null;
+          }
+          if (!r) r = makeRemoteRig(pl.id, pl.name, pl.col, pl.visor, pl.gear);
           applySnapshot(r, { ...pl, prot: pl.protT > 0 });
         }
       }
       const list = [...net.roster.values()].map(pl => ({
         id: pl.id, name: pl.name, x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, crouch: pl.crouch,
         st: pl.st, sp: pl.sp, hp: pl.hp, kills: pl.kills, deaths: pl.deaths, dead: pl.dead,
-        prot: pl.protT > 0 ? 1 : 0, ping: pl.ping || 0, killer: pl.killer, killerId: pl.killerId, col: pl.col
+        prot: pl.protT > 0 ? 1 : 0, ping: pl.ping || 0, killer: pl.killer, killerId: pl.killerId, col: pl.col, vis: pl.visor, gr: pl.gear
       }));
       broadcastDc({ t: 's', tl: +net.matchT.toFixed(1), m: G.map === 'shoothouse' ? 1 : 0, list });
     } else {
+      const ch = G.charCfg || {};
       sendDc(net.dcs.values().next().value, {
         t: 'u', x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
-        y_: +G.yaw.toFixed(3), c: crouch ? 1 : 0, w: G.wIdx, st: strafe, sp: sprint ? 1 : 0, pg: net.myPing
+        y_: +G.yaw.toFixed(3), c: crouch ? 1 : 0, w: G.wIdx, st: strafe, sp: sprint ? 1 : 0, pg: net.myPing,
+        col: ch.suit, vis: ch.visor, gr: ch.gear
       });
     }
   };

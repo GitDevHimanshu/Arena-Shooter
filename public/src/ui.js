@@ -141,7 +141,66 @@
   }
   $('shopClose').onclick = () => toggleShop();
 
-  let soloOpen = false, pendingJoinCode = '';
+  let soloOpen = false, charOpen = false, pendingJoinCode = '';
+  const SUITS = [0x38bdf8, 0xef4444, 0x22c55e, 0xf59e0b, 0xa855f7, 0x64748b];
+  const VISORS = [0x38bdf8, 0xef4444, 0xfacc15, 0x4ade80, 0xe879f9];
+  const GEARS = [['standard', 'Standard'], ['visor', 'Tactical'], ['heavy', 'Heavy'], ['recon', 'Recon']];
+  const charCfg = (G.charCfg = { suit: 0x38bdf8, visor: 0x38bdf8, gear: 'standard', ...JSON.parse(localStorage.getItem('arena_char') || '{}') });
+  if (G.applyCharCosmetics) G.applyCharCosmetics(charCfg);
+
+  function drawCharPrev() {
+    const cv = $('charPrev'); if (!cv) return;
+    const g = cv.getContext('2d'), w = cv.width, h = cv.height;
+    g.clearRect(0, 0, w, h);
+    const sc = '#' + charCfg.suit.toString(16).padStart(6, '0');
+    const vc = '#' + charCfg.visor.toString(16).padStart(6, '0');
+    g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(w / 2, h - 14, 30, 7, 0, 0, 7); g.fill();
+    g.fillStyle = sc;
+    g.fillRect(w / 2 - 14, 96, 11, 36); g.fillRect(w / 2 + 3, 96, 11, 36);
+    g.fillRect(w / 2 - 28, 52, 10, 38); g.fillRect(w / 2 + 18, 52, 10, 38);
+    g.fillRect(w / 2 - 18, 48, 36, 48);
+    g.fillStyle = '#334155'; g.fillRect(w / 2 - 15, 52, 30, 26);
+    if (charCfg.gear === 'heavy') {
+      g.fillRect(w / 2 - 26, 46, 12, 12); g.fillRect(w / 2 + 14, 46, 12, 12);
+    } else if (charCfg.gear === 'recon') {
+      g.fillStyle = '#94a3b8'; g.fillRect(w / 2 - 16, 26, 3, 24);
+    }
+    g.fillStyle = '#334155'; g.beginPath(); g.arc(w / 2, 32, 16, 0, 7); g.fill();
+    g.fillStyle = vc; g.shadowColor = vc; g.shadowBlur = 8;
+    if (charCfg.gear === 'visor') {
+      g.beginPath(); g.arc(w / 2 - 6, 32, 4, 0, 7); g.arc(w / 2 + 6, 32, 4, 0, 7); g.fill();
+    } else g.fillRect(w / 2 - 10, 29, 20, 5);
+    g.shadowBlur = 0;
+  }
+
+  function renderChar() {
+    $('charSuit').innerHTML = SUITS.map(c => {
+      const hex = '#' + c.toString(16).padStart(6, '0');
+      return `<button type="button" class="swatch${charCfg.suit === c ? ' on' : ''}" data-c="${c}" style="background:${hex};color:${hex}"></button>`;
+    }).join('');
+    $('charVisor').innerHTML = VISORS.map(c => {
+      const hex = '#' + c.toString(16).padStart(6, '0');
+      return `<button type="button" class="swatch${charCfg.visor === c ? ' on' : ''}" data-v="${c}" style="background:${hex};color:${hex}"></button>`;
+    }).join('');
+    $('charGear').innerHTML = GEARS.map(([k, l]) => `<button type="button" class="mopt${charCfg.gear === k ? ' on' : ''}" style="padding:5px 9px;font-size:11px" data-g="${k}">${l}</button>`).join('');
+    $('charSuit').querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { charCfg.suit = +b.dataset.c; saveChar(); }; });
+    $('charVisor').querySelectorAll('[data-v]').forEach(b => { b.onclick = () => { charCfg.visor = +b.dataset.v; saveChar(); }; });
+    $('charGear').querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { charCfg.gear = b.dataset.g; saveChar(); }; });
+    drawCharPrev();
+  }
+  function saveChar() {
+    localStorage.setItem('arena_char', JSON.stringify(charCfg));
+    if (G.applyCharCosmetics) G.applyCharCosmetics(charCfg);
+    renderChar();
+  }
+  function toggleChar(show) {
+    charOpen = show !== undefined ? show : !charOpen;
+    if (charOpen) renderChar();
+    $('charModal').style.display = charOpen ? 'flex' : 'none';
+    menu.style.display = charOpen ? 'none' : 'flex';
+  }
+  $('charBtn').onclick = e => { e.stopPropagation(); toggleChar(true); };
+  $('charClose').onclick = () => toggleChar(false);
   function hasCallsign() { return !!(G.authToken && G.authName); }
   function requireCallsign() {
     if (hasCallsign()) return true;
@@ -433,6 +492,7 @@
     $('lanMsg').textContent = '';
     G.net.join(c);
   };
+  $('lanCodeIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('lanJoinBtn').click(); } };
 
   // Auto-open & join if opened via ?join=CODE invite link
   const joinParam = new URLSearchParams(location.search).get('join');
@@ -577,6 +637,7 @@
     if (e.code === 'Escape' && lbOpen) { toggleLb(false); return; }
     if (e.code === 'Escape' && lanOpen) { toggleLan(false); return; }
     if (e.code === 'Escape' && soloOpen) { toggleSolo(false); return; }
+    if (e.code === 'Escape' && charOpen) { toggleChar(false); return; }
     if (e.code === 'Tab' && G.net.active && G.playing) { e.preventDefault(); $('ffaBoard').style.display = 'block'; return; }
     if (!G.playing) return;
     if (e.code === 'KeyR') G.reload();

@@ -16,6 +16,11 @@
   const mGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
   const mGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
   const mSleeve = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 });
+  G.applyCharCosmetics = ch => {
+    if (!ch) return;
+    if (ch.suit) mSleeve.color.setHex(ch.suit).multiplyScalar(0.75);
+    if (ch.visor) mCyan.color.setHex(ch.visor);
+  };
   const addHand = (par, x, y, z, sx = 1, rx = 0, ry = 0) => {
     const hg = new THREE.Group();
     hg.position.set(x, y, z); hg.rotation.set(rx, ry, 0);

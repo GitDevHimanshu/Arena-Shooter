@@ -140,6 +140,7 @@
   sun.shadow.mapSize.set(1024, 1024);
   const sc = sun.shadow.camera;
   sc.left = sc.bottom = -78; sc.right = sc.top = 78; sc.far = 180;
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
   scene.add(sun);
   G.boomLight = new THREE.PointLight(0xff8833, 0, 28);
   scene.add(G.boomLight);
