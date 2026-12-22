@@ -230,6 +230,18 @@
         snd.shoot({ x: msg.ox, y: msg.oy, z: msg.oz });
         return;
       }
+      if (msg.t === 'rk') {
+        broadcastDc(msg, fromId);
+        if (G.spawnVisualRocket) G.spawnVisualRocket(msg.ox, msg.oy, msg.oz, msg.vx, msg.vy, msg.vz);
+        snd.shoot({ x: msg.ox, y: msg.oy, z: msg.oz });
+        return;
+      }
+      if (msg.t === 'mev') {
+        broadcastDc(msg, fromId);
+        if (msg.k === 'brk' && G.destructibles && G.destructibles[msg.i]) G.damageBarricade(G.destructibles[msg.i], 9999, true);
+        else if (msg.k === 'brl' && G.BR && G.BR[msg.i]) G.popBarrel(G.BR[msg.i], true);
+        return;
+      }
       if (msg.t === 'hit') {
         applyDamage(msg.targetId, fromId, msg.dmg, msg.hs, msg.w);
         return;
@@ -286,6 +298,16 @@
       if (msg.t === 'sh') {
         if (G.spawnTracer) G.spawnTracer({ x: msg.ox, y: msg.oy, z: msg.oz }, { x: msg.ex, y: msg.ey, z: msg.ez }, G.WEPS[msg.w || 0].tr, 0.06);
         snd.shoot({ x: msg.ox, y: msg.oy, z: msg.oz });
+        return;
+      }
+      if (msg.t === 'rk') {
+        if (G.spawnVisualRocket) G.spawnVisualRocket(msg.ox, msg.oy, msg.oz, msg.vx, msg.vy, msg.vz);
+        snd.shoot({ x: msg.ox, y: msg.oy, z: msg.oz });
+        return;
+      }
+      if (msg.t === 'mev') {
+        if (msg.k === 'brk' && G.destructibles && G.destructibles[msg.i]) G.damageBarricade(G.destructibles[msg.i], 9999, true);
+        else if (msg.k === 'brl' && G.BR && G.BR[msg.i]) G.popBarrel(G.BR[msg.i], true);
         return;
       }
       if (msg.t === 'dmg') {
@@ -510,6 +532,20 @@
     if (!net.active) return;
     const msg = { t: 'sh', ox: +ox.toFixed(2), oy: +oy.toFixed(2), oz: +oz.toFixed(2), ex: +ex.toFixed(2), ey: +ey.toFixed(2), ez: +ez.toFixed(2), w: wIdx };
     if (net.isHost) broadcastDc({ ...msg, id: net.id });
+    else sendDc(net.dcs.values().next().value, msg);
+  };
+
+  net.sendRocket = (pos, vel) => {
+    if (!net.active) return;
+    const msg = { t: 'rk', ox: +pos.x.toFixed(2), oy: +pos.y.toFixed(2), oz: +pos.z.toFixed(2), vx: +vel.x.toFixed(2), vy: +vel.y.toFixed(2), vz: +vel.z.toFixed(2) };
+    if (net.isHost) broadcastDc(msg);
+    else sendDc(net.dcs.values().next().value, msg);
+  };
+
+  net.sendMapEvt = (k, i) => {
+    if (!net.active) return;
+    const msg = { t: 'mev', k, i };
+    if (net.isHost) broadcastDc(msg);
     else sendDc(net.dcs.values().next().value, msg);
   };
 

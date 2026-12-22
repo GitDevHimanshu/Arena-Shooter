@@ -204,7 +204,7 @@
   const plankGeoA = new THREE.BoxGeometry(0.95, 0.22, 0.12);
   const plankGeoB = new THREE.BoxGeometry(0.65, 0.16, 0.1);
 
-  G.damageBarricade = (bd, dmg) => {
+  G.damageBarricade = (bd, dmg, fromNet = false) => {
     if (!bd || bd.dead) return;
     bd.hp -= dmg;
     if (bd.hp > 0) {
@@ -213,6 +213,10 @@
       return;
     }
     bd.dead = true;
+    if (!fromNet && G.net && G.net.active && G.net.sendMapEvt) {
+      const bi = destructibles.indexOf(bd);
+      if (bi >= 0) G.net.sendMapEvt('brk', bi);
+    }
     const c = bd.col, cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2;
     const bw = Math.max(0.6, c.x1 - c.x0), bh = Math.max(1, c.h), bd_ = Math.max(0.4, c.z1 - c.z0);
     const m1 = getMat(plankT, 0xb45309, 0.92), m2 = getMat(breachTex, 0xffffff, 0.92);
@@ -391,13 +395,15 @@
       box(x, z, w, h, d, mossStone, 2.5, 0x9ca3af, 0, 0.95);
     });
 
-    // Scattered supply crates & low stone cover in open outer zones (spaced >=5.5m from obstacles)
+    // Scattered supply crates & low stone cover in open outer zones (deterministic for LAN sync)
+    let rs = 9001;
+    const sr = (a, b) => { rs = (rs * 1664525 + 1013904223) >>> 0; return a + (rs / 4294967296) * (b - a); };
     for (let i = 0; i < 18; i++) {
       let x, z;
       for (let k = 0; k < 40; k++) {
-        x = R(-58, 58); z = R(-58, 58);
+        x = sr(-58, 58); z = sr(-58, 58);
         if (Math.hypot(x, z) > 18 && !cols.some(c => x > c.x0 - 5.5 && x < c.x1 + 5.5 && z > c.z0 - 5.5 && z < c.z1 + 5.5)) {
-          box(x, z, R(2.2, 3.8), R(1.3, 2.5), R(2.2, 3.8), i % 2 ? crateT : mossStone, 2.5, i % 2 ? 0xd6d3d1 : 0xa8a29e, 0, 0.95);
+          box(x, z, sr(2.2, 3.8), sr(1.3, 2.5), sr(2.2, 3.8), i % 2 ? crateT : mossStone, 2.5, i % 2 ? 0xd6d3d1 : 0xa8a29e, 0, 0.95);
           break;
         }
       }
@@ -536,11 +542,13 @@
     }
     BR.length = 0;
     const count = G.map === 'shoothouse' ? 4 : 8;
+    let bs = G.map === 'shoothouse' ? 1337 : 4242;
+    const br = (a, b) => { bs = (bs * 1664525 + 1013904223) >>> 0; return a + (bs / 4294967296) * (b - a); };
     for (let i = 0; i < count; i++) {
       let x = 0, z = 0;
       for (let k = 0; k < 35; k++) {
-        x = R(-(G.halfX || 48) + 6, (G.halfX || 48) - 6);
-        z = R(-(G.halfZ || 48) + 6, (G.halfZ || 48) - 6);
+        x = br(-(G.halfX || 48) + 6, (G.halfX || 48) - 6);
+        z = br(-(G.halfZ || 48) + 6, (G.halfZ || 48) - 6);
         const blocked = cols.some(c => c.h > 0.1 && x > c.x0 - 1 && x < c.x1 + 1 && z > c.z0 - 1 && z < c.z1 + 1);
         if (!blocked && Math.hypot(x, z) > 8) break;
       }
@@ -555,14 +563,18 @@
     G.rebuildTargets();
   };
 
-  G.popBarrel = b => {
-    if (b.dead) return;
+  G.popBarrel = (b, fromNet = false) => {
+    if (!b || b.dead) return;
     b.dead = true;
+    if (!fromNet && G.net && G.net.active && G.net.sendMapEvt) {
+      const bi = BR.indexOf(b);
+      if (bi >= 0) G.net.sendMapEvt('brl', bi);
+    }
     scene.remove(b.g);
     const si = solids.indexOf(b.m); if (si >= 0) solids.splice(si, 1);
     const ci = cols.indexOf(b.c); if (ci >= 0) cols.splice(ci, 1);
     G.rebuildTargets();
-    G.boom(G.tC.set(b.x, 0.8, b.z), 45, 7, true, true);
+    G.boom(G.tC.set(b.x, 0.8, b.z), fromNet ? 0 : 45, 7, !fromNet, !fromNet);
   };
 
   // Distinct 3D Pickups + cached floating labels

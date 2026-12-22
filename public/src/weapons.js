@@ -449,11 +449,12 @@
     if (G.wIdx >= 2) spawnSmoke(cam.localToWorld(tA.set(G.ads ? 0 : 0.25, -0.18, -w.len - 0.52)), G.wIdx === 4 ? 4 : 3);
 
     if (w.rocket) {
-      const dir = V(0, 0, -1).applyEuler(cam.rotation).normalize();
+      const dir = V(0, 0, -1).applyEuler(cam.rotation).normalize().multiplyScalar(34);
       const m = new THREE.Mesh(rgeo, rm);
       m.position.copy(cam.localToWorld(tA.set(0.2, -0.15, -0.9)));
       scene.add(m);
-      G.PR.push({ m, v: dir.multiplyScalar(34), ally: true, dmg: w.dmg * G.dmgMul, t: 0 });
+      G.PR.push({ m, v: dir, ally: true, dmg: w.dmg * G.dmgMul, t: 0 });
+      if (G.net && G.net.active && G.net.sendRocket) G.net.sendRocket(m.position, dir);
       G.renderWepHud();
       if (ws.ammo <= 0) G.reload();
       return;

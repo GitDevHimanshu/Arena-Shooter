@@ -286,7 +286,15 @@
         if ((q.x > c.x0 && q.x < c.x1 && q.z > c.z0 && q.z < c.z1 && q.y >= y0 && q.y < c.h) ||
             (mx > c.x0 && mx < c.x1 && mz > c.z0 && mz < c.z1 && my >= y0 && my < c.h)) { hitCol = true; break; }
       }
-      if (p.ally) {
+      if (p.visual) {
+        let hitP = q.distanceTo(tA.set(pos.x, pos.y - 0.6, pos.z)) < 1.05;
+        if (!hitP && G.net && G.net.active) {
+          for (const r of G.net.remotes.values()) {
+            if (!r.dead && q.distanceTo(tA.set(r.g.position.x, r.g.position.y + 1.0, r.g.position.z)) < 1.05) { hitP = true; break; }
+          }
+        }
+        if (q.y < 0.2 || hitCol || hitP || p.t > 5) { G.boom(q, 0, 5.5, false, false); scene.remove(p.m); PR.splice(i, 1); }
+      } else if (p.ally) {
         let hitE = false;
         for (let k = 0; k < E.length; k++) {
           const e = E[k];
@@ -344,5 +352,13 @@
       if (r.t > 3.5) m.scale.multiplyScalar(1 - dt * 2.5);
       if (r.t > 5) { scene.remove(m); RG.splice(i, 1); }
     }
+  };
+  const visRGeo = new THREE.SphereGeometry(0.22, 10, 8);
+  const visRMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  G.spawnVisualRocket = (ox, oy, oz, vx, vy, vz) => {
+    const m = new THREE.Mesh(visRGeo, visRMat);
+    m.position.set(ox, oy, oz);
+    scene.add(m);
+    PR.push({ m, v: V(vx, vy, vz), visual: true, t: 0 });
   };
 })();
