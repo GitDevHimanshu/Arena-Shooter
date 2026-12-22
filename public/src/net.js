@@ -3,6 +3,7 @@
   const { $, R, clamp, scene, cam, tex, snd } = G;
 
   const COLORS = [0x38bdf8, 0xf97316, 0x22c55e, 0xd946ef, 0xfacc15, 0xf43f5e];
+  const TEAM_COLS = { red: 0xef4444, blue: 0x3b82f6 };
   const SPAWNS = [[-54, 0], [54, 0], [0, -54], [0, 54], [-36, -54], [36, 54]];
   const SH_SPAWNS = [[0, 26], [0, -26], [-15, 24], [15, -24], [15, 24], [-15, -24]];
   const getSpawns = () => {
@@ -23,7 +24,9 @@
     remotes: new Map(), // peerId -> remote rig & interp state
     roster: new Map(),  // Host authoritative state
     savedStats: new Map(), // nameLower -> { kills, deaths, col } for rejoin
-    opts: { killLimit: 20, timeLimit: 300, wepRule: 'all', map: G.map || 'ruins' },
+    opts: { killLimit: 20, timeLimit: 300, wepRule: 'all', map: G.map || 'ruins', teamMode: 'ffa' },
+    teamScores: { red: 0, blue: 0 },
+    myTeam: 'red',
     prefPrimary: 1,
     matchT: 0,
     myPing: 0,
@@ -176,10 +179,10 @@
     if (!net.isHost || !net.active) return;
     net.active = false;
     const standings = [...net.roster.values()]
-      .map(p => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, ping: p.ping || 0 }))
+      .map(p => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, ping: p.ping || 0, team: p.team || 'red' }))
       .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-    broadcastDc({ t: 'end', reason, standings });
-    if (net.onMatchEnd) net.onMatchEnd(reason, standings);
+    broadcastDc({ t: 'end', reason, standings, teamScores: net.teamScores });
+    if (net.onMatchEnd) net.onMatchEnd(reason, standings, net.teamScores);
   }
 
   function handleData(fromId, raw) {
@@ -237,8 +240,15 @@
         if (net.onLobbyUpdate) net.onLobbyUpdate();
         return;
       }
+      if (msg.t === 'teams') {
+        if (msg.teams && msg.teams[net.id]) net.myTeam = msg.teams[net.id];
+        if (net.onLobbyUpdate) net.onLobbyUpdate();
+        return;
+      }
       if (msg.t === 'start') {
         net.active = true;
+        net.teamScores = { red: 0, blue: 0 };
+        if (msg.team) net.myTeam = msg.team;
         if (msg.opts) {
           net.opts = msg.opts;
           if (net.opts.map && G.map !== net.opts.map && G.loadMap) G.loadMap(net.opts.map);
@@ -249,7 +259,8 @@
       }
       if (msg.t === 'end') {
         net.active = false;
-        if (net.onMatchEnd) net.onMatchEnd(msg.reason, msg.standings);
+        if (msg.teamScores) net.teamScores = msg.teamScores;
+        if (net.onMatchEnd) net.onMatchEnd(msg.reason, msg.standings, msg.teamScores || net.teamScores);
         return;
       }
       if (msg.t === 's') {
@@ -258,10 +269,12 @@
           if (G.map !== hostMap && G.loadMap) G.loadMap(hostMap);
         }
         if (typeof msg.tl === 'number') net.matchT = msg.tl;
+        if (msg.ts) net.teamScores = msg.ts;
         const seen = new Set();
         for (const p of msg.list) {
           if (p.id === net.id) {
             G.hp = p.hp; G.myKills = p.kills; G.myDeaths = p.deaths; G.spawnProt = !!p.prot;
+            if (p.tm) net.myTeam = p.tm;
             if (p.dead && !G.dead) G.ffaDie(p.killer, p.killerId);
             else if (!p.dead && G.dead && net.active) G.ffaRespawn(p.x, p.z);
             continue;
@@ -272,6 +285,7 @@
             scene.remove(r.g); net.remotes.delete(p.id); r = null;
           }
           if (!r) r = makeRemoteRig(p.id, p.name, p.col, p.vis, p.gr);
+          r.team = p.tm || 'red';
           applySnapshot(r, p);
         }
         for (const id of [...net.remotes.keys()]) {
@@ -313,6 +327,7 @@
     const target = net.roster.get(targetId);
     const attacker = net.roster.get(attackerId);
     if (!target || target.dead || target.protT > 0) return;
+    if (net.opts.teamMode === 'tdm' && attacker && attacker.id !== target.id && attacker.team === target.team) return;
     target.hp -= dmg;
     if (target.id === net.id) G.hurt(0, attacker ? { x: attacker.x, z: attacker.z } : null);
     else if (attacker) sendDc(net.dcs.get(target.id), { t: 'dmg', ax: attacker.x, az: attacker.z });
@@ -323,15 +338,23 @@
       target.deaths++;
       target.killer = attacker ? attacker.name : '';
       target.killerId = attacker ? attacker.id : '';
-      if (attacker && attacker.id !== target.id) attacker.kills++;
+      if (attacker && attacker.id !== target.id) {
+        attacker.kills++;
+        if (net.opts.teamMode === 'tdm') net.teamScores[attacker.team || 'red']++;
+      }
       const wepName = (G.WEPS[wIdx || 0] || G.WEPS[0]).name;
       const kf = { t: 'kf', a: attacker ? attacker.name : '?', w: wepName, v: target.name, hs: !!hs, aId: attacker ? attacker.id : '', vId: target.id };
       if (G.addKillFeed) G.addKillFeed(kf.a, kf.w, kf.v, kf.hs);
       if (attacker && attacker.id === net.id) { snd.kill(hs); if (G.showHitMarker) G.showHitMarker(true, hs); }
       broadcastDc(kf);
       if (target.id === net.id) G.ffaDie(target.killer, target.killerId);
-      if (net.opts.killLimit > 0 && attacker && attacker.kills >= net.opts.killLimit) {
-        endMatch('Kill Limit Reached');
+      if (net.opts.killLimit > 0) {
+        if (net.opts.teamMode === 'tdm') {
+          const tk = attacker ? net.teamScores[attacker.team || 'red'] : 0;
+          if (tk >= net.opts.killLimit) endMatch(`${(attacker.team || 'red').toUpperCase()} Team Reached Kill Limit`);
+        } else if (attacker && attacker.kills >= net.opts.killLimit) {
+          endMatch('Kill Limit Reached');
+        }
       }
     }
   }
@@ -429,7 +452,8 @@
         net.id = msg.id; net.code = msg.code; net.isHost = true; net.inLobby = true;
         net.opts.map = G.map || 'ruins';
         const ch = G.charCfg || {};
-        net.roster.set(net.id, { id: net.id, name: myName(), x: 0, y: 1.7, z: 0, yaw: 0, crouch: false, wIdx: 0, st: 0, sp: false, hp: 100, kills: 0, deaths: 0, dead: false, respT: 0, protT: 2, ping: 0, col: ch.suit || COLORS[0], visor: ch.visor || 0x38bdf8, gear: ch.gear || 'standard' });
+        net.myTeam = 'red';
+        net.roster.set(net.id, { id: net.id, name: myName(), x: 0, y: 1.7, z: 0, yaw: 0, crouch: false, wIdx: 0, st: 0, sp: false, hp: 100, kills: 0, deaths: 0, dead: false, respT: 0, protT: 2, ping: 0, team: 'red', col: ch.suit || COLORS[0], visor: ch.visor || 0x38bdf8, gear: ch.gear || 'standard' });
         if (net.onLobbyUpdate) net.onLobbyUpdate();
       } else if (msg.type === 'joined') {
         net.id = msg.id; net.code = msg.code; net.isHost = false; net.inLobby = true;
@@ -438,9 +462,10 @@
       } else if (msg.type === 'peer-join') {
         const saved = net.savedStats.get(String(msg.name || '').toLowerCase());
         const col = saved ? saved.col : COLORS[net.roster.size % COLORS.length];
+        const team = net.roster.size % 2 === 0 ? 'red' : 'blue';
         net.roster.set(msg.id, {
           id: msg.id, name: msg.name, x: 0, y: 1.7, z: 0, yaw: 0, crouch: false, wIdx: 0, st: 0, sp: false,
-          hp: 100, kills: saved ? saved.kills : 0, deaths: saved ? saved.deaths : 0, dead: false, respT: 0, protT: 2, ping: 0, col
+          hp: 100, kills: saved ? saved.kills : 0, deaths: saved ? saved.deaths : 0, dead: false, respT: 0, protT: 2, ping: 0, team, col
         });
         setupPeer(msg.id, true);
         if (net.onLobbyUpdate) net.onLobbyUpdate();
@@ -483,19 +508,33 @@
     if (net.isHost) broadcastDc({ t: 'opts', opts: net.opts });
   };
 
+  net.toggleTeam = peerId => {
+    if (!net.isHost) return;
+    const p = net.roster.get(peerId);
+    if (!p) return;
+    p.team = p.team === 'red' ? 'blue' : 'red';
+    if (peerId === net.id) net.myTeam = p.team;
+    const teams = {};
+    for (const [id, pl] of net.roster) teams[id] = pl.team || 'red';
+    broadcastDc({ t: 'teams', teams });
+    if (net.onLobbyUpdate) net.onLobbyUpdate();
+  };
+
   net.startMatch = () => {
     if (!net.isHost) return;
     net.opts.map = net.opts.map || G.map || 'ruins';
     if (G.map !== net.opts.map && G.loadMap) G.loadMap(net.opts.map);
     net.active = true;
     net.savedStats.clear();
+    net.teamScores = { red: 0, blue: 0 };
     net.matchT = net.opts.timeLimit > 0 ? net.opts.timeLimit : 0;
     const spList = getSpawns();
     let idx = 0;
     for (const p of net.roster.values()) {
       const sp = spList[idx % spList.length];
       p.x = sp[0]; p.z = sp[1]; p.hp = 100; p.kills = 0; p.deaths = 0; p.dead = false; p.protT = 2.0; p.killer = ''; p.killerId = '';
-      if (p.id !== net.id) sendDc(net.dcs.get(p.id), { t: 'start', sp, opts: net.opts, matchT: net.matchT });
+      if (p.id === net.id) net.myTeam = p.team || 'red';
+      else sendDc(net.dcs.get(p.id), { t: 'start', sp, opts: net.opts, matchT: net.matchT, team: p.team || 'red' });
       idx++;
     }
     if (net.onMatchStart) net.onMatchStart(spList[0], false);
@@ -633,21 +672,29 @@
             if (pl.id === net.id) G.ffaRespawn(sp[0], sp[1]);
           }
         }
+        const effCol = net.opts.teamMode === 'tdm' ? TEAM_COLS[pl.team || 'red'] : pl.col;
+        const effVis = net.opts.teamMode === 'tdm' ? TEAM_COLS[pl.team || 'red'] : pl.visor;
         if (pl.id !== net.id) {
           let r = net.remotes.get(pl.id);
-          if (r && (r.col !== (pl.col || r.col) || r.visor !== (pl.visor || r.visor) || r.gear !== (pl.gear || r.gear))) {
+          if (r && (r.col !== (effCol || r.col) || r.visor !== (effVis || r.visor) || r.gear !== (pl.gear || r.gear))) {
             scene.remove(r.g); net.remotes.delete(pl.id); r = null;
           }
-          if (!r) r = makeRemoteRig(pl.id, pl.name, pl.col, pl.visor, pl.gear);
-          applySnapshot(r, { ...pl, w: pl.wIdx, prot: pl.protT > 0 });
+          if (!r) r = makeRemoteRig(pl.id, pl.name, effCol, effVis, pl.gear);
+          r.team = pl.team || 'red';
+          applySnapshot(r, { ...pl, col: effCol, vis: effVis, w: pl.wIdx, prot: pl.protT > 0 });
         }
       }
-      const list = [...net.roster.values()].map(pl => ({
-        id: pl.id, name: pl.name, x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, crouch: pl.crouch, w: pl.wIdx,
-        st: pl.st, sp: pl.sp, hp: pl.hp, kills: pl.kills, deaths: pl.deaths, dead: pl.dead,
-        prot: pl.protT > 0 ? 1 : 0, ping: pl.ping || 0, killer: pl.killer, killerId: pl.killerId, col: pl.col, vis: pl.visor, gr: pl.gear
-      }));
-      broadcastDc({ t: 's', tl: +net.matchT.toFixed(1), m: G.map === 'shoothouse' ? 1 : 0, list });
+      const list = [...net.roster.values()].map(pl => {
+        const effCol = net.opts.teamMode === 'tdm' ? TEAM_COLS[pl.team || 'red'] : pl.col;
+        const effVis = net.opts.teamMode === 'tdm' ? TEAM_COLS[pl.team || 'red'] : pl.visor;
+        return {
+          id: pl.id, name: pl.name, x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, crouch: pl.crouch, w: pl.wIdx,
+          st: pl.st, sp: pl.sp, hp: pl.hp, kills: pl.kills, deaths: pl.deaths, dead: pl.dead,
+          prot: pl.protT > 0 ? 1 : 0, ping: pl.ping || 0, killer: pl.killer, killerId: pl.killerId,
+          col: effCol, vis: effVis, gr: pl.gear, tm: pl.team || 'red'
+        };
+      });
+      broadcastDc({ t: 's', tl: +net.matchT.toFixed(1), m: G.map === 'shoothouse' ? 1 : 0, ts: net.teamScores, list });
     } else {
       const ch = G.charCfg || {};
       sendDc(net.dcs.values().next().value, {

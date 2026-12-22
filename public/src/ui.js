@@ -160,6 +160,22 @@
   let soloOpen = false, pendingJoinCode = '';
   const SUITS = [0x38bdf8, 0xef4444, 0x22c55e, 0xf59e0b, 0xa855f7, 0xf43f5e];
   const GEARS = [['standard', 'Vanguard'], ['heavy', 'Wraith'], ['recon', 'Phantom'], ['visor', 'Cyber-Ops']];
+  const GEAR_REQS = {
+    standard: { label: 'Default', check: () => true },
+    heavy: { label: 'Reach Wave 5', check: p => (p.bestWave || 0) >= 5 },
+    recon: { label: '10 MP Kills or Wave 10', check: p => (p.mpKills || 0) >= 10 || (p.bestWave || 0) >= 10 },
+    visor: { label: '3 MP Wins or 50 MP Kills', check: p => (p.mpWins || 0) >= 3 || (p.mpKills || 0) >= 50 }
+  };
+  G.cloudProgress = G.cloudProgress || {};
+  function isGearUnlocked(k) {
+    const req = GEAR_REQS[k];
+    if (!req) return true;
+    const p = {
+      ...G.cloudProgress,
+      bestWave: Math.max(Number(G.cloudProgress.bestWave || 0), Number(localStorage.getItem('arena_best_wave') || 0))
+    };
+    return req.check(p);
+  }
   const savedChar = JSON.parse(localStorage.getItem('arena_char') || '{}');
   const randCol = () => SUITS[Math.floor(Math.random() * SUITS.length)];
   const charCfg = (G.charCfg = { gear: savedChar.gear || 'standard', suit: randCol(), visor: randCol() });
@@ -196,6 +212,7 @@
 
   function renderChar() {
     initChar3d();
+    if (!isGearUnlocked(charCfg.gear)) charCfg.gear = 'standard';
     if (pScene && G.buildPlayerRig) {
       if (pRig) pScene.remove(pRig.g);
       pRig = G.buildPlayerRig({ col: charCfg.suit, visor: charCfg.visor, gear: charCfg.gear });
@@ -203,8 +220,24 @@
       pRig.armL.piv.rotation.x = -0.35;
       pScene.add(pRig.g);
     }
-    $('charGear').innerHTML = GEARS.map(([k, l]) => `<button type="button" class="mopt${charCfg.gear === k ? ' on' : ''}" style="padding:6px 11px;font-size:12px" data-g="${k}">${l}</button>`).join('');
-    $('charGear').querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { charCfg.gear = b.dataset.g; saveChar(); }; });
+    const hintEl = $('charUnlockHint');
+    if (hintEl) hintEl.textContent = '';
+    $('charGear').innerHTML = GEARS.map(([k, l]) => {
+      const ok = isGearUnlocked(k);
+      const req = GEAR_REQS[k] ? GEAR_REQS[k].label : '';
+      return `<button type="button" class="mopt${charCfg.gear === k ? ' on' : ''}${ok ? '' : ' locked'}" style="padding:6px 11px;font-size:12px" data-g="${k}" title="${ok ? l : 'Unlock: ' + req}">${ok ? '' : '🔒 '}${l}</button>`;
+    }).join('');
+    $('charGear').querySelectorAll('[data-g]').forEach(b => {
+      b.onclick = () => {
+        const k = b.dataset.g;
+        if (!isGearUnlocked(k)) {
+          if (hintEl && GEAR_REQS[k]) hintEl.textContent = `🔒 ${GEARS.find(g => g[0] === k)[1]}: ${GEAR_REQS[k].label}`;
+          return;
+        }
+        charCfg.gear = k;
+        saveChar();
+      };
+    });
   }
   function saveChar() {
     localStorage.setItem('arena_char', JSON.stringify({ gear: charCfg.gear }));
@@ -339,21 +372,68 @@
   G.pendingSubmit = false;
   let syncTimer = null, pendingPatch = {}, applyingCloud = false;
 
+  function getRankInfo(p) {
+    const pts = (p.mpWins || 0) * 50 + (p.mpKills || 0) * 5 + (p.bestWave || 0) * 10 + (p.gamesPlayed || 0) * 5;
+    if (pts >= 400) return { name: 'Apex', col: '#facc15' };
+    if (pts >= 180) return { name: 'Vanguard', col: '#c084fc' };
+    if (pts >= 60) return { name: 'Operative', col: '#38bdf8' };
+    return { name: 'Recruit', col: '#94a3b8' };
+  }
+
+  function renderCareerCard() {
+    const el = $('careerCard');
+    if (!el) return;
+    if (!G.authToken || !G.authName) { el.style.display = 'none'; return; }
+    const p = G.cloudProgress || {};
+    const gp = Number(p.gamesPlayed || 0), wins = Number(p.mpWins || 0), kills = Number(p.mpKills || 0);
+    const bestScore = Math.max(Number(p.bestScore || 0), Number(localStorage.getItem('arena_best') || 0));
+    const bestWave = Math.max(Number(p.bestWave || 0), Number(localStorage.getItem('arena_best_wave') || 0));
+    const winPct = gp > 0 ? Math.min(100, Math.round((wins / gp) * 100)) : 0;
+    const rk = getRankInfo({ gamesPlayed: gp, mpWins: wins, mpKills: kills, bestWave });
+    el.style.display = 'block';
+    el.innerHTML = `<div class="cr-head"><span>CAREER PROFILE</span><span class="cr-rank" style="color:${rk.col}">${rk.name}</span></div>
+      <div class="cr-grid">
+        <div class="cr-stat"><b>${bestScore}</b><span>Best Score</span></div>
+        <div class="cr-stat"><b>W${bestWave}</b><span>Best Wave</span></div>
+        <div class="cr-stat"><b>${gp}</b><span>Games</span></div>
+        <div class="cr-stat"><b>${kills}</b><span>MP Kills</span></div>
+        <div class="cr-stat"><b>${wins}</b><span>MP Wins</span></div>
+        <div class="cr-stat"><b>${winPct}%</b><span>Win Rate</span></div>
+      </div>`;
+  }
+
   G.syncProfile = patch => {
     if (!G.authToken || applyingCloud) return;
     if (patch.char_cfg) pendingPatch.char_cfg = { ...(pendingPatch.char_cfg || {}), ...patch.char_cfg };
     if (patch.settings) pendingPatch.settings = { ...(pendingPatch.settings || {}), ...patch.settings };
     if (patch.hud_layout !== undefined) pendingPatch.hud_layout = patch.hud_layout;
-    if (patch.progress) pendingPatch.progress = { ...(pendingPatch.progress || {}), ...patch.progress };
+    if (patch.progress) {
+      pendingPatch.progress = { ...(pendingPatch.progress || {}), ...patch.progress };
+      const p = G.cloudProgress;
+      if (patch.progress.bestScore !== undefined) p.bestScore = Math.max(Number(p.bestScore || 0), Number(patch.progress.bestScore || 0));
+      if (patch.progress.bestWave !== undefined) p.bestWave = Math.max(Number(p.bestWave || 0), Number(patch.progress.bestWave || 0));
+      if (patch.progress.addGames) p.gamesPlayed = Number(p.gamesPlayed || 0) + Number(patch.progress.addGames || 0);
+      if (patch.progress.addMpKills) p.mpKills = Number(p.mpKills || 0) + Number(patch.progress.addMpKills || 0);
+      if (patch.progress.addMpWin) p.mpWins = Number(p.mpWins || 0) + Number(patch.progress.addMpWin || 0);
+      renderCareerCard();
+      if (setOpen && curSetTab === 'char') renderChar();
+    }
     clearTimeout(syncTimer);
     syncTimer = setTimeout(async () => {
       const body = pendingPatch; pendingPatch = {};
       try {
-        await fetch('/api/profile', {
+        const res = await fetch('/api/profile', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${G.authToken}` },
           body: JSON.stringify(body)
         });
+        if (res.ok) {
+          const d = await res.json();
+          if (d && d.profile && d.profile.progress) {
+            G.cloudProgress = d.profile.progress;
+            renderCareerCard();
+          }
+        }
       } catch { }
     }, 450);
   };
@@ -379,9 +459,13 @@
         applyHudLayout();
       }
       if (p.progress) {
+        G.cloudProgress = p.progress;
         if (p.progress.bestScore > (Number(localStorage.getItem('arena_best')) || 0)) {
           localStorage.setItem('arena_best', String(p.progress.bestScore));
           if ($('best') && G.best !== undefined) { G.best = p.progress.bestScore; $('best').textContent = 'Best: ' + G.best; }
+        }
+        if (p.progress.bestWave > (Number(localStorage.getItem('arena_best_wave')) || 0)) {
+          localStorage.setItem('arena_best_wave', String(p.progress.bestWave));
         }
         let optsDirty = false;
         if (p.progress.map && G.MAPS && G.MAPS[p.progress.map] && G.map !== p.progress.map) {
@@ -401,6 +485,8 @@
         }
         if (optsDirty) renderOpts();
       }
+      renderCareerCard();
+      if (setOpen && curSetTab === 'char') renderChar();
     } finally { applyingCloud = false; }
   }
 
@@ -437,6 +523,7 @@
       if (!r.ok) throw new Error();
       G.pendingSubmit = false;
       $('subStatus').textContent = `Score saved to ${G.MODES[G.mode].label} leaderboard as ${G.authName}!`;
+      if (G.syncProfile) G.syncProfile({ progress: { bestScore: G.score, bestWave: G.wave } });
     } catch {
       $('subStatus').textContent = 'Could not reach server to save score.';
     }
@@ -450,7 +537,7 @@
       bar.innerHTML = `<div class="auth-user"><span class="dot"></span><span>${esc(G.authName)}</span><small>• Ready</small></div><button id="authOut" class="authsw">Switch</button>`;
       $('authOut').onclick = e => {
         e.stopPropagation();
-        G.authToken = ''; G.authName = '';
+        G.authToken = ''; G.authName = ''; G.cloudProgress = {};
         localStorage.removeItem('arena_token');
         renderAuth();
       };
@@ -494,6 +581,7 @@
         }
       };
     }
+    renderCareerCard();
   }
   renderAuth();
 
@@ -524,33 +612,45 @@
     $('lanStartBtn').style.display = net.isHost ? 'inline-block' : 'none';
     $('lanOptsBtn').style.display = net.isHost ? 'inline-block' : 'none';
     const ml = (G.MAPS[net.opts.map || 'ruins'] || {}).label || 'Overgrown Ruins';
+    const tm = net.opts.teamMode === 'tdm' ? 'TDM (Red vs Blue)' : 'FFA';
     const kl = net.opts.killLimit > 0 ? `${net.opts.killLimit} Kills` : 'Unlimited Kills';
     const tl = net.opts.timeLimit > 0 ? `${Math.round(net.opts.timeLimit / 60)} Min` : 'No Time Limit';
     const wl = WEP_LABELS[net.opts.wepRule || 'all'] || 'All Weapons';
-    $('lanOptSum').textContent = `${ml}  •  ${kl}  •  ${tl}  •  ${wl}`;
+    $('lanOptSum').textContent = `${tm}  •  ${ml}  •  ${kl}  •  ${tl}  •  ${wl}`;
     if (net.isHost) {
       renderMapGrid('lanMapGrid', net.opts.map || G.map, id => {
         G.net.setOpts({ map: id });
         renderLan();
       });
+      if ($('optTeam')) $('optTeam').value = net.opts.teamMode || 'ffa';
       $('optKills').value = String(net.opts.killLimit);
       $('optTime').value = String(net.opts.timeLimit);
       $('optWeps').value = net.opts.wepRule || 'all';
     }
+    const isTdm = net.opts.teamMode === 'tdm';
     if (net.isHost) {
       const rows = [...net.roster.values()].map(p => {
         const dc = net.dcs.get(p.id);
-        const col = '#' + (p.col || 0x38bdf8).toString(16).padStart(6, '0');
+        const t = p.team || 'red';
+        const col = isTdm ? (t === 'red' ? '#ef4444' : '#3b82f6') : '#' + (p.col || 0x38bdf8).toString(16).padStart(6, '0');
         const isH = p.id === net.id, ready = dc && dc.readyState === 'open';
         const badge = isH ? '<span class="lan-badge host">HOST</span>' : (ready ? `<span class="lan-badge ready">${dc.isRelay ? 'LAN' : 'READY'}</span>` : '<span class="lan-badge wait">WAIT</span>');
-        return `<div class="lan-peer"><span class="lan-pinfo"><span class="lan-dot" style="background:${col};color:${col}"></span>${esc(p.name)}</span>${badge}</div>`;
+        const tBtn = isTdm ? `<button type="button" class="team-pill ${t}" data-tpid="${p.id}" title="Click to switch team">${t.toUpperCase()}</button>` : '';
+        return `<div class="lan-peer"><span class="lan-pinfo"><span class="lan-dot" style="background:${col};color:${col}"></span>${esc(p.name)}</span><span style="display:flex;align-items:center;gap:6px">${tBtn}${badge}</span></div>`;
       });
-      $('lanPeers').innerHTML = `<div style="color:#94a3b8;font-size:11px;letter-spacing:1px;margin-bottom:4px">PLAYERS (${rows.length}/6)</div>` + rows.join('');
+      $('lanPeers').innerHTML = `<div style="color:#94a3b8;font-size:11px;letter-spacing:1px;margin-bottom:4px">PLAYERS (${rows.length}/6)${isTdm ? ' — Click team to swap' : ''}</div>` + rows.join('');
+      if (isTdm) {
+        $('lanPeers').querySelectorAll('[data-tpid]').forEach(b => {
+          b.onclick = e => { e.stopPropagation(); G.net.toggleTeam(b.dataset.tpid); };
+        });
+      }
     } else {
       const dc = net.dcs.values().next().value;
       const ready = dc && dc.readyState === 'open';
+      const myT = net.myTeam || 'red';
+      const tTag = isTdm ? `<span class="team-pill ${myT}" style="cursor:default;margin-right:6px">${myT.toUpperCase()}</span>` : '';
       $('lanPeers').innerHTML = ready
-        ? '<div class="lan-peer"><span class="lan-pinfo"><span class="lan-dot" style="background:#22c55e;color:#22c55e"></span>Connected to Host</span><span class="lan-badge ready">READY</span></div>'
+        ? `<div class="lan-peer"><span class="lan-pinfo"><span class="lan-dot" style="background:#22c55e;color:#22c55e"></span>Connected to Host</span><span>${tTag}<span class="lan-badge ready">READY</span></span></div>`
         : '<div class="lan-peer"><span class="lan-pinfo"><span class="lan-dot" style="background:#facc15;color:#facc15"></span>Connecting P2P...</span><span class="lan-badge wait">WAIT</span></div>';
     }
   }
@@ -604,11 +704,13 @@
   }
   const pushLanOpts = () => {
     G.net.setOpts({
+      teamMode: $('optTeam') ? $('optTeam').value : 'ffa',
       killLimit: +$('optKills').value,
       timeLimit: +$('optTime').value,
       wepRule: $('optWeps').value
     });
   };
+  if ($('optTeam')) $('optTeam').onchange = pushLanOpts;
   $('optKills').onchange = pushLanOpts;
   $('optTime').onchange = pushLanOpts;
   $('optWeps').onchange = pushLanOpts;
@@ -643,16 +745,26 @@
     }
     startPlay();
   };
-  G.net.onMatchEnd = (reason, standings) => {
+  G.net.onMatchEnd = (reason, standings, teamScores) => {
     G.playing = false; G.dead = false; G.mouse = false; G.tFire = false;
     G.gun.visible = true; $('cross').style.display = 'block'; document.body.classList.remove('dead-fx');
     $('ffaBoard').style.display = 'none';
+    if ($('tdmBar')) $('tdmBar').style.display = 'none';
     $('deathCam').style.display = 'none';
     if (document.pointerLockElement) document.exitPointerLock();
-    const winner = standings && standings[0] ? standings[0].name : 'Nobody';
-    $('ffaEndTitle').textContent = `🏆 ${winner} WINS!`;
-    $('ffaEndSub').textContent = reason || 'Match Complete';
     const list = standings || [];
+    const isTdm = G.net.opts.teamMode === 'tdm';
+    const ts = teamScores || G.net.teamScores || { red: 0, blue: 0 };
+    let winTeam = '';
+    if (isTdm) {
+      winTeam = ts.red > ts.blue ? 'red' : (ts.blue > ts.red ? 'blue' : 'draw');
+      $('ffaEndTitle').textContent = winTeam === 'draw' ? '🤝 DRAW!' : `🏆 ${winTeam.toUpperCase()} TEAM WINS!`;
+      $('ffaEndSub').textContent = `RED ${ts.red}  –  ${ts.blue} BLUE  •  ${reason || 'Match Complete'}`;
+    } else {
+      const winner = list[0] ? list[0].name : 'Nobody';
+      $('ffaEndTitle').textContent = `🏆 ${winner} WINS!`;
+      $('ffaEndSub').textContent = reason || 'Match Complete';
+    }
     const minDeaths = list.length ? Math.min(...list.map(r => r.deaths)) : 0;
     const medals = ['🥇', '🥈', '🥉'];
     if ($('ffaPodium')) {
@@ -665,13 +777,16 @@
       list.map((r, i) => {
         const sc = Math.max(0, r.kills * 100 - r.deaths * 25);
         const me = r.id === G.net.id;
-        return `<div class="ffarow${me ? ' me' : ''}"><span>${i + 1}</span><span>${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${sc}</span><span>${r.ping ? r.ping + 'ms' : '-'}</span></div>`;
+        const tBadge = isTdm ? `<span class="team-pill ${r.team || 'red'}" style="cursor:default;margin-right:4px">${(r.team || 'red')[0].toUpperCase()}</span>` : '';
+        return `<div class="ffarow${me ? ' me' : ''}"><span>${i + 1}</span><span>${tBadge}${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${sc}</span><span>${r.ping ? r.ping + 'ms' : '-'}</span></div>`;
       }).join('');
     $('ffaRematchBtn').style.display = G.net.isHost ? 'inline-block' : 'none';
     $('ffaWaitMsg').style.display = G.net.isHost ? 'none' : 'block';
     $('ffaEnd').style.display = 'flex';
     const myRow = list.find(r => r.id === G.net.id);
-    const won = list.length > 0 && list[0].id === G.net.id ? 1 : 0;
+    const won = isTdm
+      ? (winTeam !== 'draw' && (myRow ? myRow.team : G.net.myTeam) === winTeam ? 1 : 0)
+      : (list.length > 0 && list[0].id === G.net.id ? 1 : 0);
     if (G.syncProfile) G.syncProfile({ progress: { addGames: 1, addMpKills: myRow ? myRow.kills : 0, addMpWin: won } });
   };
 
@@ -1000,26 +1115,38 @@
     if (_hud.relVis !== relVis) { _hud.relVis = relVis; $('relwrap').style.display = relVis; }
     if (G.reloadT > 0) $('relfill').style.width = ((1 - G.reloadT / G.relDur) * 100) + '%';
     if (G.net.active) {
+      const isTdm = G.net.opts.teamMode === 'tdm';
+      if ($('tdmBar')) {
+        $('tdmBar').style.display = isTdm ? 'flex' : 'none';
+        if (isTdm) {
+          const ts = G.net.teamScores || { red: 0, blue: 0 };
+          $('tdmRed').textContent = ts.red || 0;
+          $('tdmBlue').textContent = ts.blue || 0;
+        }
+      }
       const kl = G.net.opts.killLimit > 0 ? ` / ${G.net.opts.killLimit}K` : '';
-      const wvTxt = `LAN FFA (${G.net.code})  •  ${G.myKills || 0}${kl}  •  ${G.myDeaths || 0}D`;
+      const modeTag = isTdm ? `TDM ${(G.net.myTeam || 'red').toUpperCase()}` : 'LAN FFA';
+      const wvTxt = `${modeTag} (${G.net.code})  •  ${G.myKills || 0}${kl}  •  ${G.myDeaths || 0}D`;
       const scTxt = `Players ${G.net.remotes.size + 1}  •  ${G.net.myPing || 0}ms  •  <kbd>Tab</kbd> Scoreboard`;
       if (_hud.wave !== wvTxt) { _hud.wave = wvTxt; $('wave').textContent = wvTxt; }
       if (_hud.score !== scTxt) { _hud.score = scTxt; $('score').innerHTML = scTxt; }
       if ($('shieldBadge')) $('shieldBadge').style.display = (G.spawnProt && !G.dead) ? 'block' : 'none';
       if ($('ffaBoard').style.display === 'block') {
         const myPing = G.net.isHost ? 0 : (G.net.myPing || 0);
-        const rows = [{ name: G.authName || localStorage.getItem('arena_name') || 'You', kills: G.myKills || 0, deaths: G.myDeaths || 0, ping: myPing, me: true }];
-        for (const r of G.net.remotes.values()) rows.push({ name: r.name, kills: r.kills, deaths: r.deaths, ping: r.ping || 0 });
+        const rows = [{ name: G.authName || localStorage.getItem('arena_name') || 'You', kills: G.myKills || 0, deaths: G.myDeaths || 0, ping: myPing, team: G.net.myTeam || 'red', me: true }];
+        for (const r of G.net.remotes.values()) rows.push({ name: r.name, kills: r.kills, deaths: r.deaths, ping: r.ping || 0, team: r.team || 'red' });
         rows.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
         $('ffaBoard').innerHTML = `<div class="ffarow head"><span>#</span><span>Player</span><span>K</span><span>D</span><span>Score</span><span>Ping</span></div>` +
           rows.map((r, i) => {
             const sc = Math.max(0, r.kills * 100 - r.deaths * 25);
             const pCol = r.ping < 50 ? '#4ade80' : r.ping < 120 ? '#facc15' : '#f87171';
             const pTxt = r.ping ? `<span style="color:${pCol}">${r.ping}ms</span>` : '<span style="color:#94a3b8">Host</span>';
-            return `<div class="ffarow${r.me ? ' me' : ''}"><span>${i + 1}</span><span>${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${sc}</span><span>${pTxt}</span></div>`;
+            const tBadge = isTdm ? `<span class="team-pill ${r.team || 'red'}" style="cursor:default;margin-right:4px">${(r.team || 'red')[0].toUpperCase()}</span>` : '';
+            return `<div class="ffarow${r.me ? ' me' : ''}"><span>${i + 1}</span><span>${tBadge}${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${sc}</span><span>${pTxt}</span></div>`;
           }).join('');
       }
     } else {
+      if ($('tdmBar')) $('tdmBar').style.display = 'none';
       if ($('shieldBadge')) $('shieldBadge').style.display = 'none';
       const wvTxt = 'Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length);
       const scTxt = 'Score ' + G.score;
