@@ -37,6 +37,7 @@
     $('sAuto').checked = cfg.auto; $('sHoldAds').checked = cfg.holdAds; $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
     localStorage.setItem('arena_cfg', JSON.stringify(cfg));
     G.updateTouchUi();
+    if (G.syncProfile) G.syncProfile({ settings: { ...cfg, seenChar: localStorage.getItem('arena_seen_char') === '1' } });
   }
   applyCfg();
 
@@ -120,6 +121,7 @@
         localStorage.setItem('arena_seen_char', '1');
         syncCharNewBadge();
         renderChar();
+        if (G.syncProfile) G.syncProfile({ settings: { seenChar: true } });
       }
     };
   });
@@ -208,6 +210,7 @@
     localStorage.setItem('arena_char', JSON.stringify({ gear: charCfg.gear }));
     if (G.applyCharCosmetics) G.applyCharCosmetics(charCfg);
     renderChar();
+    if (G.syncProfile) G.syncProfile({ char_cfg: { gear: charCfg.gear } });
   }
   function hasCallsign() { return !!(G.authToken && G.authName); }
   function requireCallsign() {
@@ -246,6 +249,7 @@
       if (G.loadMap) G.loadMap(id);
       G.reset();
       renderOpts();
+      if (G.syncProfile) G.syncProfile({ progress: { map: id } });
     });
     $('modeSel').innerHTML = Object.entries(G.MODES).map(([k, v]) => `<button class="mopt${G.mode === k ? ' on' : ''}" data-mode="${k}">${v.label}</button>`).join('');
     $('diffSel').innerHTML = Object.entries(G.DIFFS).map(([k, v]) => `<button class="mopt${G.diff === k ? ' on' : ''}" data-diff="${k}">${v.label}</button>`).join('');
@@ -257,6 +261,7 @@
         localStorage.setItem('arena_mode', G.mode);
         G.reset();
         renderOpts();
+        if (G.syncProfile) G.syncProfile({ progress: { mode: G.mode } });
       };
     });
     $('diffSel').querySelectorAll('.mopt').forEach(b => {
@@ -266,6 +271,7 @@
         localStorage.setItem('arena_diff', G.diff);
         G.reset();
         renderOpts();
+        if (G.syncProfile) G.syncProfile({ progress: { diff: G.diff } });
       };
     });
   }
@@ -327,10 +333,83 @@
   $('lbBtn').onclick = e => { e.stopPropagation(); toggleLb(true); };
   $('lbClose').onclick = () => toggleLb(false);
 
-  // Lightweight Callsign + 4-Digit PIN Auth
+  // Lightweight Callsign + 4-Digit PIN Auth + Cloud Profile Sync
   G.authToken = localStorage.getItem('arena_token') || '';
   G.authName = localStorage.getItem('arena_name') || '';
   G.pendingSubmit = false;
+  let syncTimer = null, pendingPatch = {}, applyingCloud = false;
+
+  G.syncProfile = patch => {
+    if (!G.authToken || applyingCloud) return;
+    if (patch.char_cfg) pendingPatch.char_cfg = { ...(pendingPatch.char_cfg || {}), ...patch.char_cfg };
+    if (patch.settings) pendingPatch.settings = { ...(pendingPatch.settings || {}), ...patch.settings };
+    if (patch.hud_layout !== undefined) pendingPatch.hud_layout = patch.hud_layout;
+    if (patch.progress) pendingPatch.progress = { ...(pendingPatch.progress || {}), ...patch.progress };
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(async () => {
+      const body = pendingPatch; pendingPatch = {};
+      try {
+        await fetch('/api/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${G.authToken}` },
+          body: JSON.stringify(body)
+        });
+      } catch { }
+    }, 450);
+  };
+
+  function applyCloudProfile(p) {
+    if (!p) return;
+    applyingCloud = true;
+    try {
+      if (p.char_cfg && p.char_cfg.gear) {
+        charCfg.gear = p.char_cfg.gear;
+        localStorage.setItem('arena_char', JSON.stringify({ gear: charCfg.gear }));
+        if (G.applyCharCosmetics) G.applyCharCosmetics(charCfg);
+      }
+      if (p.settings && Object.keys(p.settings).length) {
+        if (p.settings.seenChar) { localStorage.setItem('arena_seen_char', '1'); syncCharNewBadge(); }
+        Object.assign(cfg, p.settings);
+        delete cfg.seenChar;
+        applyCfg();
+      }
+      if (p.hud_layout && Object.keys(p.hud_layout).length) {
+        hudLayout = p.hud_layout;
+        localStorage.setItem('arena_touch_layout', JSON.stringify(hudLayout));
+        applyHudLayout();
+      }
+      if (p.progress) {
+        if (p.progress.bestScore > (Number(localStorage.getItem('arena_best')) || 0)) {
+          localStorage.setItem('arena_best', String(p.progress.bestScore));
+          if ($('best') && G.best !== undefined) { G.best = p.progress.bestScore; $('best').textContent = 'Best: ' + G.best; }
+        }
+        let optsDirty = false;
+        if (p.progress.map && G.MAPS && G.MAPS[p.progress.map] && G.map !== p.progress.map) {
+          localStorage.setItem('arena_map', p.progress.map);
+          if (G.loadMap) G.loadMap(p.progress.map);
+          optsDirty = true;
+        }
+        if (p.progress.mode && G.MODES && G.MODES[p.progress.mode] && G.mode !== p.progress.mode) {
+          G.mode = p.progress.mode;
+          localStorage.setItem('arena_mode', G.mode);
+          optsDirty = true;
+        }
+        if (p.progress.diff && G.DIFFS && G.DIFFS[p.progress.diff] && G.diff !== p.progress.diff) {
+          G.diff = p.progress.diff;
+          localStorage.setItem('arena_diff', G.diff);
+          optsDirty = true;
+        }
+        if (optsDirty) renderOpts();
+      }
+    } finally { applyingCloud = false; }
+  }
+
+  if (G.authToken) {
+    fetch('/api/me', { headers: { Authorization: `Bearer ${G.authToken}` } })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d && d.profile) applyCloudProfile(d.profile); })
+      .catch(() => { });
+  }
 
   G.submitScore = async () => {
     if (!G.authToken || G.score <= 0) {
@@ -396,6 +475,14 @@
           G.authToken = d.token; G.authName = d.name;
           localStorage.setItem('arena_token', d.token);
           localStorage.setItem('arena_name', d.name);
+          if (d.isNew) {
+            G.syncProfile({
+              char_cfg: { gear: charCfg.gear },
+              settings: { ...cfg, seenChar: localStorage.getItem('arena_seen_char') === '1' },
+              hud_layout: hudLayout,
+              progress: { bestScore: Number(localStorage.getItem('arena_best')) || 0, map: G.map }
+            });
+          } else if (d.profile) applyCloudProfile(d.profile);
           renderAuth();
           $('subStatus').textContent = '';
           if (pendingJoinCode) {
@@ -583,6 +670,9 @@
     $('ffaRematchBtn').style.display = G.net.isHost ? 'inline-block' : 'none';
     $('ffaWaitMsg').style.display = G.net.isHost ? 'none' : 'block';
     $('ffaEnd').style.display = 'flex';
+    const myRow = list.find(r => r.id === G.net.id);
+    const won = list.length > 0 && list[0].id === G.net.id ? 1 : 0;
+    if (G.syncProfile) G.syncProfile({ progress: { addGames: 1, addMpKills: myRow ? myRow.kills : 0, addMpWin: won } });
   };
 
   $('quitBtn').onclick = e => {
@@ -849,8 +939,8 @@
     hudLayout[selCtrl] = { ...(hudLayout[selCtrl] || {}), alpha: +$('ehAlpha').value };
     applyHudLayout();
   };
-  $('ehReset').onclick = () => { hudLayout = {}; localStorage.removeItem('arena_touch_layout'); applyHudLayout(); selectCtrl(selCtrl || 'tFire'); };
-  $('ehDone').onclick = () => setHudEdit(false);
+  $('ehReset').onclick = () => { hudLayout = {}; localStorage.removeItem('arena_touch_layout'); applyHudLayout(); selectCtrl(selCtrl || 'tFire'); if (G.syncProfile) G.syncProfile({ hud_layout: {} }); };
+  $('ehDone').onclick = () => { setHudEdit(false); if (G.syncProfile) G.syncProfile({ hud_layout: hudLayout }); };
   $('sEditHud').onclick = () => setHudEdit(true);
 
   // Throttled Radar (~20 FPS)
