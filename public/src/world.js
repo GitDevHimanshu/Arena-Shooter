@@ -673,6 +673,102 @@
     return m;
   };
 
+  G.buildPlayerRig = ({ col = 0x38bdf8, visor = 0x38bdf8, gear = 'standard' } = {}) => {
+    const g = new THREE.Group(), body = new THREE.Group();
+    g.add(body);
+    const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.48, metalness: 0.18 });
+    const mh = new THREE.MeshStandardMaterial({ color: 0xd9a98a, roughness: 0.68 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x151922, roughness: 0.55 });
+    const armor = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.35 });
+    const eye = new THREE.MeshBasicMaterial({ color: visor });
+    const trim = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, roughness: 0.35 });
+    const P = (geo, mat, x, y, z, par) => {
+      const o = new THREE.Mesh(geo, mat);
+      o.position.set(x, y, z); o.castShadow = true; par.add(o); return o;
+    };
+    const torso = P(new THREE.CylinderGeometry(0.36, 0.3, 1.04, 10), m, 0, 1.25, 0, body);
+    P(new THREE.BoxGeometry(0.68, 0.56, 0.46), armor, 0, 0.16, 0.01, torso);
+    P(new THREE.BoxGeometry(0.18, 0.18, 0.06), eye, 0, 0.2, 0.25, torso);
+    P(new THREE.CylinderGeometry(0.34, 0.35, 0.14, 10), dark, 0, -0.42, 0, torso);
+    if (gear === 'heavy') {
+      // Wraith: swept aero-thruster jump-pack wings + glowing thruster nozzles
+      P(new THREE.BoxGeometry(0.34, 0.52, 0.18), armor, 0, 0.18, -0.28, torso);
+      for (const sx of [-1, 1]) {
+        const wing = P(new THREE.BoxGeometry(0.54, 0.14, 0.18), trim, sx * 0.38, 0.32, -0.34, torso);
+        wing.rotation.z = sx * 0.38; wing.rotation.y = -sx * 0.22;
+        P(new THREE.CylinderGeometry(0.06, 0.08, 0.16, 8), eye, sx * 0.16, -0.06, -0.36, torso);
+      }
+    } else if (gear === 'recon') {
+      // Phantom: flowing tactical cape + crossed back blades + high collar
+      const cape = P(new THREE.BoxGeometry(0.78, 1.28, 0.06), dark, 0, -0.14, -0.34, torso);
+      cape.rotation.x = 0.14;
+      P(new THREE.BoxGeometry(0.78, 0.08, 0.07), trim, 0, -0.74, -0.42, torso).rotation.x = 0.14;
+      for (const sx of [-1, 1]) {
+        const blade = P(new THREE.BoxGeometry(0.06, 0.85, 0.03), trim, sx * 0.08, 0.32, -0.27, torso);
+        blade.rotation.z = sx * 0.55;
+      }
+    } else if (gear === 'visor') {
+      // Cyber-Ops: glowing spine reactor & angled shoulder wing-fins
+      P(new THREE.BoxGeometry(0.16, 0.68, 0.14), dark, 0, 0.12, -0.27, torso);
+      P(new THREE.BoxGeometry(0.08, 0.54, 0.06), eye, 0, 0.12, -0.34, torso);
+      for (const sx of [-1, 1]) {
+        const fin = P(new THREE.BoxGeometry(0.08, 0.42, 0.28), trim, sx * 0.48, 0.42, -0.06, torso);
+        fin.rotation.z = -sx * 0.45;
+      }
+    }
+    const head = P(new THREE.SphereGeometry(0.26, 12, 10), mh, 0, 2.08, 0, body);
+    if (gear === 'recon') {
+      // Pointed stealth hood + glowing X-mask
+      P(new THREE.ConeGeometry(0.33, 0.52, 8), dark, 0, 0.16, -0.02, head);
+      P(new THREE.BoxGeometry(0.3, 0.14, 0.14), armor, 0, -0.04, 0.2, head);
+      P(new THREE.BoxGeometry(0.24, 0.06, 0.06), eye, 0, 0.04, 0.26, head);
+    } else if (gear === 'heavy') {
+      // Wraith: sleek swept Spec-Ops helmet + dual glowing cheek vents + split crest
+      P(new THREE.SphereGeometry(0.29, 12, 10), dark, 0, 0.06, -0.02, head);
+      P(new THREE.BoxGeometry(0.1, 0.14, 0.42), trim, 0, 0.24, -0.04, head);
+      for (const sx of [-1, 1]) P(new THREE.BoxGeometry(0.12, 0.06, 0.14), eye, sx * 0.1, 0.03, 0.25, head);
+    } else if (gear === 'visor') {
+      // Mecha-helmet with twin antenna horns + wide wrap-around visor
+      P(new THREE.BoxGeometry(0.48, 0.42, 0.48), armor, 0, 0.04, 0, head);
+      P(new THREE.BoxGeometry(0.5, 0.12, 0.26), eye, 0, 0.04, 0.16, head);
+      for (const sx of [-1, 1]) P(new THREE.BoxGeometry(0.06, 0.28, 0.14), trim, sx * 0.24, 0.26, -0.04, head);
+    } else {
+      P(new THREE.SphereGeometry(0.29, 12, 10), armor, 0, 0.06, -0.02, head);
+      P(new THREE.BoxGeometry(0.38, 0.05, 0.32), trim, 0, 0.18, -0.02, head);
+      P(new THREE.BoxGeometry(0.34, 0.08, 0.12), eye, 0, 0.03, 0.24, head);
+    }
+    const limb = (w, l, x, y, boot) => {
+      const piv = new THREE.Group(); piv.position.set(x, y, 0); body.add(piv);
+      P(new THREE.SphereGeometry(w * 0.54, 10, 8), dark, 0, 0, 0, piv);
+      const mesh = P(new THREE.CylinderGeometry(w * 0.52, w * 0.42, l, 10), m, 0, -l / 2, 0, piv);
+      if (boot) {
+        P(new THREE.BoxGeometry(w + 0.04, 0.22, w + 0.1), dark, 0, -l / 2 + 0.11, 0.02, mesh);
+        P(new THREE.SphereGeometry(w * 0.48, 8, 6), armor, 0, 0.04, 0.04, mesh);
+      } else {
+        P(new THREE.CylinderGeometry(w * 0.56, w * 0.56, 0.08, 10), trim, 0, -l * 0.25, 0, mesh);
+      }
+      return { piv, mesh };
+    };
+    const legL = limb(0.27, 0.72, -0.2, 0.72, true), legR = limb(0.27, 0.72, 0.2, 0.72, true);
+    const armL = limb(0.21, 0.74, -0.48, 1.7, false), armR = limb(0.21, 0.74, 0.48, 1.7, false);
+    const wMatWood = getMat(plankT, 0xb45309, 0.78);
+    const wMatSteel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.65 });
+    const wMatBlue = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.45 });
+    const wMatOlive = new THREE.MeshStandardMaterial({ color: 0x3f4d36, roughness: 0.6 });
+    const wMatGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const mkW = () => { const wg = new THREE.Group(); wg.position.set(0, -0.58, 0.16); armR.mesh.add(wg); return wg; };
+    const w0 = mkW(); P(new THREE.BoxGeometry(0.08, 0.09, 0.26), dark, 0, 0.02, 0.04, w0); P(new THREE.BoxGeometry(0.07, 0.12, 0.08), dark, 0, -0.06, -0.03, w0);
+    const w1 = mkW(); P(new THREE.BoxGeometry(0.09, 0.11, 0.56), dark, 0, 0, 0.12, w1); P(new THREE.BoxGeometry(0.05, 0.05, 0.34), trim, 0, 0.07, 0.08, w1); P(new THREE.BoxGeometry(0.06, 0.16, 0.08), dark, 0, -0.1, 0.12, w1);
+    const w2 = mkW(); P(new THREE.BoxGeometry(0.1, 0.1, 0.32), wMatWood, 0, -0.02, -0.02, w2); P(new THREE.CylinderGeometry(0.028, 0.028, 0.48, 8), wMatSteel, -0.03, 0.03, 0.26, w2).rotation.x = Math.PI / 2; P(new THREE.CylinderGeometry(0.028, 0.028, 0.48, 8), wMatSteel, 0.03, 0.03, 0.26, w2).rotation.x = Math.PI / 2;
+    const w3 = mkW(); P(new THREE.BoxGeometry(0.09, 0.11, 0.52), wMatBlue, 0, 0, 0.08, w3); P(new THREE.CylinderGeometry(0.022, 0.025, 0.58, 8), wMatSteel, 0, 0.02, 0.46, w3).rotation.x = Math.PI / 2; P(new THREE.CylinderGeometry(0.035, 0.035, 0.26, 8), eye, 0, 0.11, 0.12, w3).rotation.x = Math.PI / 2;
+    const w4 = mkW(); P(new THREE.CylinderGeometry(0.085, 0.085, 0.72, 10), wMatOlive, 0, 0.04, 0.1, w4).rotation.x = Math.PI / 2; P(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10), wMatGold, 0, 0.04, 0.36, w4).rotation.x = Math.PI / 2;
+    const w5 = mkW(); P(new THREE.BoxGeometry(0.04, 0.1, 0.05), dark, 0, 0, 0, w5); P(new THREE.BoxGeometry(0.02, 0.04, 0.24), wMatSteel, 0, 0.02, 0.14, w5);
+    const wepModels = [w0, w1, w2, w3, w4, w5];
+    const setWep = idx => { wepModels.forEach((w, i) => { w.visible = i === (idx ?? 1); }); };
+    setWep(1);
+    return { g, body, torso, head, legL, legR, armL, armR, setWep, parts: [torso, head, legL.mesh, legR.mesh, armL.mesh, armR.mesh] };
+  };
+
   function makePickupMesh(d) {
     const g = new THREE.Group();
     const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0) => {

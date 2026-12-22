@@ -67,6 +67,7 @@
     document.body.classList.remove('dead-fx');
     if ($('deathCam')) $('deathCam').style.display = 'none';
     if ($('killfeed')) $('killfeed').innerHTML = '';
+    if (G.randomizeCharColor) G.randomizeCharColor();
     if (G.loadMap) G.loadMap(G.map);
     $('subStatus').textContent = '';
     $('playBtn').textContent = '▶ SOLO';
@@ -513,7 +514,7 @@
     gun.rotation.z += (targetTilt - gun.rotation.z) * Math.min(1, dt * 12);
     gun.position.y = (G.ads ? -0.18 : (sprinting ? -0.25 : -0.22)) - G.landDip + brY + relBumpY + Math.sin(now / (sprinting ? 140 : 200)) * (moving ? (sprinting ? 0.013 : 0.008) : 0);
     const scoped = G.playing && !G.dead && !G.knifeOut && G.ads && WEPS[G.wIdx].scope && G.reloadT <= 0;
-    gun.visible = !G.dead && !scoped;
+    gun.visible = G.playing && !G.dead && !scoped;
     if ($('scopeOverlay')) $('scopeOverlay').style.display = scoped ? 'block' : 'none';
     if (!G.dead) {
       $('cross').style.display = scoped ? 'none' : 'block';

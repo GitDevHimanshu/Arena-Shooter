@@ -14,11 +14,14 @@
   const mCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
   const mOlive = new THREE.MeshStandardMaterial({ color: 0x3f4d36, roughness: 0.6 });
   const mGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-  const mGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
-  const mSleeve = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 });
+  const mGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+  const mSleeve = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
   G.applyCharCosmetics = ch => {
     if (!ch) return;
-    if (ch.suit) mSleeve.color.setHex(ch.suit).multiplyScalar(0.75);
+    if (ch.suit) {
+      mSleeve.color.setHex(ch.suit).multiplyScalar(0.95);
+      mGlove.color.setHex(0x1e293b).lerp(mSleeve.color, 0.28);
+    }
     if (ch.visor) mCyan.color.setHex(ch.visor);
   };
   const addHand = (par, x, y, z, sx = 1, rx = 0, ry = 0) => {
@@ -27,11 +30,12 @@
     // Palm + curled fingers grip
     gP(new THREE.BoxGeometry(0.056, 0.05, 0.07), mGlove, 0, 0, 0, hg);
     gP(new THREE.BoxGeometry(0.058, 0.022, 0.036), mGlove, 0, -0.022, -0.018, hg, 0.45);
-    // Articulated wrist + angled forearm sleeve toward shoulder
+    // Articulated wrist + angled forearm sleeve + glowing skin cuff stripe
     const arm = new THREE.Group();
     arm.position.set(0.018 * sx, -0.022, 0.095);
     arm.rotation.set(0.24, -0.18 * sx, 0);
     gP(new THREE.CylinderGeometry(0.032, 0.038, 0.22, 8), mSleeve, 0, 0, 0.03, arm, Math.PI / 2);
+    gP(new THREE.CylinderGeometry(0.035, 0.035, 0.018, 8), mCyan, 0, 0, -0.04, arm, Math.PI / 2);
     if (sx < 0) {
       gP(new THREE.BoxGeometry(0.044, 0.014, 0.032), mDark, 0, 0.032, -0.05, arm);
       gP(new THREE.BoxGeometry(0.028, 0.006, 0.022), mCyan, 0, 0.039, -0.05, arm);

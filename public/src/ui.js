@@ -79,6 +79,7 @@
       $('playBtn').textContent = '▶ RESUME';
       $('multiBtn').style.display = 'none';
       $('quitBtn').style.display = 'inline-block';
+      menu.classList.add('paused');
       menu.style.display = 'flex';
     }
     G.updateTouchUi();
@@ -103,10 +104,23 @@
   }
   $('setBtn').onclick = e => { e.stopPropagation(); toggleSet(); };
   $('setClose').onclick = () => toggleSet();
+  let curSetTab = 'aim';
+  const syncCharNewBadge = () => {
+    const seen = localStorage.getItem('arena_seen_char') === '1';
+    if ($('setBtnNew')) $('setBtnNew').style.display = seen ? 'none' : 'inline-block';
+    if ($('charTabNew')) $('charTabNew').style.display = seen ? 'none' : 'inline-block';
+  };
+  syncCharNewBadge();
   document.querySelectorAll('#setTabs [data-stab]').forEach(b => {
     b.onclick = () => {
+      curSetTab = b.dataset.stab;
       document.querySelectorAll('#setTabs [data-stab]').forEach(x => x.classList.toggle('on', x === b));
-      document.querySelectorAll('#set .set-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === b.dataset.stab));
+      document.querySelectorAll('#set .set-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === curSetTab));
+      if (curSetTab === 'char') {
+        localStorage.setItem('arena_seen_char', '1');
+        syncCharNewBadge();
+        renderChar();
+      }
     };
   });
 
@@ -141,66 +155,60 @@
   }
   $('shopClose').onclick = () => toggleShop();
 
-  let soloOpen = false, charOpen = false, pendingJoinCode = '';
-  const SUITS = [0x38bdf8, 0xef4444, 0x22c55e, 0xf59e0b, 0xa855f7, 0x64748b];
-  const VISORS = [0x38bdf8, 0xef4444, 0xfacc15, 0x4ade80, 0xe879f9];
-  const GEARS = [['standard', 'Standard'], ['visor', 'Tactical'], ['heavy', 'Heavy'], ['recon', 'Recon']];
-  const charCfg = (G.charCfg = { suit: 0x38bdf8, visor: 0x38bdf8, gear: 'standard', ...JSON.parse(localStorage.getItem('arena_char') || '{}') });
-  if (G.applyCharCosmetics) G.applyCharCosmetics(charCfg);
+  let soloOpen = false, pendingJoinCode = '';
+  const SUITS = [0x38bdf8, 0xef4444, 0x22c55e, 0xf59e0b, 0xa855f7, 0xf43f5e];
+  const GEARS = [['standard', 'Vanguard'], ['heavy', 'Wraith'], ['recon', 'Phantom'], ['visor', 'Cyber-Ops']];
+  const savedChar = JSON.parse(localStorage.getItem('arena_char') || '{}');
+  const randCol = () => SUITS[Math.floor(Math.random() * SUITS.length)];
+  const charCfg = (G.charCfg = { gear: savedChar.gear || 'standard', suit: randCol(), visor: randCol() });
+  G.randomizeCharColor = () => {
+    charCfg.suit = randCol();
+    charCfg.visor = charCfg.suit;
+    if (G.applyCharCosmetics) G.applyCharCosmetics(charCfg);
+    if (setOpen && curSetTab === 'char') renderChar();
+  };
+  G.randomizeCharColor();
 
-  function drawCharPrev() {
-    const cv = $('charPrev'); if (!cv) return;
-    const g = cv.getContext('2d'), w = cv.width, h = cv.height;
-    g.clearRect(0, 0, w, h);
-    const sc = '#' + charCfg.suit.toString(16).padStart(6, '0');
-    const vc = '#' + charCfg.visor.toString(16).padStart(6, '0');
-    g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(w / 2, h - 14, 30, 7, 0, 0, 7); g.fill();
-    g.fillStyle = sc;
-    g.fillRect(w / 2 - 14, 96, 11, 36); g.fillRect(w / 2 + 3, 96, 11, 36);
-    g.fillRect(w / 2 - 28, 52, 10, 38); g.fillRect(w / 2 + 18, 52, 10, 38);
-    g.fillRect(w / 2 - 18, 48, 36, 48);
-    g.fillStyle = '#334155'; g.fillRect(w / 2 - 15, 52, 30, 26);
-    if (charCfg.gear === 'heavy') {
-      g.fillRect(w / 2 - 26, 46, 12, 12); g.fillRect(w / 2 + 14, 46, 12, 12);
-    } else if (charCfg.gear === 'recon') {
-      g.fillStyle = '#94a3b8'; g.fillRect(w / 2 - 16, 26, 3, 24);
-    }
-    g.fillStyle = '#334155'; g.beginPath(); g.arc(w / 2, 32, 16, 0, 7); g.fill();
-    g.fillStyle = vc; g.shadowColor = vc; g.shadowBlur = 8;
-    if (charCfg.gear === 'visor') {
-      g.beginPath(); g.arc(w / 2 - 6, 32, 4, 0, 7); g.arc(w / 2 + 6, 32, 4, 0, 7); g.fill();
-    } else g.fillRect(w / 2 - 10, 29, 20, 5);
-    g.shadowBlur = 0;
+  // Live 3D Character Preview inside Settings -> Character tab
+  let pRen = null, pScene = null, pCam = null, pRig = null, pRaf = 0;
+  function initChar3d() {
+    if (pRen || !G.buildPlayerRig) return;
+    const c = $('charPrev'); if (!c) return;
+    pRen = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true });
+    pRen.setPixelRatio(Math.min(devicePixelRatio, 2));
+    pRen.setSize(c.width, c.height, false);
+    pScene = new THREE.Scene();
+    pCam = new THREE.PerspectiveCamera(40, c.width / c.height, 0.1, 20);
+    pCam.position.set(0, 1.35, 3.6);
+    pCam.lookAt(0, 1.15, 0);
+    pScene.add(new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 1.1));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(2, 4, 3); pScene.add(dl);
+    const tick = now => {
+      pRaf = requestAnimationFrame(tick);
+      if (!setOpen || curSetTab !== 'char') return;
+      if (pRig) pRig.g.rotation.y = Math.sin(now * 0.0012) * 0.65 - 0.3;
+      pRen.render(pScene, pCam);
+    };
+    pRaf = requestAnimationFrame(tick);
   }
 
   function renderChar() {
-    $('charSuit').innerHTML = SUITS.map(c => {
-      const hex = '#' + c.toString(16).padStart(6, '0');
-      return `<button type="button" class="swatch${charCfg.suit === c ? ' on' : ''}" data-c="${c}" style="background:${hex};color:${hex}"></button>`;
-    }).join('');
-    $('charVisor').innerHTML = VISORS.map(c => {
-      const hex = '#' + c.toString(16).padStart(6, '0');
-      return `<button type="button" class="swatch${charCfg.visor === c ? ' on' : ''}" data-v="${c}" style="background:${hex};color:${hex}"></button>`;
-    }).join('');
-    $('charGear').innerHTML = GEARS.map(([k, l]) => `<button type="button" class="mopt${charCfg.gear === k ? ' on' : ''}" style="padding:5px 9px;font-size:11px" data-g="${k}">${l}</button>`).join('');
-    $('charSuit').querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { charCfg.suit = +b.dataset.c; saveChar(); }; });
-    $('charVisor').querySelectorAll('[data-v]').forEach(b => { b.onclick = () => { charCfg.visor = +b.dataset.v; saveChar(); }; });
+    initChar3d();
+    if (pScene && G.buildPlayerRig) {
+      if (pRig) pScene.remove(pRig.g);
+      pRig = G.buildPlayerRig({ col: charCfg.suit, visor: charCfg.visor, gear: charCfg.gear });
+      pRig.armR.piv.rotation.x = -1.1;
+      pRig.armL.piv.rotation.x = -0.35;
+      pScene.add(pRig.g);
+    }
+    $('charGear').innerHTML = GEARS.map(([k, l]) => `<button type="button" class="mopt${charCfg.gear === k ? ' on' : ''}" style="padding:6px 11px;font-size:12px" data-g="${k}">${l}</button>`).join('');
     $('charGear').querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { charCfg.gear = b.dataset.g; saveChar(); }; });
-    drawCharPrev();
   }
   function saveChar() {
-    localStorage.setItem('arena_char', JSON.stringify(charCfg));
+    localStorage.setItem('arena_char', JSON.stringify({ gear: charCfg.gear }));
     if (G.applyCharCosmetics) G.applyCharCosmetics(charCfg);
     renderChar();
   }
-  function toggleChar(show) {
-    charOpen = show !== undefined ? show : !charOpen;
-    if (charOpen) renderChar();
-    $('charModal').style.display = charOpen ? 'flex' : 'none';
-    menu.style.display = charOpen ? 'none' : 'flex';
-  }
-  $('charBtn').onclick = e => { e.stopPropagation(); toggleChar(true); };
-  $('charClose').onclick = () => toggleChar(false);
   function hasCallsign() { return !!(G.authToken && G.authName); }
   function requireCallsign() {
     if (hasCallsign()) return true;
@@ -523,7 +531,7 @@
   $('lanStartBtn').onclick = () => G.net.startMatch();
   $('lanLeaveBtn').onclick = () => { G.net.leave(); renderLan(); };
   $('ffaRematchBtn').onclick = () => { $('ffaEnd').style.display = 'none'; G.net.startMatch(); };
-  $('ffaLeaveBtn').onclick = () => { $('ffaEnd').style.display = 'none'; G.net.leave(); G.reset(); menu.style.display = 'flex'; };
+  $('ffaLeaveBtn').onclick = () => { $('ffaEnd').style.display = 'none'; G.net.leave(); G.reset(); menu.classList.remove('paused'); menu.style.display = 'flex'; };
 
   G.net.onLobbyUpdate = renderLan;
   G.net.onStatus = msg => { $('lanMsg').textContent = msg; renderLan(); };
@@ -542,6 +550,7 @@
       $('playBtn').textContent = '▶ ENTER MATCH';
       $('multiBtn').style.display = 'none';
       $('quitBtn').style.display = 'inline-block';
+      menu.classList.add('paused');
       menu.style.display = 'flex';
       return;
     }
@@ -582,6 +591,7 @@
     if (document.pointerLockElement) document.exitPointerLock();
     if (G.net && G.net.active) G.net.leave();
     G.reset();
+    menu.classList.remove('paused');
     $('title').textContent = 'ARENA SHOOTER';
     $('sub').textContent = 'Overgrown Ruins';
     $('quitBtn').style.display = 'none';
@@ -637,7 +647,6 @@
     if (e.code === 'Escape' && lbOpen) { toggleLb(false); return; }
     if (e.code === 'Escape' && lanOpen) { toggleLan(false); return; }
     if (e.code === 'Escape' && soloOpen) { toggleSolo(false); return; }
-    if (e.code === 'Escape' && charOpen) { toggleChar(false); return; }
     if (e.code === 'Tab' && G.net.active && G.playing) { e.preventDefault(); $('ffaBoard').style.display = 'block'; return; }
     if (!G.playing) return;
     if (e.code === 'KeyR') G.reload();
