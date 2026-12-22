@@ -1124,19 +1124,24 @@
           $('tdmBlue').textContent = ts.blue || 0;
         }
       }
-      const kl = G.net.opts.killLimit > 0 ? ` / ${G.net.opts.killLimit}K` : '';
-      const modeTag = isTdm ? `TDM ${(G.net.myTeam || 'red').toUpperCase()}` : 'LAN FFA';
-      const wvTxt = `${modeTag} (${G.net.code})  •  ${G.myKills || 0}${kl}  •  ${G.myDeaths || 0}D`;
-      const scTxt = `Players ${G.net.remotes.size + 1}  •  ${G.net.myPing || 0}ms  •  <kbd>Tab</kbd> Scoreboard`;
+      const kl = G.net.opts.killLimit > 0 ? `/${G.net.opts.killLimit}K` : 'K';
+      const touch = isTouchMode();
+      const modeTag = isTdm ? `TDM ${(G.net.myTeam || 'red').toUpperCase()}` : 'FFA';
+      const wvTxt = touch
+        ? `${G.myKills || 0}${kl} • ${G.myDeaths || 0}D`
+        : `${modeTag} • ${G.myKills || 0}${kl} • ${G.myDeaths || 0}D`;
+      const scTxt = touch ? '' : `${G.net.myPing || 0}ms • <kbd>Tab</kbd>`;
       if (_hud.wave !== wvTxt) { _hud.wave = wvTxt; $('wave').textContent = wvTxt; }
       if (_hud.score !== scTxt) { _hud.score = scTxt; $('score').innerHTML = scTxt; }
+      $('score').style.display = scTxt ? 'block' : 'none';
       if ($('shieldBadge')) $('shieldBadge').style.display = (G.spawnProt && !G.dead) ? 'block' : 'none';
       if ($('ffaBoard').style.display === 'block') {
         const myPing = G.net.isHost ? 0 : (G.net.myPing || 0);
         const rows = [{ name: G.authName || localStorage.getItem('arena_name') || 'You', kills: G.myKills || 0, deaths: G.myDeaths || 0, ping: myPing, team: G.net.myTeam || 'red', me: true }];
         for (const r of G.net.remotes.values()) rows.push({ name: r.name, kills: r.kills, deaths: r.deaths, ping: r.ping || 0, team: r.team || 'red' });
         rows.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-        $('ffaBoard').innerHTML = `<div class="ffarow head"><span>#</span><span>Player</span><span>K</span><span>D</span><span>Score</span><span>Ping</span></div>` +
+        $('ffaBoard').innerHTML = `<div style="font-size:11px;color:#94a3b8;margin-bottom:4px;text-align:center">${modeTag} • Room <b>${G.net.code}</b> • Players ${rows.length}</div>` +
+          `<div class="ffarow head"><span>#</span><span>Player</span><span>K</span><span>D</span><span>Score</span><span>Ping</span></div>` +
           rows.map((r, i) => {
             const sc = Math.max(0, r.kills * 100 - r.deaths * 25);
             const pCol = r.ping < 50 ? '#4ade80' : r.ping < 120 ? '#facc15' : '#f87171';
@@ -1147,6 +1152,7 @@
       }
     } else {
       if ($('tdmBar')) $('tdmBar').style.display = 'none';
+      $('score').style.display = 'block';
       if ($('shieldBadge')) $('shieldBadge').style.display = 'none';
       const wvTxt = 'Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length);
       const scTxt = 'Score ' + G.score;
