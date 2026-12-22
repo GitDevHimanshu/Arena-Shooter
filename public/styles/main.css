@@ -197,11 +197,12 @@ body.dead-fx #dmg { opacity: 0.45 !important; }
 #loadPct { font-size: 12px; color: #94a3b8; margin-top: 8px; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 900px), (pointer: coarse) {
-  #mini { width: 100px; height: 100px; right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); }
-  #top { left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); font-size: 12px; max-width: 30vw; }
-  #tTop { top: max(8px, env(safe-area-inset-top)); gap: 4px; max-width: calc(100vw - 220px); flex-wrap: wrap; justify-content: center; }
-  #tTop button { padding: 4px 7px; font-size: 11px; white-space: nowrap; }
-  #killfeed { right: 8px; top: 116px; max-width: 44vw; }
+  #mini { width: 96px; height: 96px; right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); }
+  #top { left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); font-size: 12px; max-width: 44vw; }
+  #tTop { left: max(8px, env(safe-area-inset-left)); top: calc(max(8px, env(safe-area-inset-top)) + 44px); transform: none; gap: 8px; max-width: calc(100vw - 124px); flex-wrap: wrap; justify-content: flex-start; }
+  #tTop button { min-width: 38px; height: 38px; padding: 0 10px; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(148, 163, 184, 0.45); backdrop-filter: blur(4px); white-space: nowrap; }
+  #tdmBar { top: max(8px, env(safe-area-inset-top)); font-size: 11px; padding: 3px 10px; }
+  #killfeed { right: 8px; top: 112px; max-width: 44vw; }
   .kf-item { font-size: 10px; padding: 3px 6px; }
   #msg { font-size: clamp(18px, 4.5vw, 24px); padding: 0 12px; box-sizing: border-box; }
   #stats { bottom: max(6px, env(safe-area-inset-bottom)); font-size: 12px; }
@@ -211,15 +212,15 @@ body.dead-fx #dmg { opacity: 0.45 !important; }
   .wslot { padding: 3px 5px; gap: 3px; }
   .wico { width: 15px; height: 9px; }
   #swapPrompt { bottom: 100px; font-size: 11px; padding: 4px 9px; max-width: 50vw; }
-  #joy { left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); width: 104px; height: 104px; }
-  #joyK { left: 32px; top: 32px; width: 40px; height: 40px; }
+  #joy { left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); width: 108px; height: 108px; }
+  #joyK { left: 34px; top: 34px; width: 40px; height: 40px; }
   .tbtn { font-size: 11px; }
-  #tFire { right: max(14px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); width: 68px; height: 68px; }
-  #tAds { right: 90px; bottom: max(20px, env(safe-area-inset-bottom)); width: 46px; height: 46px; }
-  #tJump { right: max(16px, env(safe-area-inset-right)); bottom: 100px; width: 46px; height: 46px; }
-  #tCrouch { right: 72px; bottom: 88px; width: 44px; height: 44px; font-size: 10px; }
-  #tRel { right: 124px; bottom: 68px; width: 42px; height: 42px; font-size: 10px; }
-  #tDash { right: 144px; bottom: max(16px, env(safe-area-inset-bottom)); width: 42px; height: 42px; font-size: 10px; }
+  #tFire { right: max(14px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); width: 72px; height: 72px; font-size: 12px; }
+  #tAds { right: 94px; bottom: max(20px, env(safe-area-inset-bottom)); width: 50px; height: 50px; }
+  #tJump { right: max(16px, env(safe-area-inset-right)); bottom: 104px; width: 50px; height: 50px; }
+  #tCrouch { right: 74px; bottom: 92px; width: 46px; height: 46px; font-size: 10px; }
+  #tRel { right: 128px; bottom: 72px; width: 46px; height: 46px; font-size: 10px; }
+  #tDash { right: 150px; bottom: max(16px, env(safe-area-inset-bottom)); width: 46px; height: 46px; font-size: 10px; }
 }
 
 @media (max-width: 680px) {
