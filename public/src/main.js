@@ -73,7 +73,7 @@
     $('playBtn').textContent = '▶ SOLO';
     if ($('multiBtn')) $('multiBtn').style.display = 'inline-block';
     if ($('quitBtn')) $('quitBtn').style.display = 'none';
-    cam.position.set(0, 1.7, G.map === 'shoothouse' ? 26 : 24);
+    cam.position.set(0, 1.7, G.map === 'cargo' ? 35 : (G.map === 'shoothouse' ? 26 : 24));
     G.clampToMap(cam.position, 0.5);
     cam.rotation.set(0, 0, 0);
     G.renderWepHud();
@@ -531,7 +531,7 @@
     if (!G.playing && !G.net.active && !G.dead && G.wave === 0 && G.score === 0) {
       const a = now * 0.00012;
       const rx = Math.min(26, (G.halfX || 22) - 4), rz = Math.min(26, (G.halfZ || 26) - 4);
-      cam.position.set(Math.sin(a) * rx, G.map === 'shoothouse' ? 5.8 : 9, Math.cos(a) * rz);
+      cam.position.set(Math.sin(a) * rx, G.map === 'shoothouse' ? 5.8 : (G.map === 'cargo' ? 7.5 : 9), Math.cos(a) * rz);
       cam.lookAt(0, 2, 0);
     }
     if (G.msgT > 0) { G.msgT -= dt; if (G.msgT <= 0) $('msg').textContent = ''; }

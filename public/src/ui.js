@@ -62,7 +62,7 @@
   function startPlay() {
     G.initAudio();
     if (G.dead) G.reset();
-    else if (!G.playing && G.wave === 0 && G.score === 0 && !G.net.active) cam.position.set(0, 1.7, G.map === 'shoothouse' ? 26 : 24);
+    else if (!G.playing && G.wave === 0 && G.score === 0 && !G.net.active) cam.position.set(0, 1.7, G.map === 'cargo' ? 35 : (G.map === 'shoothouse' ? 26 : 24));
     if (isTouchMode()) {
       enterFullscreen();
       G.playing = true; menu.style.display = 'none'; G.resumeAudio(true); G.updateTouchUi();
@@ -669,7 +669,7 @@
           ? `Same Wi-Fi / Hotspot URL: ${d.urls[0]}`
           : 'Connect all devices to the same Wi-Fi or mobile hotspot.';
         renderLan();
-      }).catch(() => {});
+      }).catch(() => { });
       renderLan();
     } else {
       lanEl.style.display = 'none';

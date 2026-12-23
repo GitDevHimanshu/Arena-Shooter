@@ -20,6 +20,8 @@
   const DARK = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.55 });
   const ARMOR = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 });
   const CORE = new THREE.MeshBasicMaterial({ color: 0xa855f7 });
+  const CORE_ORG = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const CORE_YEL = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
   const bossHornGeo = new THREE.ConeGeometry(0.08, 0.4, 6);
 
   function mk(type) {
@@ -36,8 +38,16 @@
     P(CY(0.33, 0.34, 0.14), DARK, 0, -0.42, 0, torso);
     P(CY(0.12, 0.14, 0.16), DARK, 0, 0.56, 0, torso);
     if (type === 'boss') P(BX(0.24, 0.24, 0.08), CORE, 0, 0.18, 0.25, torso);
-    if (type === 'runner') for (const sx of [-0.18, 0.18]) P(BX(0.1, 0.42, 0.18), DARK, sx, 0.14, -0.28, torso);
-    if (type === 'thrower') P(BX(0.46, 0.52, 0.26), ARMOR, 0, 0.14, -0.32, torso);
+    if (type === 'runner') {
+      for (const sx of [-0.18, 0.18]) {
+        P(BX(0.1, 0.42, 0.18), DARK, sx, 0.14, -0.28, torso);
+        P(BX(0.06, 0.1, 0.04), CORE_YEL, sx, 0.02, -0.37, torso);
+      }
+    }
+    if (type === 'thrower') {
+      P(BX(0.46, 0.52, 0.26), ARMOR, 0, 0.14, -0.32, torso);
+      P(BX(0.28, 0.14, 0.06), CORE_ORG, 0, 0.22, -0.45, torso);
+    }
 
     const head = P(SP(0.26), mh, 0, 2.08, 0, g);
     // Rounded tactical helmet dome & glowing visor
@@ -64,10 +74,18 @@
     };
     const legL = limb(0.27, 0.72, -0.2, 0.72, true), legR = limb(0.27, 0.72, 0.2, 0.72, true);
     const armL = limb(0.21, 0.74, -0.48, 1.7, false), armR = limb(0.21, 0.74, 0.48, 1.7, false);
+    if (type === 'tank') {
+      P(BX(0.32, 0.22, 0.34), ARMOR, 0, 0.34, 0, armL.mesh);
+      P(BX(0.32, 0.22, 0.34), ARMOR, 0, 0.34, 0, armR.mesh);
+      P(BX(0.08, 0.54, 0.36), DARK, -0.14, -0.16, 0.14, armL.mesh);
+    }
     let flash = null;
     if (d.rng) {
       P(BX(0.11, 0.14, 0.58), DARK, 0, -0.58, 0.18, armR.mesh);
-      if (type === 'shooter') P(BX(0.06, 0.08, 0.28), ARMOR, 0, -0.48, 0.22, armR.mesh);
+      if (type === 'shooter') {
+        P(BX(0.06, 0.08, 0.28), ARMOR, 0, -0.48, 0.22, armR.mesh);
+        P(BX(0.05, 0.05, 0.04), EYE, 0, -0.48, 0.37, armR.mesh);
+      }
       flash = new THREE.Mesh(SP(0.13), FLASH_M);
       flash.position.set(0, -0.58, 0.54);
       flash.visible = false;
@@ -83,6 +101,7 @@
       type, d, g, hp, max: hp, torso, head, legL, legR, armL, armR, m, mh, shad, flash,
       parts: [torso, head, legL.mesh, legR.mesh, armL.mesh, armR.mesh],
       ph: R(0, 6), atk: R(0.8, 2), mT: 0, cnt: 0, strafe: Math.random() < 0.5 ? 1 : -1,
+      flank: type === 'runner' && (G.wave || 0) >= 3 && Math.random() < 0.5 ? (Math.random() < 0.5 ? -1 : 1) : 0,
       sT: 0, los: false, losT: 0, hitT: 0, flinchT: 0, flashT: 0, gT: R(2, 6), ps: 0, swing: 0, gy: 0, stuckT: 0, detourT: 0
     };
     e.parts.forEach(p => { p.userData = { e, mult: p === head ? 2.4 : p === torso ? 1 : 0.6, head: p === head }; });
@@ -115,13 +134,13 @@
 
   function proj(e, v, gren) {
     const m = new THREE.Mesh(gren ? ggeo : pgeo, gren ? gm : pm), o = e.g.position;
-    m.position.set(o.x, e.d.s * 1.6, o.z);
+    m.position.set(o.x, o.y + e.d.s * 1.6, o.z);
     scene.add(m);
     PR.push({ m, v, g: gren, dmg: e.d.dmg * G.DIFFS[G.diff].dmg * (1 + G.wave * 0.04) * (gren && e.type === 'boss' ? 1.2 : 1), t: 0 });
   }
   function shot(e, x, y, z) { proj(e, V(x + R(-0.03, 0.03), y + R(-0.03, 0.03), z + R(-0.03, 0.03)).normalize().multiplyScalar(30), 0); }
   function lob(e, tx, tz) {
-    const T_ = clamp(Math.hypot(tx, tz) / 13, 0.8, 2.2), y0 = e.d.s * 1.6;
+    const T_ = clamp(Math.hypot(tx, tz) / 13, 0.8, 2.2), y0 = e.g.position.y + e.d.s * 1.6;
     proj(e, V(tx / T_, (0.3 - y0 + 9 * T_ * T_) / T_, tz / T_), 1);
   }
 
@@ -206,8 +225,23 @@
       let mx = 0, mz = 0, aim = false;
       e.atk -= dt; e.mT -= dt;
       let tx = pos.x, tz = pos.z;
-      if (G.map === 'shoothouse' && pos.y - G.eyeH >= 1.1 && Math.hypot(pos.x, pos.z) < 4.5 && e.gy < 1.1 && Math.abs(gp.x) > 1.1 && Math.abs(gp.z) < 9) {
-        tx = 0; tz = (gp.z >= 0 ? 1 : -1) * 7.2;
+      if (e.flank && dist > 11 && (pos.y - G.eyeH) < 1.5) {
+        const off = Math.min(13, dist * 0.55);
+        const lx = Math.max(4, (G.halfX || 48) - 3), lz = Math.max(4, (G.halfZ || 48) - 3);
+        tx = clamp(pos.x - nz * e.flank * off, -lx, lx);
+        tz = clamp(pos.z + nx * e.flank * off, -lz, lz);
+      }
+      if (pos.y - G.eyeH >= 1.5 && (e.gy || 0) < 1.5) {
+        if (G.map === 'shoothouse' && dist < 12 && Math.hypot(pos.x, pos.z) < 4.5 && Math.abs(gp.x) > 1.1 && Math.abs(gp.z) < 9) {
+          tx = 0; tz = (gp.z >= 0 ? 1 : -1) * 7.2;
+        } else if (G.map === 'cargo') {
+          const stX = gp.x >= 0 ? 17.5 : -17.5, sDir = gp.z >= 0 ? 1 : -1;
+          const onStairLane = Math.abs(gp.x - stX) < 1.6 && Math.abs(gp.z) > 18.0 && Math.abs(gp.z) < 25.8;
+          if (onStairLane || dist < 14) {
+            tx = stX;
+            tz = onStairLane ? sDir * 17.2 : sDir * 25.2;
+          }
+        }
       }
       const sdx = tx - gp.x, sdz = tz - gp.z, sdist = Math.hypot(sdx, sdz) || 1;
       const snx = sdx / sdist, snz = sdz / sdist;
@@ -222,7 +256,7 @@
         if (aim && e.atk <= 0) { e.atk = d.cd * R(0.8, 1.2); attack(e); }
       } else if (dist > 1.1 * d.s) { mx = snx; mz = snz; }
 
-      if (d.melee && dist < 1.1 * d.s + (d.rng ? 2 : 0.9) && e.mT <= 0) {
+      if (d.melee && dist < 1.1 * d.s + (d.rng ? 2 : 0.9) && Math.abs((pos.y - G.eyeH) - gp.y) < 1.85 && e.mT <= 0) {
         e.mT = 0.9; e.swing = 0.3; G.hurt(d.melee * G.DIFFS[G.diff].dmg * (1 + G.wave * 0.03), gp);
       }
       const mvE = mx || mz ? 1 : 0, spd = d.sp * G.DIFFS[G.diff].spd * (1 + Math.min(G.wave, 10) * 0.04);
@@ -284,7 +318,7 @@
       for (let k = 0; k < cols.length; k++) {
         const c = cols[k], y0 = c.y0 || 0;
         if ((q.x > c.x0 && q.x < c.x1 && q.z > c.z0 && q.z < c.z1 && q.y >= y0 && q.y < c.h) ||
-            (mx > c.x0 && mx < c.x1 && mz > c.z0 && mz < c.z1 && my >= y0 && my < c.h)) { hitCol = true; break; }
+          (mx > c.x0 && mx < c.x1 && mz > c.z0 && mz < c.z1 && my >= y0 && my < c.h)) { hitCol = true; break; }
       }
       if (p.visual) {
         let hitP = q.distanceTo(tA.set(pos.x, pos.y - 0.6, pos.z)) < 1.05;

@@ -3,7 +3,7 @@
   const { R } = G;
   const ROOTS = [65.41, 77.78, 58.27, 49.0];
 
-  let ac = null, mas = null, mus = null, nb = null, nextT = 0, mstep = 0;
+  let ac = null, mas = null, mus = null, amb = null, ambF = null, ambHum = null, ambLfo = null, ambLfoG = null, nb = null, nextT = 0, mstep = 0, curAmb = '';
 
   function dest(p) {
     if (!p) return mas;
@@ -48,6 +48,7 @@
   }
 
   function sched() {
+    if (amb) amb.gain.setTargetAtTime(G.playing ? 1 : 0, ac.currentTime, 0.15);
     if (!ac || !G.playing || !G.musicOn || ac.state !== 'running') return;
     const wave = G.wave || 0;
     const bpm = (G.net && G.net.active) || (wave && wave % 5 === 0) ? 124 : 114;
@@ -86,7 +87,41 @@
     nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const a = nb.getChannelData(0);
     for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+    // Ambient soundscape bed (waves/wind/industrial hum per map)
+    amb = ac.createGain(); amb.gain.value = 0; amb.connect(mas);
+    const ambSrc = ac.createBufferSource(); ambSrc.buffer = nb; ambSrc.loop = true;
+    ambF = ac.createBiquadFilter(); ambF.type = 'bandpass'; ambF.frequency.value = 360; ambF.Q.value = 2.0;
+    const ambN = ac.createGain(); ambN.gain.value = 0.055;
+    ambHum = ac.createOscillator(); ambHum.type = 'triangle'; ambHum.frequency.value = 120;
+    const ambHG = ac.createGain(); ambHG.gain.value = 0;
+    ambLfo = ac.createOscillator(); ambLfo.frequency.value = 0.14;
+    ambLfoG = ac.createGain(); ambLfoG.gain.value = 160;
+    ambLfo.connect(ambLfoG); ambLfoG.connect(ambF.frequency);
+    ambSrc.connect(ambF); ambF.connect(ambN); ambN.connect(amb);
+    ambHum.connect(ambHG); ambHG.connect(amb);
+    amb._hg = ambHG; amb._ng = ambN;
+    ambSrc.start(); ambHum.start(); ambLfo.start();
+    G.setAmbientMap(G.map || 'ruins');
     setInterval(sched, 50);
+  };
+
+  G.setAmbientMap = mapId => {
+    curAmb = mapId || 'ruins';
+    if (!ac || !amb) return;
+    const t = ac.currentTime;
+    if (curAmb === 'cargo') {
+      ambF.type = 'lowpass'; ambF.frequency.setTargetAtTime(480, t, 0.2); ambF.Q.setTargetAtTime(0.8, t, 0.2);
+      ambLfo.frequency.setTargetAtTime(0.14, t, 0.2); ambLfoG.gain.setTargetAtTime(260, t, 0.2);
+      amb._ng.gain.setTargetAtTime(0.065, t, 0.2); amb._hg.gain.setTargetAtTime(0, t, 0.2);
+    } else if (curAmb === 'shoothouse') {
+      ambF.type = 'lowpass'; ambF.frequency.setTargetAtTime(900, t, 0.2); ambF.Q.setTargetAtTime(0.5, t, 0.2);
+      ambLfo.frequency.setTargetAtTime(0.25, t, 0.2); ambLfoG.gain.setTargetAtTime(40, t, 0.2);
+      amb._ng.gain.setTargetAtTime(0.022, t, 0.2); amb._hg.gain.setTargetAtTime(0.024, t, 0.2);
+    } else {
+      ambF.type = 'bandpass'; ambF.frequency.setTargetAtTime(340, t, 0.2); ambF.Q.setTargetAtTime(3.2, t, 0.2);
+      ambLfo.frequency.setTargetAtTime(0.11, t, 0.2); ambLfoG.gain.setTargetAtTime(170, t, 0.2);
+      amb._ng.gain.setTargetAtTime(0.05, t, 0.2); amb._hg.gain.setTargetAtTime(0, t, 0.2);
+    }
   };
 
   G.setMusicVol = v => { if (mus) mus.gain.value = v; };

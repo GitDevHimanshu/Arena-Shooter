@@ -6,8 +6,10 @@
   const TEAM_COLS = { red: 0xef4444, blue: 0x3b82f6 };
   const SPAWNS = [[-54, 0], [54, 0], [0, -54], [0, 54], [-36, -54], [36, 54]];
   const SH_SPAWNS = [[0, 26], [0, -26], [-15, 24], [15, -24], [15, 24], [-15, -24]];
+  const CARGO_SPAWNS = [[0, 35], [0, -35], [-18, 26], [18, -26], [-18, -26], [18, 26]];
+  const MAP_IDS = ['ruins', 'shoothouse', 'cargo'];
   const getSpawns = () => {
-    const list = G.map === 'shoothouse' ? SH_SPAWNS : SPAWNS;
+    const list = G.map === 'shoothouse' ? SH_SPAWNS : (G.map === 'cargo' ? CARGO_SPAWNS : SPAWNS);
     const lx = Math.max(2, (G.halfX || 48) - 2), lz = Math.max(2, (G.halfZ || 48) - 2);
     return list.map(([x, z]) => [clamp(x, -lx, lx), clamp(z, -lz, lz)]);
   };
@@ -265,7 +267,7 @@
       }
       if (msg.t === 's') {
         if (typeof msg.m === 'number') {
-          const hostMap = msg.m ? 'shoothouse' : 'ruins';
+          const hostMap = MAP_IDS[msg.m] || 'ruins';
           if (G.map !== hostMap && G.loadMap) G.loadMap(hostMap);
         }
         if (typeof msg.tl === 'number') net.matchT = msg.tl;
@@ -694,7 +696,7 @@
           col: effCol, vis: effVis, gr: pl.gear, tm: pl.team || 'red'
         };
       });
-      broadcastDc({ t: 's', tl: +net.matchT.toFixed(1), m: G.map === 'shoothouse' ? 1 : 0, ts: net.teamScores, list });
+      broadcastDc({ t: 's', tl: +net.matchT.toFixed(1), m: Math.max(0, MAP_IDS.indexOf(G.map)), ts: net.teamScores, list });
     } else {
       const ch = G.charCfg || {};
       sendDc(net.dcs.values().next().value, {
