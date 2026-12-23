@@ -57,7 +57,8 @@
     });
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true }));
     sp.scale.set(2.2, 2.2, 1);
-    sp.position.set(0, 2.75, 0);
+    sp.position.set(0, 2.45, 0);
+    sp.visible = false;
     return sp;
   }
 
@@ -131,11 +132,9 @@
       r.deathAnim = 0;
       r.body.rotation.set(0, 0, 0);
       r.body.position.y = 0;
-      r.tag.visible = true;
       r.g.visible = true;
     } else if (!p.dead) {
       r.g.visible = true;
-      r.tag.visible = true;
     }
   }
 
@@ -596,6 +595,9 @@
     // Frame-rate independent interpolation + crouch/strafe/sprint/shield/death visuals
     const nowMs = performance.now();
     const k = 1 - Math.exp(-18 * dt);
+    const fx = -Math.sin(G.yaw || 0), fz = -Math.cos(G.yaw || 0);
+    const cp = cam.position;
+    const isTdm = net.opts.teamMode === 'tdm';
     for (const r of net.remotes.values()) {
       if (r.dead) {
         if (r.deathAnim > 0) {
@@ -618,7 +620,15 @@
 
       r.crouchV += ((r.crouch ? 1 : 0) - r.crouchV) * k;
       r.body.scale.y = 1 - r.crouchV * 0.36;
-      r.tag.position.y = 2.75 - r.crouchV * 0.7;
+      r.tag.position.y = 2.45 - r.crouchV * 0.65;
+      if (isTdm && (r.team || 'red') === (net.myTeam || 'red')) {
+        r.tag.visible = true;
+      } else {
+        const rx = r.g.position.x - cp.x, rz = r.g.position.z - cp.z;
+        const rd = Math.hypot(rx, rz);
+        const dot = rd > 0.01 ? (rx * fx + rz * fz) / rd : 1;
+        r.tag.visible = rd <= 28 && dot > 0.978 && (!G.hasLOS || G.hasLOS(cp.x, cp.z, r.g.position.x, r.g.position.z));
+      }
       r.body.rotation.z += (-r.strafe * 0.14 - r.body.rotation.z) * k;
       r.body.rotation.x += ((r.sprint ? 0.16 : 0) - r.body.rotation.x) * k;
 
