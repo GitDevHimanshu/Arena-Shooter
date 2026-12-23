@@ -4,7 +4,7 @@
 
   const scene = (G.scene = new THREE.Scene());
   scene.fog = new THREE.Fog(0x9bd0f5, 12, 120);
-  const cam = (G.cam = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 300));
+  const cam = (G.cam = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 450));
   cam.rotation.order = 'YXZ';
   scene.add(cam);
 
@@ -67,9 +67,88 @@
   const tile = ruinsFloor;
   G.metalTex = loadTex('assets/textures/metal.webp', 1);
 
-  const skySunset = loadTex('assets/textures/sky_sunset.webp', 1);
-  skySunset.encoding = THREE.sRGBEncoding;
-  skySunset.mapping = THREE.EquirectangularReflectionMapping;
+  // Realistic procedural atmospheric sky dome (GLSL Rayleigh/horizon scattering + wispy FBM clouds, zero seams)
+  const skyEnvSunset = tex(256, (g, w) => {
+    const gr = g.createLinearGradient(0, 0, 0, w);
+    gr.addColorStop(0, '#1e293b'); gr.addColorStop(0.45, '#ea580c'); gr.addColorStop(0.55, '#fdba74'); gr.addColorStop(1, '#451a03');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+  });
+  skyEnvSunset.encoding = THREE.sRGBEncoding; skyEnvSunset.mapping = THREE.EquirectangularReflectionMapping;
+  const skyEnvDay = tex(256, (g, w) => {
+    const gr = g.createLinearGradient(0, 0, 0, w);
+    gr.addColorStop(0, '#1d4ed8'); gr.addColorStop(0.45, '#7dd3fc'); gr.addColorStop(0.55, '#e0f2fe'); gr.addColorStop(1, '#64748b');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+  });
+  skyEnvDay.encoding = THREE.sRGBEncoding; skyEnvDay.mapping = THREE.EquirectangularReflectionMapping;
+
+  function makeSkyMat(topCol, midCol, horCol, sunCol, cloudLit, cloudShad, sunDir) {
+    return new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      fog: false,
+      depthWrite: false,
+      uniforms: {
+        uTop: { value: new THREE.Color(topCol) },
+        uMid: { value: new THREE.Color(midCol) },
+        uHor: { value: new THREE.Color(horCol) },
+        uSunC: { value: new THREE.Color(sunCol) },
+        uCLit: { value: new THREE.Color(cloudLit) },
+        uCShad: { value: new THREE.Color(cloudShad) },
+        uSun: { value: new THREE.Vector3(...sunDir).normalize() }
+      },
+      vertexShader: `
+        varying vec3 vPos;
+        void main() {
+          vPos = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTop, uMid, uHor, uSunC, uCLit, uCShad, uSun;
+        varying vec3 vPos;
+        float hash(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
+        float fbm(vec2 p) {
+          float v = 0.0, a = 0.5;
+          mat2 m = mat2(0.8, 0.6, -0.6, 0.8);
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p = m * p * 2.03;
+            a *= 0.5;
+          }
+          return v;
+        }
+        void main() {
+          vec3 d = normalize(vPos);
+          float h = clamp(d.y, 0.0, 1.0);
+          vec3 col = mix(uHor, uMid, smoothstep(0.0, 0.24, h));
+          col = mix(col, uTop, smoothstep(0.18, 0.85, h));
+          float sDot = max(dot(d, uSun), 0.0);
+          col += uSunC * (pow(sDot, 6.0) * 0.28 + pow(sDot, 64.0) * 0.32 + smoothstep(0.9985, 0.9996, sDot) * 0.45);
+          if (d.y > 0.01) {
+            vec2 uv = d.xz / (d.y + 0.22) * 1.35;
+            float n = fbm(uv + vec2(1.7, -2.3));
+            float n2 = fbm(uv * 2.2 - vec2(0.8, 1.4));
+            float den = smoothstep(0.47, 0.78, n * 0.7 + n2 * 0.3) * smoothstep(0.01, 0.16, d.y);
+            vec3 cCol = mix(uCShad, uCLit, clamp(n2 * 0.85 + pow(sDot, 3.0) * 0.5, 0.0, 1.0));
+            col = mix(col, cCol, den * 0.72);
+          }
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+  }
 
   // Procedural PBR textures for Tactical Shoot House
   const shFloorTex = tex(256, (g, w) => {
@@ -128,22 +207,9 @@
     g.fillStyle = gr; g.fillRect(0, 0, w, w);
   });
   indoorEnvTex.mapping = THREE.EquirectangularReflectionMapping;
-  skySunset.wrapS = skySunset.wrapT = THREE.ClampToEdgeWrapping;
-  const skyDay = tex(512, (g, w) => {
-    const gr = g.createLinearGradient(0, 0, 0, w);
-    gr.addColorStop(0, '#1d4ed8'); gr.addColorStop(0.28, '#38bdf8'); gr.addColorStop(0.5, '#bae6fd'); gr.addColorStop(0.56, '#e0f2fe'); gr.addColorStop(1, '#94a3b8');
-    g.fillStyle = gr; g.fillRect(0, 0, w, w);
-    for (let i = 0; i < 42; i++) {
-      g.fillStyle = `rgba(255,255,255,${R(0.08, 0.24).toFixed(2)})`;
-      g.beginPath(); g.ellipse(R(0, w), R(w * 0.16, w * 0.44), R(24, 70), R(8, 22), 0, 0, Math.PI * 2); g.fill();
-    }
-  });
-  skyDay.encoding = THREE.sRGBEncoding;
-  skyDay.mapping = THREE.EquirectangularReflectionMapping;
-  skyDay.wrapS = skyDay.wrapT = THREE.ClampToEdgeWrapping;
-  const skyGeo = new THREE.SphereGeometry(260, 24, 16);
-  const skyMatSunset = new THREE.MeshBasicMaterial({ map: skySunset, side: THREE.BackSide, fog: false });
-  const skyMatDay = new THREE.MeshBasicMaterial({ map: skyDay, side: THREE.BackSide, fog: false });
+  const skyGeo = new THREE.SphereGeometry(360, 24, 16);
+  const skyMatSunset = makeSkyMat(0x1e1b4b, 0x7c2d12, 0xfb923c, 0xfdba74, 0xfed7aa, 0x573b3a, [-0.75, 0.12, -0.55]);
+  const skyMatDay = makeSkyMat(0x1e40af, 0x60a5fa, 0xdbeafe, 0xfffbeb, 0xffffff, 0x94a3b8, [0.5, 0.55, 0.35]);
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x8fa3b8, 1.05);
   scene.add(hemi);
@@ -369,13 +435,128 @@
   };
 
   function buildRuins() {
-    // 136x136 Golden-Hour Overgrown Ruins with wide >=6m bot-safe lanes
+    // 136x136 Golden-Hour Overgrown Ruins with wide >=6m bot-safe lanes & open valley scenery
     addFloor(136, 136, 0xd6d3d1, ruinsFloor, 0.95);
-    addWalls(68, 68, 0xa8a29e, mossStone, 0.95);
-    scene.fog.color.setHex(0xfdba74); scene.fog.near = 32; scene.fog.far = 165;
-    hemi.color.setHex(0xfde68a); hemi.groundColor.setHex(0x312e81); hemi.intensity = 0.65;
-    sun.position.set(-58, 20, -40);
-    sun.color.setHex(0xffa94d); sun.intensity = 1.25;
+    scene.fog.color.setHex(0xfb923c); scene.fog.near = 42; scene.fog.far = 200;
+    hemi.color.setHex(0xfdba74); hemi.groundColor.setHex(0x2e1065); hemi.intensity = 0.55;
+    sun.position.set(-65, 13, -45);
+    sun.color.setHex(0xff8c42); sun.intensity = 0.82;
+
+    // Expansive mixed valley outside the temple: sunlit desert sand, green overgrowth & swamp marshland (y = -0.35)
+    const outerRuinsTex = tex(512, (g, sz) => {
+      g.fillStyle = '#b9a275'; g.fillRect(0, 0, sz, sz);
+      // Warm desert sand dunes
+      for (let i = 0; i < 28; i++) {
+        g.fillStyle = i % 2 ? 'rgba(218,192,142,0.38)' : 'rgba(176,144,96,0.32)';
+        g.beginPath(); g.ellipse(R(0, sz), R(0, sz), R(35, 95), R(22, 65), R(0, 3), 0, Math.PI * 2); g.fill();
+      }
+      // Green overgrown meadow & mossy patches
+      for (let i = 0; i < 36; i++) {
+        g.fillStyle = i % 2 ? 'rgba(116,148,72,0.52)' : 'rgba(92,126,56,0.48)';
+        g.beginPath(); g.ellipse(R(0, sz), R(0, sz), R(24, 75), R(18, 55), R(0, 3), 0, Math.PI * 2); g.fill();
+      }
+      // Murky swamp mud & marsh pools
+      for (let i = 0; i < 10; i++) {
+        const sx = R(40, sz - 40), sy = R(40, sz - 40), rx = R(18, 42), ry = R(12, 30);
+        g.fillStyle = 'rgba(94,78,56,0.55)';
+        g.beginPath(); g.ellipse(sx, sy, rx + 8, ry + 6, 0.3, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(54,88,76,0.72)';
+        g.beginPath(); g.ellipse(sx, sy, rx, ry, 0.3, 0, Math.PI * 2); g.fill();
+      }
+      // Scattered pebbles & stone fragments
+      for (let i = 0; i < 420; i++) {
+        g.fillStyle = i % 2 ? 'rgba(168,162,158,0.35)' : 'rgba(104,96,84,0.28)';
+        g.fillRect(R(0, sz), R(0, sz), R(3, 9), R(3, 8));
+      }
+    });
+    const meadowMat = getMat(outerRuinsTex, 0xffffff, 0.92, 0);
+    if (meadowMat.map) { meadowMat.map = meadowMat.map.clone(); meadowMat.map.repeat.set(14, 14); meadowMat.map.needsUpdate = true; }
+    const meadow = new THREE.Mesh(new THREE.CircleGeometry(350, 36), meadowMat);
+    meadow.rotation.x = -Math.PI / 2; meadow.position.y = -0.35; meadow.receiveShadow = true;
+    meadow.userData.noMerge = true;
+    mapGroup.add(meadow);
+
+    // Shallow glistening swamp pools outside the broken walls
+    const swampM = getMat(G.metalTex, 0x2f5e52, 0.18, 0.35);
+    for (const [wx, wz, wr] of [[-86, -24, 13], [88, 22, 14], [-22, -88, 12], [26, 86, 15]]) {
+      const sp = new THREE.Mesh(new THREE.CircleGeometry(wr, 18), swampM);
+      sp.rotation.x = -Math.PI / 2; sp.position.set(wx, -0.31, wz);
+      sp.userData.noMerge = true; mapGroup.add(sp);
+    }
+
+    // Mostly solid 6.2m ruined perimeter walls with narrow 7m broken breaches so outside scenery peeks through
+    const addRuinedSide = (isX, sign) => {
+      const segs = [[-54, 28, 6.2], [-35, 8, 1.9], [0, 62, 6.2], [35, 8, 1.9], [54, 28, 6.2]];
+      for (const [pos, len, h] of segs) {
+        const isBreach = h < 3;
+        if (isX) {
+          decoBox(sign * 67.6, h * 0.5, pos, 1.4, h, len, mossStone, 3, isBreach ? 0x78716c : 0xa8a29e, 0.95);
+          if (!isBreach) decoBox(sign * 67.6, h + 0.2, pos, 1.8, 0.4, len + 0.4, mossStone, 3, 0x78716c, 0.95);
+        } else {
+          decoBox(pos, h * 0.5, sign * 67.6, len, h, 1.4, mossStone, 3, isBreach ? 0x78716c : 0xa8a29e, 0.95);
+          if (!isBreach) decoBox(pos, h + 0.2, sign * 67.6, len + 0.4, 0.4, 1.8, mossStone, 3, 0x78716c, 0.95);
+        }
+      }
+      if (isX) cols.push({ x0: sign * 67.6 - 0.7, x1: sign * 67.6 + 0.7, z0: -68.2, z1: 68.2, y0: 0, h: 6.2 });
+      else cols.push({ x0: -68.2, x1: 68.2, z0: sign * 67.6 - 0.7, z1: sign * 67.6 + 0.7, y0: 0, h: 6.2 });
+    };
+    addRuinedSide(false, -1);
+    addRuinedSide(false, 1);
+    addRuinedSide(true, -1);
+    addRuinedSide(true, 1);
+
+    // Surrounding Forest Trees, Mossy Boulders & Distant Ruined Temple Silhouettes
+    const outTrunkM = getMat(plankT, 0x5c3415, 0.95);
+    const outLeafM = getMat(ruinsFloor, 0x3f6212, 0.92);
+    const outRockM = getMat(mossStone, 0x78716c, 0.95);
+    const outTrees = [
+      [-78, -62, 1.4], [-82, -28, 1.6], [-76, 8, 1.3], [-84, 42, 1.5], [-78, 72, 1.4],
+      [78, -66, 1.5], [84, -22, 1.3], [77, 16, 1.6], [82, 52, 1.4], [76, 78, 1.3],
+      [-52, -80, 1.5], [-18, -78, 1.3], [22, -82, 1.6], [56, -78, 1.4],
+      [-50, 80, 1.4], [-14, 82, 1.5], [24, 79, 1.3], [58, 82, 1.5]
+    ];
+    for (const [tx, tz, sc] of outTrees) {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * sc, 0.5 * sc, 3.4 * sc, 7), outTrunkM);
+      tr.position.set(tx, -0.35 + 1.7 * sc, tz); mapGroup.add(tr);
+      for (const [ox, oy, oz, r] of [[0, 3.8, 0, 2.0], [-1.0, 3.2, 0.7, 1.5], [1.0, 3.3, -0.6, 1.5]]) {
+        const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(r * sc, 0), outLeafM);
+        lf.position.set(tx + ox * sc, -0.35 + oy * sc, tz + oz * sc); mapGroup.add(lf);
+      }
+    }
+    for (const [rx, rz, rs] of [[-74, -44, 1.8], [75, -38, 2.0], [-73, 28, 1.6], [74, 34, 1.9], [-36, -74, 1.7], [38, 75, 1.8]]) {
+      const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), outRockM);
+      rk.position.set(rx, 0.2, rz); rk.scale.set(1.4, 0.8, 1.1); mapGroup.add(rk);
+    }
+    // Distant Ancient Indian-Style Temple Ruins, Stepped Shikharas & Stone Archways outside the map
+    const addTempleShikhara = (tx, tz, sc = 1) => {
+      const tiers = [[7.2, 3.2], [5.4, 2.8], [3.8, 2.6], [2.4, 2.2]];
+      let y = -0.35;
+      for (const [tw, th] of tiers) {
+        decoBox(tx, y + th * 0.5 * sc, tz, tw * sc, th * sc, tw * sc, mossStone, 2.5, 0xa8a29e, 0.95);
+        decoBox(tx, y + th * sc, tz, (tw + 0.5) * sc, 0.35 * sc, (tw + 0.5) * sc, mossStone, 2, 0x78716c, 0.95);
+        y += th * sc;
+      }
+      decoBox(tx, y + 0.6 * sc, tz, 1.3 * sc, 1.2 * sc, 1.3 * sc, mossStone, 1.5, 0xd97706, 0.85);
+    };
+    for (const [ox, oz, sc] of [[-96, -84, 1.2], [98, -80, 1.1], [-94, 86, 1.15], [96, 84, 1.25]]) {
+      addTempleShikhara(ox, oz, sc);
+    }
+    const addOuterArch = (ax, az, rotY = 0) => {
+      const g = new THREE.Group();
+      g.position.set(ax, -0.35, az); g.rotation.y = rotY;
+      const pM = getMat(mossStone, 0xa8a29e, 0.95), tM = getMat(mossStone, 0x78716c, 0.95);
+      for (const px of [-3.2, 3.2]) {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(1.6, 6.2, 1.6), pM); pil.position.set(px, 3.1, 0); g.add(pil);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.7, 2.1), tM); base.position.set(px, 0.35, 0); g.add(base);
+      }
+      const top = new THREE.Mesh(new THREE.BoxGeometry(8.8, 1.4, 2.0), tM); top.position.set(0, 6.7, 0); g.add(top);
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.9, 1.5), pM); crown.position.set(0, 7.85, 0); g.add(crown);
+      mapGroup.add(g);
+    };
+    for (const [ax, az, ry] of [
+      [-84, 0, Math.PI / 2], [84, 0, Math.PI / 2], [0, -84, 0], [0, 84, 0],
+      [-84, -44, Math.PI / 2], [84, 44, Math.PI / 2], [-44, 84, 0], [44, -84, 0]
+    ]) addOuterArch(ax, az, ry);
 
     // Grand Stepped Center Temple (0.4m steps so both players & bots walk right up!)
     box(0, 0, 24, 0.4, 24, mossStone, 4, 0xa8a29e, 0, 0.95);
@@ -402,15 +583,20 @@
       box(x, 16, 2.2, 2.8, 2.2, mossStone, 2, 0x78716c, 0, 0.95);
     });
 
-    // Spacious Pillar Colonnades with bases/capitals & Overhead Stone Archways (7-8m wide gaps for bots)
+    // Spacious Pillar Colonnades with bases/capitals & Corbelled Stone Archways across all spans
     for (const sz of [-1, 1]) {
       for (const px of [-24, -10, 10, 24]) {
         box(px, sz * 28, 2.2, 4.2, 2.2, mossStone, 2.5, 0xa8a29e, 0, 0.95);
         decoBox(px, 0.22, sz * 28, 2.7, 0.44, 2.7, mossStone, 2, 0x78716c);
         decoBox(px, 4.0, sz * 28, 2.7, 0.4, 2.7, mossStone, 2, 0x78716c);
+        // Stepped arch corbel brackets on both sides of every pillar
+        for (const sx of [-1, 1]) {
+          decoBox(px + sx * 1.65, 3.65, sz * 28, 1.2, 0.85, 2.1, mossStone, 2, 0x9ca3af);
+          decoBox(px + sx * 2.55, 3.9, sz * 28, 0.9, 0.5, 2.0, mossStone, 2, 0x78716c);
+        }
       }
-      box(-17, sz * 28, 16, 0.9, 2.4, mossStone, 3, 0x9ca3af, 4.2, 0.95);
-      box(17, sz * 28, 16, 0.9, 2.4, mossStone, 3, 0x9ca3af, 4.2, 0.95);
+      box(0, sz * 28, 50, 0.95, 2.4, mossStone, 6, 0x9ca3af, 4.2, 0.95);
+      decoBox(0, 5.25, sz * 28, 50.6, 0.35, 2.7, mossStone, 6, 0x78716c);
     }
 
     // Perimeter rubble & moss rock clusters for natural wall transitions
@@ -460,8 +646,9 @@
     // 44x64 Indoor CS:GO-style 1v1 CQB Training Range, symmetrical across Z=0
     addFloor(44, 64, 0xcbd5e1, shFloorTex, 0.78, 0.12);
     addWalls(22, 32, 0x94a3b8, shWallTex, 0.65);
-    scene.fog.color.setHex(0x0b1220); scene.fog.near = 18; scene.fog.far = 96;
-    hemi.color.setHex(0xbae6fd); hemi.groundColor.setHex(0x0f172a); hemi.intensity = 0.9;
+    scene.fog.color.setHex(0x090d16); scene.fog.near = 16; scene.fog.far = 88;
+    hemi.color.setHex(0x64748b); hemi.groundColor.setHex(0x090d16); hemi.intensity = 0.34;
+    sun.intensity = 0;
 
     // Industrial ceiling, structural steel roof trusses & suspended light fixtures
     const ceil = new THREE.Mesh(new THREE.PlaneGeometry(46, 66), getMat(shWallTex, 0x1e293b, 0.9, 0.3));
@@ -475,11 +662,8 @@
       lMesh.userData.noMerge = true;
       mapGroup.add(lMesh);
       solids.push(lMesh);
-      let pl = null;
-      if (!isTouch) {
-        pl = new THREE.PointLight(0xe0f2fe, 0.75, 36);
-        pl.position.set(0, 6.8, lz); mapGroup.add(pl);
-      }
+      const pl = new THREE.PointLight(0xe0f2fe, isTouch ? 1.15 : 1.35, 36);
+      pl.position.set(0, 6.7, lz); mapGroup.add(pl);
       const sl = { mesh: lMesh, mat: lm, pl, pos: { x: 0, y: 7.2, z: lz }, offT: 0 };
       lMesh.userData.shootLight = sl;
       shootLights.push(sl);
@@ -492,13 +676,9 @@
       const py = new THREE.Mesh(pGeo, pYel); py.rotation.x = Math.PI / 2; py.position.set(cx, 4.6, 0); mapGroup.add(py);
       const pr = new THREE.Mesh(pGeo, pRed); pr.rotation.x = Math.PI / 2; pr.position.set(cx, 5.1, 0); mapGroup.add(pr);
     }
-    // Signature Arena Jump Pads in side lanes & swaying quadrant banners
+    // Signature Arena Jump Pads in side lanes (no floating banners)
     addJP(-14, 0);
     addJP(14, 0);
-    addBanner(-18, -28, 0x38bdf8);
-    addBanner(18, -28, 0xf59e0b);
-    addBanner(-18, 28, 0xf59e0b);
-    addBanner(18, 28, 0x38bdf8);
     // Structural steel wall columns along X = ±21.6
     for (const cz of [-24, -12, 0, 12, 24]) {
       for (const cx of [-21.6, 21.6]) {
@@ -552,6 +732,19 @@
       }
     }
 
+    // Rubber tire stacks & concrete/hazard barriers in side lanes and mid-chokes
+    const tireM = getMat(shFloorTex, 0x18181b, 0.92, 0.05);
+    const tireGeo = new THREE.TorusGeometry(0.4, 0.16, 8, 14);
+    const addTireStack = (x, z) => {
+      for (let i = 0; i < 3; i++) {
+        const t = new THREE.Mesh(tireGeo, tireM);
+        t.rotation.x = Math.PI / 2;
+        t.position.set(x + (i % 2 ? 0.04 : -0.03), 0.16 + i * 0.31, z);
+        t.castShadow = t.receiveShadow = true; mapGroup.add(t); solids.push(t);
+      }
+      cols.push({ x0: x - 0.56, x1: x + 0.56, z0: z - 0.56, z1: z + 0.56, y0: 0, h: 1.05 });
+    };
+
     for (const sz of [-1, 1]) {
       // Facility wall signs & floor lane stencils
       addSign('SHOOT HOUSE // 01', '#0f172a', '#38bdf8', 0, 5.2, sz * 31.8, 9, 2.2, 0, sz > 0 ? Math.PI : 0);
@@ -574,9 +767,15 @@
         tb.position.set(tx, 1.7, sz * 6.0); tb.castShadow = true; mapGroup.add(tb); solids.push(tb);
       }
 
-      // Waist-high tactical crouch walls in outer corridors
-      box(-13.8, sz * 16, 4.2, 1.18, 0.85, plankT, 2, 0xd97706, 0, 0.85);
-      box(13.8, sz * 16, 4.2, 1.18, 0.85, plankT, 2, 0xd97706, 0, 0.85);
+      // Concrete/hazard tactical crouch barriers & rubber tire stacks in side lanes and mid-chokes
+      box(-13.8, sz * 16, 4.0, 1.12, 0.82, shWallTex, 2, 0x64748b, 0, 0.72);
+      decoBox(-13.8, 1.14, sz * 16, 4.05, 0.12, 0.86, hazardTex, 1.5, 0xffffff, 0.7);
+      box(13.8, sz * 16, 4.0, 1.12, 0.82, shWallTex, 2, 0x64748b, 0, 0.72);
+      decoBox(13.8, 1.14, sz * 16, 4.05, 0.12, 0.86, hazardTex, 1.5, 0xffffff, 0.7);
+      addTireStack(-16.1, sz * 16);
+      addTireStack(16.1, sz * 16);
+      addTireStack(-3.8, sz * 14.5);
+      addTireStack(3.8, sz * 14.5);
 
       // Spawn peek crates & mid-catwalk tactical cover
       box(-5.2, sz * 21.5, 2.6, 1.45, 2.2, G.metalTex, 2, 0x64748b, 0, 0.5, 0.4);
@@ -616,6 +815,7 @@
     addFloor(64, 84, 0x94a3b8, asphaltTex, 0.88, 0.08);
     scene.fog.color.setHex(0xd6c3a5); scene.fog.near = 56; scene.fog.far = 230;
     hemi.color.setHex(0xfffbeb); hemi.groundColor.setHex(0x785c3a); hemi.intensity = 1.05;
+    sun.position.set(25, 40, 15); sun.color.setHex(0xfff8eb); sun.intensity = 0.95;
 
     // Expansive Coastal Beach Sand & Shallow Harbor Shoreline surrounding the Dockyard (y = -1.2)
     const beachTex = tex(256, (g, sz) => {
@@ -626,20 +826,23 @@
       }
     });
     const beachMat = getMat(beachTex, 0xe2cca4, 0.96, 0);
-    if (beachMat.map) { beachMat.map = beachMat.map.clone(); beachMat.map.repeat.set(40, 40); beachMat.map.needsUpdate = true; }
-    const beach = new THREE.Mesh(new THREE.PlaneGeometry(560, 560), beachMat);
+    if (beachMat.map) { beachMat.map = beachMat.map.clone(); beachMat.map.repeat.set(36, 36); beachMat.map.needsUpdate = true; }
+    const beach = new THREE.Mesh(new THREE.CircleGeometry(350, 36), beachMat);
     beach.rotation.x = -Math.PI / 2; beach.position.y = -1.2; beach.receiveShadow = true;
+    beach.userData.noMerge = true;
     mapGroup.add(beach);
 
     // Shallow turquoise harbor water strip on the East ship-berth side (y = -1.05)
-    const waterStrip = new THREE.Mesh(new THREE.PlaneGeometry(240, 560), getMat(G.metalTex, 0x0284c7, 0.2, 0.35));
-    waterStrip.rotation.x = -Math.PI / 2; waterStrip.position.set(152, -1.05, 0);
+    const waterStrip = new THREE.Mesh(new THREE.PlaneGeometry(200, 440), getMat(G.metalTex, 0x0284c7, 0.2, 0.35));
+    waterStrip.rotation.x = -Math.PI / 2; waterStrip.position.set(132, -1.05, 0);
+    waterStrip.userData.noMerge = true;
     mapGroup.add(waterStrip);
 
     // Lush green coastal terrain inland (West/North/South) so it feels like a coastal port, not a desert
     const grassMat = getMat(ruinsFloor, 0x3f6212, 0.94);
-    const inlandGrass = new THREE.Mesh(new THREE.PlaneGeometry(240, 560), grassMat);
-    inlandGrass.rotation.x = -Math.PI / 2; inlandGrass.position.set(-158, -1.08, 0);
+    const inlandGrass = new THREE.Mesh(new THREE.PlaneGeometry(200, 440), grassMat);
+    inlandGrass.rotation.x = -Math.PI / 2; inlandGrass.position.set(-138, -1.08, 0);
+    inlandGrass.userData.noMerge = true;
     mapGroup.add(inlandGrass);
 
     // Coastal Palm Trees, Leafy Trees & Shoreline Boulders outside the pier
@@ -1277,7 +1480,7 @@
     banners.length = 0;
     shootLights.length = 0;
     const isCargo = mapId === 'cargo';
-    scene.environment = isCargo ? skyDay : skySunset;
+    scene.environment = isCargo ? skyEnvDay : skyEnvSunset;
     const sky = new THREE.Mesh(skyGeo, isCargo ? skyMatDay : skyMatSunset);
     sky.userData.noMerge = true;
     mapGroup.add(sky);
