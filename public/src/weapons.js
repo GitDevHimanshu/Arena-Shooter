@@ -141,11 +141,11 @@
   cam.add(gun);
 
   const WEPS = (G.WEPS = [
-    { name: 'Pistol', mag: 12, res: 60, rate: 0.16, dmg: 24, pellets: 1, spread: 0.012, rel: 1.0, fov: 62, len: 0.25, tr: 0xffee88, kick: 0.025, shell: true, semi: true },
-    { name: 'Rifle', mag: 24, res: 48, rate: 0.11, dmg: 22, pellets: 1, spread: 0.01, rel: 1.35, fov: 50, len: 0.52, tr: 0xffee88, kick: 0.022, shell: true },
-    { name: 'Shotgun', mag: 6, res: 18, rate: 0.68, dmg: 14, pellets: 8, spread: 0.065, rel: 1.5, fov: 58, len: 0.44, tr: 0xffaa44, kick: 0.055, shell: true },
-    { name: 'Sniper', mag: 2, res: 6, rate: 1.1, dmg: 115, pellets: 1, spread: 0.0005, rel: 1.85, fov: 22, len: 0.8, tr: 0x38bdf8, pierce: true, scope: true, kick: 0.065 },
-    { name: 'Rocket', mag: 3, res: 6, rate: 0.9, dmg: 115, pellets: 1, spread: 0, rel: 1.85, fov: 52, len: 0.56, rocket: true, kick: 0.055 }
+    { name: 'Pistol', mag: 12, res: 60, rate: 0.16, dmg: 24, pellets: 1, spread: 0.012, rel: 1.0, fov: 62, len: 0.25, tr: 0xffee88, kick: 0.034, shell: true, semi: true },
+    { name: 'Rifle', mag: 24, res: 48, rate: 0.11, dmg: 22, pellets: 1, spread: 0.01, rel: 1.35, fov: 50, len: 0.52, tr: 0xffee88, kick: 0.031, shell: true },
+    { name: 'Shotgun', mag: 6, res: 18, rate: 0.68, dmg: 14, pellets: 8, spread: 0.065, rel: 1.5, fov: 58, len: 0.44, tr: 0xffaa44, kick: 0.074, shell: true },
+    { name: 'Sniper', mag: 2, res: 6, rate: 1.1, dmg: 115, pellets: 1, spread: 0.0005, rel: 1.85, fov: 22, len: 0.8, tr: 0x38bdf8, pierce: true, scope: true, kick: 0.088 },
+    { name: 'Rocket', mag: 3, res: 6, rate: 0.9, dmg: 115, pellets: 1, spread: 0, rel: 1.85, fov: 52, len: 0.56, rocket: true, kick: 0.074 }
   ]);
 
   // Pooled tracer lines (ring buffer of 28) to avoid per-shot BufferGeometry/Material allocation
@@ -450,9 +450,10 @@
     G.kick = 1;
     G.boltKick = 1;
     G.inspectT = 0;
-    const rk = w.kick * (G.ads ? 0.55 : 1);
-    G.recoilPitch = Math.min(0.32, (G.recoilPitch || 0) + rk);
+    const rk = w.kick * (G.ads ? 0.58 : 1);
+    G.recoilPitch = Math.min(0.4, (G.recoilPitch || 0) + rk);
     G.pitch = clamp(G.pitch + rk, -1.5, 1.5);
+    G.yaw += R(-0.007, 0.007) * (G.ads ? 0.5 : 1);
     G.snd.shot(G.wIdx); flash.visible = true; muzzle.intensity = 4;
     if (w.shell) ejectShell();
     if (G.wIdx >= 2) spawnSmoke(cam.localToWorld(tA.set(G.ads ? 0 : 0.25, -0.18, -w.len - 0.52)), G.wIdx === 4 ? 4 : 3);

@@ -276,6 +276,8 @@
     });
   }
 
+  if (!G.map && G.loadMap) G.loadMap(localStorage.getItem('arena_map') || 'ruins');
+
   function renderOpts() {
     renderMapGrid('soloMapGrid', G.map, id => {
       localStorage.setItem('arena_map', id);
@@ -828,15 +830,12 @@
   });
 
   function doDash() {
-    if (G.dashCd > 0 || G.stamina < 35) return;
+    if (G.dashCd > 0) return;
     const f = (G.keys.KeyW ? 1 : 0) - (G.keys.KeyS ? 1 : 0) - G.joyY;
     const s = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
     const df = f || s ? f : 1, ds = f || s ? s : 0, ln = Math.hypot(df, ds) || 1;
     G.dashV.set((-Math.sin(G.yaw) * df + Math.cos(G.yaw) * ds) / ln * 24, 0, (-Math.cos(G.yaw) * df - Math.sin(G.yaw) * ds) / ln * 24);
-    G.stamina = Math.max(0, G.stamina - 35);
-    G.stamDelay = 0.65;
-    if (G.stamina <= 0) G.stamExhaust = true;
-    G.dashT = 0.14; G.dashCd = 0.9; snd.step(null, 0.25);
+    G.dashT = 0.14; G.dashCd = 2.2; snd.step(null, 0.25);
   }
 
   addEventListener('beforeunload', e => {
@@ -1108,9 +1107,10 @@
     const ammoTxt = G.knifeOut ? 'Combat Knife: ∞' : G.reloadT > 0 ? 'Reloading...' : `${G.WEPS[G.wIdx].name}: ${ws.ammo} / ${G.net.active ? '∞' : ws.res}${G.overT > 0 ? '  ⚡OVERDRIVE' : ''}`;
     if (_hud.ammo !== ammoTxt) { _hud.ammo = ammoTxt; $('ammo').textContent = ammoTxt; }
     const stamW = G.stamina.toFixed(1) + '%';
-    const stamCol = G.stamExhaust ? '#ef4444' : G.stamina < 35 ? '#f59e0b' : '#38bdf8';
+    const stamCol = G.stamExhaust ? '#ef4444' : G.stamina < 25 ? '#f59e0b' : '#38bdf8';
     if (_hud.stamW !== stamW) { _hud.stamW = stamW; $('dashfill').style.width = stamW; }
     if (_hud.stamCol !== stamCol) { _hud.stamCol = stamCol; $('dashfill').style.background = stamCol; }
+    if ($('tDash')) $('tDash').classList.toggle('on', G.dashCd <= 0);
     const relVis = G.reloadT > 0 ? 'block' : 'none';
     if (_hud.relVis !== relVis) { _hud.relVis = relVis; $('relwrap').style.display = relVis; }
     if (G.reloadT > 0) $('relfill').style.width = ((1 - G.reloadT / G.relDur) * 100) + '%';

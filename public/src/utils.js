@@ -66,6 +66,17 @@
     return gy;
   };
 
+  G.ceilAt = (p, r, feetY) => {
+    let cy = 1e9;
+    for (let i = 0; i < G.cols.length; i++) {
+      const c = G.cols[i];
+      if (c.y0 > feetY + 0.35 && p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r && c.y0 < cy) {
+        cy = c.y0;
+      }
+    }
+    return cy;
+  };
+
   G.clampToMap = (p, r = 0.6) => {
     const lx = Math.max(2, (G.halfX || 48) - r - 0.5);
     const lz = Math.max(2, (G.halfZ || 48) - r - 0.5);

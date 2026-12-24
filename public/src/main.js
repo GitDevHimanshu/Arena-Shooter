@@ -281,6 +281,10 @@
       } else {
         G.vy -= 22 * dt;
         pos.y = Math.max(floorY, pos.y + G.vy * dt);
+        if (G.vy > 0 && G.ceilAt) {
+          const ceilY = G.ceilAt(pos, 0.42, pos.y - G.eyeH);
+          if (pos.y + 0.18 > ceilY) { pos.y = Math.max(floorY, ceilY - 0.18); G.vy = 0; }
+        }
         if (pos.y === floorY && G.vy < 0) {
           if (!wasGrounded && prevVy < -3.5) {
             G.landDip = Math.min(0.11, Math.abs(prevVy) * 0.0085);
@@ -351,9 +355,16 @@
         } else {
           const ws = G.wState[G.wIdx];
           if (ws.ammo <= 0 && ws.res <= 0 && !G.net.active && G.overT <= 0) {
+            snd.dryFire();
             G.selKnife(); G.melee(); G.say('Out of ammo — Combat Knife!', 1.2);
-          } else if (!(WEPS[G.wIdx].semi && G.semiLock) && G.fireT <= 0 && G.reloadT <= 0 && (ws.ammo > 0 || G.overT > 0)) {
-            G.shoot();
+          } else if (!(WEPS[G.wIdx].semi && G.semiLock) && G.fireT <= 0) {
+            if (ws.ammo <= 0 && G.overT <= 0) {
+              snd.dryFire();
+              G.fireT = 0.24;
+              if (WEPS[G.wIdx].semi) G.semiLock = true;
+            } else if (G.reloadT <= 0) {
+              G.shoot();
+            }
           }
         }
       }

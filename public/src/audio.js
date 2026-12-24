@@ -145,30 +145,48 @@
       A(() => {
         const t = ac.currentTime;
         if (w === 3) {
-          // Heavy Sniper: supersonic crack + deep sub punch + echoing tail + bolt click
-          noise(0.06, { v: 0.42, f: 4500, hp: 1, t });
-          tone(145, 0.28, { type: 'sine', v: 0.5, sl: -112, t });
-          noise(0.55, { v: 0.36, f: 1150, t });
-          tone(760, 0.03, { type: 'triangle', v: 0.08, t: t + 0.28 });
-          tone(980, 0.035, { type: 'triangle', v: 0.09, t: t + 0.36 });
+          // Heavy Sniper: terrifying anti-materiel crack + sub boom + long echo + bolt cycle
+          noise(0.055, { v: 0.48, f: 5400, hp: 1, t });
+          tone(135, 0.34, { type: 'sine', v: 0.58, sl: -107, t });
+          tone(175, 0.22, { type: 'sawtooth', v: 0.22, sl: -120, lp: 720, t });
+          noise(0.68, { v: 0.38, f: 980, t: t + 0.02 });
+          tone(760, 0.03, { type: 'triangle', v: 0.08, t: t + 0.30 });
+          tone(980, 0.035, { type: 'triangle', v: 0.09, t: t + 0.39 });
         } else if (w === 2) {
-          noise(0.24, { v: 0.46, f: 1500, t });
-          tone(115, 0.2, { type: 'sawtooth', v: 0.24, sl: -80, t });
+          // Shotgun: thunderous chest-rattling blast + deep roar + echo + pump rack
+          noise(0.07, { v: 0.5, f: 2800, hp: 1, t });
+          tone(105, 0.3, { type: 'sine', v: 0.56, sl: -73, t });
+          tone(125, 0.26, { type: 'sawtooth', v: 0.28, sl: -83, lp: 560, t });
+          noise(0.48, { v: 0.44, f: 1250, t: t + 0.01 });
+          noise(0.04, { v: 0.14, f: 2200, t: t + 0.25 });
+          tone(420, 0.035, { type: 'triangle', v: 0.1, sl: 140, t: t + 0.25 });
+          tone(610, 0.035, { type: 'triangle', v: 0.1, sl: -120, t: t + 0.32 });
         } else if (w === 4) {
-          noise(0.32, { v: 0.4, f: 850, t });
-          tone(95, 0.25, { type: 'sine', v: 0.38, sl: -55, t });
+          // Rocket Launcher: heavy cannon thump + ominous ignition roar + jet whoosh
+          tone(84, 0.32, { type: 'sine', v: 0.56, sl: -56, t });
+          tone(110, 0.36, { type: 'sawtooth', v: 0.24, sl: 140, lp: 640, t: t + 0.03 });
+          noise(0.46, { v: 0.46, f: 720, t });
+          noise(0.38, { v: 0.24, f: 2100, hp: 1, t: t + 0.06 });
         } else if (w === 0) {
-          noise(0.08, { v: 0.28, f: 3200, t });
-          tone(220, 0.08, { type: 'sawtooth', v: 0.13, sl: -140, t });
+          // Pistol: sharp menacing bark + sub punch + crisp metallic slide snap + tight tail
+          noise(0.04, { v: 0.38, f: 5000, hp: 1, t });
+          tone(195, 0.12, { type: 'sine', v: 0.36, sl: -140, t });
+          tone(250, 0.09, { type: 'sawtooth', v: 0.16, sl: -160, lp: 1100, t });
+          noise(0.18, { v: 0.26, f: 1700, t: t + 0.01 });
+          tone(1450, 0.02, { type: 'triangle', v: 0.08, sl: -400, t: t + 0.03 });
         } else {
-          noise(0.11, { v: 0.35, f: 2500, t });
-          tone(160, 0.11, { type: 'sawtooth', v: 0.16, sl: -110, t });
+          // Assault Rifle: aggressive tactical crack + sub thump + gritty growl + echo tail
+          noise(0.045, { v: 0.42, f: 4000, hp: 1, t });
+          tone(140, 0.14, { type: 'sine', v: 0.42, sl: -95, t });
+          tone(210, 0.12, { type: 'sawtooth', v: 0.2, sl: -125, lp: 920, t });
+          noise(0.24, { v: 0.32, f: 1850, t: t + 0.01 });
         }
       });
     },
     step(p, v = 0.1) { A(() => noise(0.08, { p, v, f: 350 })); },
     growl(p, t) { A(() => tone(t === 'boss' ? 45 : t === 'tank' ? 60 : R(80, 130), 0.5, { p, type: 'sawtooth', v: 0.12, sl: -20, lp: 400 })); },
     shoot(p) { A(() => { noise(0.1, { p, v: 0.25, f: 3000, hp: 1 }); tone(500, 0.15, { p, v: 0.1, sl: -350 }); }); },
+    dryFire() { A(() => { tone(1350, 0.018, { type: 'triangle', v: 0.14, sl: -450 }); noise(0.015, { v: 0.08, f: 4200, hp: 1 }); }); },
     boom(p) { A(() => noise(0.8, { p, v: 0.8, f: 600 })); },
     woodBreak(p) { A(() => { const t = ac.currentTime; noise(0.18, { p, v: 0.45, f: 1100, t }); tone(160, 0.12, { p, type: 'triangle', v: 0.25, sl: -95, t }); noise(0.14, { p, v: 0.28, f: 2200, t: t + 0.05 }); }); },
     die(p) { A(() => tone(200, 0.5, { p, type: 'sawtooth', v: 0.15, sl: -150, lp: 600 })); },

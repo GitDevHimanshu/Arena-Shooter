@@ -225,7 +225,14 @@
       let mx = 0, mz = 0, aim = false;
       e.atk -= dt; e.mT -= dt;
       let tx = pos.x, tz = pos.z;
-      if (e.flank && dist > 11 && (pos.y - G.eyeH) < 1.5) {
+      const inCargoCont = G.map === 'cargo' && Math.abs(Math.abs(pos.x) - 5.5) < 1.55 && Math.abs(pos.z) < 3.65 && (pos.y - G.eyeH) < 1.5;
+      if (inCargoCont) {
+        const cx = pos.x >= 0 ? 5.5 : -5.5;
+        if (Math.abs(gp.x - cx) >= 1.15 || Math.abs(gp.z) >= 4.7) {
+          tx = cx;
+          tz = gp.z >= 0 ? 4.4 : -4.4;
+        }
+      } else if (e.flank && dist > 11 && (pos.y - G.eyeH) < 1.5) {
         const off = Math.min(13, dist * 0.55);
         const lx = Math.max(4, (G.halfX || 48) - 3), lz = Math.max(4, (G.halfZ || 48) - 3);
         tx = clamp(pos.x - nz * e.flank * off, -lx, lx);
