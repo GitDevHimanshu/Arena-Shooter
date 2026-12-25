@@ -161,11 +161,82 @@
   };
 
   const WEAPON_GROUPS = { Pistol: mPistol, Rifle: mRifle, Shotgun: mShot, Sniper: mSniper, Rocket: mRock, Knife: mKnife };
+
+  // Physical 3D Geometry Transformations per Mastery Skin
+  const skPistol = new THREE.Group();
+  gP(new THREE.CylinderGeometry(0.017, 0.019, 0.14, 10), mDark, 0, 0.02, -0.25, skPistol, Math.PI / 2); // Extended suppressor
+  gP(new THREE.CylinderGeometry(0.018, 0.018, 0.022, 10), mGold, 0, 0.02, -0.31, skPistol, Math.PI / 2); // Gold suppressor tip
+  gP(new THREE.BoxGeometry(0.026, 0.022, 0.07), mDark, 0, -0.014, -0.1, skPistol); // Under-barrel laser module
+  gP(new THREE.CylinderGeometry(0.005, 0.005, 0.015, 8), mCyan, 0, -0.014, -0.14, skPistol, Math.PI / 2); // Emerald laser emitter
+  gP(new THREE.BoxGeometry(0.03, 0.022, 0.045), mDark, 0, 0.056, -0.01, skPistol); // Reflex sight housing
+  gP(new THREE.BoxGeometry(0.014, 0.01, 0.006), mCyan, 0, 0.058, -0.01, skPistol); // Reflex dot
+  gP(new THREE.BoxGeometry(0.048, 0.014, 0.068), mSteel, 0, -0.132, 0.052, skPistol, -0.22); // Flared magwell
+  skPistol.visible = false; mPistol.add(skPistol);
+
+  const skRifle = new THREE.Group();
+  gP(new THREE.BoxGeometry(0.088, 0.098, 0.24), mWood, 0, 0.005, -0.33, skRifle); // Extended sci-fi shroud
+  for (let i = 0; i < 3; i++) {
+    gP(new THREE.CylinderGeometry(0.028, 0.028, 0.018, 10), mCyan, 0, 0.012, -0.37 - i * 0.065, skRifle, Math.PI / 2); // Plasma barrel coils
+  }
+  gP(new THREE.BoxGeometry(0.046, 0.054, 0.11), mSteel, 0, 0.072, -0.05, skRifle); // Futuristic holo frame
+  gP(new THREE.BoxGeometry(0.022, 0.018, 0.008), mCyan, 0, 0.075, -0.05, skRifle); // Holo prism
+  gP(new THREE.BoxGeometry(0.036, 0.09, 0.04), mDark, 0, -0.07, -0.25, skRifle, 0.35); // Angled foregrip
+  skRifle.visible = false; mRifle.add(skRifle);
+
+  const skShot = new THREE.Group();
+  gP(new THREE.BoxGeometry(0.078, 0.022, 0.44), mWood, 0, 0.056, -0.25, skShot); // Perforated top heat-shield
+  for (let i = 0; i < 4; i++) {
+    gP(new THREE.BoxGeometry(0.012, 0.026, 0.045), mCyan, 0, 0.074, -0.12 - i * 0.095, skShot, -0.35); // Dragon spine fins
+  }
+  gP(new THREE.BoxGeometry(0.088, 0.058, 0.075), mSteel, 0, 0.03, -0.49, skShot); // Twin heavy muzzle brake
+  skShot.visible = false; shotHinge.add(skShot);
+  const skShotSide = new THREE.Group();
+  for (let i = 0; i < 4; i++) gP(new THREE.CylinderGeometry(0.009, 0.009, 0.04, 6), mGold, -0.048, -0.005, 0.04 + i * 0.028, skShotSide);
+  skShotSide.visible = false; mShot.add(skShotSide);
+
+  const skSniper = new THREE.Group();
+  gP(new THREE.BoxGeometry(0.014, 0.022, 0.54), mSteel, -0.032, 0.015, -0.48, skSniper); // Left railgun fork
+  gP(new THREE.BoxGeometry(0.014, 0.022, 0.54), mSteel, 0.032, 0.015, -0.48, skSniper); // Right railgun fork
+  for (let i = 0; i < 3; i++) {
+    gP(new THREE.BoxGeometry(0.082, 0.038, 0.018), mCyan, 0, 0.015, -0.34 - i * 0.14, skSniper); // Magnetic accelerator rings
+  }
+  gP(new THREE.CylinderGeometry(0.032, 0.028, 0.08, 10), mDark, 0, 0.085, -0.21, skSniper, Math.PI / 2); // Extended scope sunshade
+  gP(new THREE.BoxGeometry(0.03, 0.032, 0.08), mWood, -0.045, 0.065, -0.06, skSniper); // Side rangefinder module
+  gP(new THREE.CylinderGeometry(0.012, 0.01, 0.18, 6), mDark, -0.035, -0.04, -0.32, skSniper, Math.PI / 2); // Bipod leg L
+  gP(new THREE.CylinderGeometry(0.012, 0.01, 0.18, 6), mDark, 0.035, -0.04, -0.32, skSniper, Math.PI / 2); // Bipod leg R
+  skSniper.visible = false; mSniper.add(skSniper);
+
+  const skRock = new THREE.Group();
+  for (let a = 0; a < 4; a++) {
+    const ang = (a * Math.PI) / 2 + Math.PI / 4;
+    const fx = Math.cos(ang) * 0.086, fy = 0.02 + Math.sin(ang) * 0.086;
+    const fin = gP(new THREE.BoxGeometry(0.016, 0.045, 0.34), mSteel, fx, fy, -0.26, skRock);
+    fin.rotation.z = ang; // Armored radial reactor fins
+  }
+  gP(new THREE.ConeGeometry(0.048, 0.12, 10), mGold, 0, 0.02, -0.62, skRock, -Math.PI / 2); // Exposed warhead nose
+  gP(new THREE.BoxGeometry(0.048, 0.042, 0.16), mDark, 0, 0.115, -0.14, skRock); // Top missile lock-on pod
+  gP(new THREE.BoxGeometry(0.034, 0.014, 0.01), mCyan, 0, 0.115, -0.22, skRock); // Pod glowing sensor
+  skRock.visible = false; mRock.add(skRock);
+
+  const skKnife = new THREE.Group();
+  gP(new THREE.BoxGeometry(0.014, 0.2, 0.056), mSteel, 0, 0.11, -0.014, skKnife, 0.12); // Wider Tanto blade body
+  gP(new THREE.BoxGeometry(0.01, 0.17, 0.012), mCyan, 0, 0.11, -0.044, skKnife, 0.12); // Glowing ruby razor edge
+  for (let i = 0; i < 3; i++) {
+    gP(new THREE.BoxGeometry(0.016, 0.022, 0.018), mCyan, 0, 0.05 + i * 0.048, 0.016 - i * 0.006, skKnife, 0.45); // Serrated spine teeth
+  }
+  gP(new THREE.BoxGeometry(0.082, 0.02, 0.078), mSteel, 0, 0.0, 0.0, skKnife); // Extended winged crossguard
+  gP(new THREE.TorusGeometry(0.022, 0.006, 8, 14), mSteel, 0, -0.125, 0.035, skKnife); // Karambit pommel ring
+  skKnife.visible = false; mKnife.add(skKnife);
+
+  const SKIN_EXTRAS = { Pistol: skPistol, Rifle: skRifle, Shotgun: skShot, Sniper: skSniper, Rocket: skRock, Knife: skKnife };
+
   G.equippedWepSkins = {};
   G.applyWepSkins = eq => {
     G.equippedWepSkins = eq || {};
     for (const [wName, grp] of Object.entries(WEAPON_GROUPS)) {
       const on = !!(eq && eq[wName]);
+      if (SKIN_EXTRAS[wName]) SKIN_EXTRAS[wName].visible = on;
+      if (wName === 'Shotgun') skShotSide.visible = on;
       const pal = SKIN_MATS[wName];
       const walk = node => {
         if (node.userData && node.userData.isHand) return;
