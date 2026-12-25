@@ -8,11 +8,11 @@
   G.MODES = {
     endless: { label: 'Endless' },
     blitz: { label: '3-Min Blitz' },
-    boss: { label: 'Boss Rush' },
-    gungame: { label: 'Gun Game' }
+    boss: { label: 'Boss Rush' }
   };
   G.diff = localStorage.getItem('arena_diff') || 'normal';
   G.mode = localStorage.getItem('arena_mode') || 'endless';
+  if (!G.MODES[G.mode]) { G.mode = 'endless'; localStorage.setItem('arena_mode', 'endless'); }
   G.$ = id => document.getElementById(id);
   G.R = (a, b) => a + Math.random() * (b - a);
   G.clamp = (v, a, b) => Math.max(a, Math.min(b, v));

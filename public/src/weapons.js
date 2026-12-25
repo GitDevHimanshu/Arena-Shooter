@@ -360,7 +360,7 @@
   G.knifeSwingT = 0;
   G.ggTier = 0;
 
-  G.isGunGame = () => (G.net && G.net.active && G.net.opts && G.net.opts.teamMode === 'gun') || (!G.net?.active && G.mode === 'gungame');
+  G.isGunGame = () => !!(G.net && G.net.active && G.net.opts && G.net.opts.teamMode === 'gun');
 
   G.setGunGameTier = tier => {
     const t = Math.max(0, Math.min(5, tier | 0));

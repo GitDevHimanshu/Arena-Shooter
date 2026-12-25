@@ -1283,10 +1283,7 @@
       if ($('top')) $('top').classList.remove('under-tdm');
       $('score').style.display = 'block';
       if ($('shieldBadge')) $('shieldBadge').style.display = 'none';
-      const ggName = (G.ggTier || 0) >= 5 ? 'Knife' : (G.WEPS[G.ggTier || 0] ? G.WEPS[G.ggTier || 0].name : 'Pistol');
-      const wvTxt = G.mode === 'gungame'
-        ? `GG ${(G.ggTier || 0) + 1}/6 • ${ggName} • E${G.E.length + G.Q.length}`
-        : ('Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length));
+      const wvTxt = 'Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length);
       const scTxt = 'Score ' + G.score;
       if (_hud.wave !== wvTxt) { _hud.wave = wvTxt; $('wave').textContent = wvTxt; }
       if (_hud.score !== scTxt) { _hud.score = scTxt; $('score').textContent = scTxt; }
