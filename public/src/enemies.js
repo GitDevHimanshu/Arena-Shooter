@@ -294,7 +294,7 @@
               bestStepScore = pd; bestStep = { x: cx, z: cz };
             }
           }
-          if (bestStep) { tx = bestStep.x; tz = bestStep.z; hasClimbRoute = true; }
+          if (bestStep) { tx = bestStep.x; tz = bestStep.z; }
         }
       }
       const sdx = tx - gp.x, sdz = tz - gp.z, sdist = Math.hypot(sdx, sdz) || 1;
