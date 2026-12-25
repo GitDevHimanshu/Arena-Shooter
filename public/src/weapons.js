@@ -326,7 +326,9 @@
   };
 
   G.selKnife = () => {
+    const wasOut = G.knifeOut;
     G.knifeOut = true; G.reloadT = 0; G.ads = false;
+    if (!wasOut) G.drawT = 0.24;
     G.resetWepParts();
     wepModels.forEach(m => { m.visible = false; });
     mKnife.visible = true;
@@ -339,7 +341,7 @@
     G.slotIdx = s;
     const i = G.slots[s];
     if (i === G.wIdx && wepModels[i].visible) { G.renderWepHud(); return; }
-    G.wIdx = i; G.reloadT = 0;
+    G.wIdx = i; G.reloadT = 0; G.drawT = 0.24;
     G.resetWepParts();
     wepModels.forEach((m, idx) => { m.visible = idx === i; });
     flash.position.z = -WEPS[i].len - 0.08;

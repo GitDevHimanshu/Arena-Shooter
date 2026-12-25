@@ -13,7 +13,7 @@
   G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
   G.dashCd = 0; G.dashT = 0; G.dashV = G.V();
   G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
-  G.kick = 0; G.recoilPitch = 0; G.boltKick = 0; G.landDip = 0; G.camRoll = 0; G.inspectT = 0; G.crossBloom = 5; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0;
+  G.kick = 0; G.recoilPitch = 0; G.boltKick = 0; G.drawT = 0; G.landDip = 0; G.camRoll = 0; G.inspectT = 0; G.crossBloom = 5; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0;
 
   let bestScore = +(localStorage.getItem('arena_best_score') || 0);
   let bestWave = +(localStorage.getItem('arena_best_wave') || 0);
@@ -469,8 +469,16 @@
     let targetTilt = (G.playing && !G.ads) ? -strafe * 0.065 : 0;
     let targetRotX = G.kick * 0.12 + (sprinting ? -0.22 : 0);
     let targetRotY = 0;
-    let relBumpY = 0, relKickZ = 0, insOffX = 0;
+    let relBumpY = 0, relKickZ = 0, insOffX = 0, drawOffY = 0;
     G.boltKick = Math.max(0, G.boltKick - dt * 14);
+    if (G.drawT > 0) {
+      G.drawT = Math.max(0, G.drawT - dt);
+      const d = (G.drawT / 0.24);
+      const e = d * d;
+      drawOffY = -0.14 * e;
+      targetRotX -= 0.45 * e;
+      targetTilt += 0.25 * e;
+    }
     if (G.ads || G.reloadT > 0 || G.knifeOut) G.inspectT = 0;
     if (G.inspectT > 0) {
       G.inspectT = Math.max(0, G.inspectT - dt);
@@ -526,7 +534,7 @@
     const br = 0.0032 - adsV * 0.002;
     const brX = Math.cos(now * 0.0011) * br * 0.7, brY = Math.sin(now * 0.0022) * br;
     const targetGunX = (0.25 + insOffX) * (1 - adsV) + brX - G.swayX * (0.4 - adsV * 0.2);
-    const targetGunY = ((sprinting ? -0.25 : -0.22) * (1 - adsV) + (-0.18) * adsV) - G.landDip + brY + relBumpY + Math.sin(now / (sprinting ? 140 : 200)) * (moving ? (sprinting ? 0.013 : 0.008 * (1 - adsV * 0.7)) : 0);
+    const targetGunY = ((sprinting ? -0.25 : -0.22) * (1 - adsV) + (-0.18) * adsV) - G.landDip + brY + relBumpY + drawOffY + Math.sin(now / (sprinting ? 140 : 200)) * (moving ? (sprinting ? 0.013 : 0.008 * (1 - adsV * 0.7)) : 0);
     const targetGunZ = -0.45 - 0.04 * adsV + G.kick * 0.09 + relKickZ;
     const gunLerp = 1 - Math.exp(-16 * dt);
     gun.position.x += (targetGunX - gun.position.x) * gunLerp;
