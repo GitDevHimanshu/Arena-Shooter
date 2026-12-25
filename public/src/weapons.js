@@ -2,84 +2,6 @@
   const G = window.Game;
   const { $, R, clamp, V, scene, cam, tA, tB } = G;
 
-  // Procedural realistic firearm textures (brushed gunmetal, knurled polymer grip, oiled walnut, forged carbon/Damascus)
-  function makeGunTex(kind, rep = 1) {
-    const c = document.createElement('canvas');
-    c.width = c.height = 256;
-    const x = c.getContext('2d');
-    if (kind === 'gunmetal') {
-      x.fillStyle = '#8b95a5'; x.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 650; i++) {
-        const y = Math.random() * 256, len = 24 + Math.random() * 90, px = Math.random() * 256;
-        const v = 110 + Math.floor(Math.random() * 65);
-        x.fillStyle = `rgba(${v},${v + 5},${v + 12},0.18)`;
-        x.fillRect(px, y, len, 1);
-      }
-      // Subtle surface wear & micro-scratches
-      for (let i = 0; i < 45; i++) {
-        x.strokeStyle = `rgba(220,230,245,${0.08 + Math.random() * 0.14})`;
-        x.lineWidth = 0.8;
-        const sx = Math.random() * 256, sy = Math.random() * 256;
-        x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + (Math.random() - 0.5) * 28, sy + (Math.random() - 0.5) * 8); x.stroke();
-      }
-    } else if (kind === 'grip') {
-      x.fillStyle = '#3a414d'; x.fillRect(0, 0, 256, 256);
-      for (let py = 0; py < 256; py += 8) {
-        for (let px = 0; px < 256; px += 8) {
-          const off = (py / 8) % 2 ? 4 : 0;
-          x.fillStyle = '#1e242e'; x.fillRect((px + off) % 256, py, 5, 5);
-          x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect((px + off + 1) % 256, py + 1, 2, 2);
-        }
-      }
-    } else if (kind === 'walnut') {
-      x.fillStyle = '#6b3a1e'; x.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 240; i++) {
-        const y = Math.random() * 256;
-        x.fillStyle = i % 2 ? 'rgba(38,18,8,0.22)' : 'rgba(145,86,44,0.16)';
-        x.fillRect(0, y, 256, 1 + Math.random() * 3);
-      }
-    } else {
-      // Forged carbon-weave / Damascus pattern for Mastery Skins
-      x.fillStyle = '#4f5866'; x.fillRect(0, 0, 256, 256);
-      for (let py = 0; py < 256; py += 16) {
-        for (let px = 0; px < 256; px += 16) {
-          x.fillStyle = ((px + py) / 16) % 2 ? 'rgba(255,255,255,0.13)' : 'rgba(10,14,22,0.28)';
-          x.fillRect(px, py, 16, 8);
-          x.fillStyle = 'rgba(200,220,255,0.07)';
-          x.fillRect(px + 2, py + 8, 12, 6);
-        }
-      }
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(rep, rep);
-    return t;
-  }
-
-  const texGunmetal = makeGunTex('gunmetal', 2);
-  const texGrip = makeGunTex('grip', 4);
-  const texWalnut = makeGunTex('walnut', 2);
-  const texCarbon = makeGunTex('carbon', 3);
-
-  // Subtle environment reflections + camera rim light so gunmetal, walnut & skins catch crisp highlights
-  if (G.ren && THREE.PMREMGenerator && !scene.environment) {
-    try {
-      const pmrem = new THREE.PMREMGenerator(G.ren);
-      const envScene = new THREE.Scene();
-      envScene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.4));
-      const p1 = new THREE.Mesh(new THREE.BoxGeometry(6, 2, 6), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
-      p1.position.set(0, 4, 0);
-      const p2 = new THREE.Mesh(new THREE.BoxGeometry(8, 2, 8), new THREE.MeshBasicMaterial({ color: 0x334155 }));
-      p2.position.set(0, -4, 0);
-      envScene.add(p1, p2);
-      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-      pmrem.dispose();
-    } catch { }
-  }
-  const gunRim = new THREE.DirectionalLight(0xe0f2fe, 0.55);
-  gunRim.position.set(-1.2, 1.6, 1.4);
-  cam.add(gunRim);
-
   // Per-weapon 3D models
   const gun = (G.gun = new THREE.Group());
   const gP = (geo, mat, x, y, z, par, rx = 0) => {
@@ -87,12 +9,11 @@
     m.userData.baseMat = mat;
     m.position.set(x, y, z); m.rotation.x = rx; par.add(m); return m;
   };
-  const mDark = new THREE.MeshStandardMaterial({ map: texGunmetal, bumpMap: texGunmetal, bumpScale: 0.016, color: 0x2a3441, roughness: 0.36, metalness: 0.72, envMapIntensity: 0.9 });
-  const mSteel = new THREE.MeshStandardMaterial({ map: texGunmetal, bumpMap: texGunmetal, bumpScale: 0.014, color: 0x9aa6b8, roughness: 0.24, metalness: 0.86, envMapIntensity: 1.05 });
-  const mGrip = new THREE.MeshStandardMaterial({ map: texGrip, bumpMap: texGrip, bumpScale: 0.022, color: 0x262d38, roughness: 0.88, metalness: 0.12 });
-  const mWood = new THREE.MeshStandardMaterial({ map: texWalnut, bumpMap: texWalnut, bumpScale: 0.02, color: 0x9a5b32, roughness: 0.62, metalness: 0.08 });
+  const mDark = new THREE.MeshStandardMaterial({ map: G.metalTex, bumpMap: G.metalTex, bumpScale: 0.015, color: 0x334155, roughness: 0.4, metalness: 0.55 });
+  const mSteel = new THREE.MeshStandardMaterial({ map: G.metalTex, bumpMap: G.metalTex, bumpScale: 0.015, color: 0x94a3b8, roughness: 0.3, metalness: 0.65 });
+  const mWood = new THREE.MeshStandardMaterial({ map: G.woodTex, bumpMap: G.woodTex, bumpScale: 0.02, color: 0xb45309, roughness: 0.78 });
   const mCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-  const mOlive = new THREE.MeshStandardMaterial({ map: texGunmetal, bumpMap: texGunmetal, bumpScale: 0.015, color: 0x43533a, roughness: 0.5, metalness: 0.48 });
+  const mOlive = new THREE.MeshStandardMaterial({ color: 0x3f4d36, roughness: 0.6 });
   const mGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
   const mGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
   const mSleeve = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
@@ -129,7 +50,7 @@
   const mPistol = new THREE.Group();
   gP(new THREE.BoxGeometry(0.048, 0.055, 0.24), mDark, 0, 0.02, -0.04, mPistol);
   gP(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 8), mSteel, 0, 0.02, -0.18, mPistol, Math.PI / 2);
-  gP(new THREE.BoxGeometry(0.042, 0.13, 0.06), mGrip, 0, -0.07, 0.04, mPistol, -0.22);
+  gP(new THREE.BoxGeometry(0.042, 0.13, 0.06), mDark, 0, -0.07, 0.04, mPistol, -0.22);
   const pistolMag = gP(new THREE.BoxGeometry(0.03, 0.11, 0.045), mSteel, 0, -0.075, 0.04, mPistol, -0.22);
   pistolMag.userData.baseY = -0.075;
   const pistolBolt = gP(new THREE.BoxGeometry(0.05, 0.032, 0.24), mSteel, 0, 0.032, -0.04, mPistol);
@@ -168,7 +89,7 @@
 
   // 3: Sniper Rifle (with high-zoom scope & 2-round mag)
   const mSniper = new THREE.Group();
-  const mBlue = new THREE.MeshStandardMaterial({ map: texGunmetal, bumpMap: texGunmetal, bumpScale: 0.015, color: 0x1e3a5f, roughness: 0.34, metalness: 0.72, envMapIntensity: 0.95 });
+  const mBlue = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.4 });
   gP(new THREE.BoxGeometry(0.068, 0.085, 0.48), mBlue, 0, 0, -0.06, mSniper);
   gP(new THREE.CylinderGeometry(0.015, 0.018, 0.56, 8), mSteel, 0, 0.015, -0.52, mSniper, Math.PI / 2);
   const sniperMag = gP(new THREE.BoxGeometry(0.042, 0.09, 0.085), mDark, 0, -0.075, -0.08, mSniper);
@@ -177,7 +98,7 @@
   sniperBolt.userData.baseZ = 0.02;
   gP(new THREE.CylinderGeometry(0.026, 0.022, 0.24, 10), mDark, 0, 0.085, -0.06, mSniper, Math.PI / 2);
   gP(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 10), mCyan, 0, 0.085, -0.18, mSniper, Math.PI / 2);
-  gP(new THREE.BoxGeometry(0.055, 0.15, 0.075), mGrip, 0, -0.11, 0.08, mSniper, -0.15);
+  gP(new THREE.BoxGeometry(0.055, 0.15, 0.075), mDark, 0, -0.11, 0.08, mSniper, -0.15);
   gP(new THREE.BoxGeometry(0.05, 0.11, 0.2), mDark, 0, -0.02, 0.24, mSniper);
   addHand(mSniper, 0, -0.11, 0.09, 1, -0.15);
   addHand(mSniper, -0.02, -0.035, -0.22, -1, 0.08, 0.35);
@@ -189,13 +110,13 @@
   rockMag.userData.baseY = 0.02;
   gP(new THREE.CylinderGeometry(0.078, 0.078, 0.05, 12), mGold, 0, 0.02, -0.42, mRock, Math.PI / 2);
   gP(new THREE.BoxGeometry(0.04, 0.06, 0.12), mDark, -0.08, 0.05, -0.12, mRock);
-  gP(new THREE.BoxGeometry(0.06, 0.16, 0.08), mGrip, 0, -0.11, 0.06, mRock);
+  gP(new THREE.BoxGeometry(0.06, 0.16, 0.08), mDark, 0, -0.11, 0.06, mRock);
   addHand(mRock, 0, -0.11, 0.07, 1, -0.15);
   addHand(mRock, -0.04, -0.03, -0.18, -1, 0.05, 0.4);
 
   // Melee: Combat Knife
   const mKnife = (G.knifeModel = new THREE.Group());
-  gP(new THREE.BoxGeometry(0.032, 0.11, 0.036), mGrip, 0, -0.06, 0.02, mKnife, -0.2);
+  gP(new THREE.BoxGeometry(0.032, 0.11, 0.036), mDark, 0, -0.06, 0.02, mKnife, -0.2);
   gP(new THREE.BoxGeometry(0.055, 0.018, 0.06), mSteel, 0, 0.0, 0.0, mKnife);
   gP(new THREE.BoxGeometry(0.012, 0.18, 0.042), mSteel, 0, 0.095, -0.01, mKnife, 0.12);
   gP(new THREE.BoxGeometry(0.008, 0.06, 0.026), mSteel, 0, 0.19, -0.025, mKnife, 0.35);
@@ -224,9 +145,9 @@
   };
 
   const makeSkinMats = (bodyHex, accHex, trimHex, glowHex, emHex, emInt = 0.7) => ({
-    body: new THREE.MeshStandardMaterial({ map: texCarbon, bumpMap: texCarbon, bumpScale: 0.02, color: bodyHex, roughness: 0.22, metalness: 0.85, emissive: emHex, emissiveIntensity: emInt * 0.22, envMapIntensity: 1.15 }),
-    accent: new THREE.MeshStandardMaterial({ map: texGunmetal, bumpMap: texGunmetal, bumpScale: 0.012, color: accHex, roughness: 0.16, metalness: 0.94, emissive: glowHex, emissiveIntensity: emInt * 0.4, envMapIntensity: 1.25 }),
-    trim: new THREE.MeshStandardMaterial({ map: texCarbon, bumpMap: texCarbon, bumpScale: 0.018, color: trimHex, roughness: 0.28, metalness: 0.8, emissive: emHex, emissiveIntensity: emInt * 0.28, envMapIntensity: 1.05 }),
+    body: new THREE.MeshStandardMaterial({ map: G.metalTex, bumpMap: G.metalTex, bumpScale: 0.015, color: bodyHex, roughness: 0.24, metalness: 0.82, emissive: emHex, emissiveIntensity: emInt * 0.22 }),
+    accent: new THREE.MeshStandardMaterial({ map: G.metalTex, color: accHex, roughness: 0.18, metalness: 0.92, emissive: glowHex, emissiveIntensity: emInt * 0.45 }),
+    trim: new THREE.MeshStandardMaterial({ map: G.metalTex, color: trimHex, roughness: 0.28, metalness: 0.78, emissive: emHex, emissiveIntensity: emInt * 0.3 }),
     glow: new THREE.MeshBasicMaterial({ color: glowHex })
   });
 
@@ -337,10 +258,9 @@
           if (!on) { node.material = node.userData.baseMat; }
           else {
             const bm = node.userData.baseMat;
-            if (bm === mCyan || bm === mGold || (bm !== mDark && bm !== mSteel && bm !== mWood && bm !== mBlue && bm !== mOlive && bm !== mGrip)) node.material = pal.glow;
+            if (bm === mCyan || bm === mGold || (bm !== mDark && bm !== mSteel && bm !== mWood && bm !== mBlue && bm !== mOlive)) node.material = pal.glow;
             else if (bm === mSteel) node.material = pal.accent;
             else if (bm === mWood) node.material = pal.trim;
-            else if (bm === mGrip) node.material = mGrip;
             else node.material = pal.body;
           }
         }
@@ -673,9 +593,22 @@
         if (r.dead) continue;
         tA.set(r.g.position.x - cam.position.x, (r.g.position.y + 1) - cam.position.y, r.g.position.z - cam.position.z);
         if (tA.length() < 3.2 && tA.normalize().dot(fwd) > 0.35) {
-          G.net.sendHit(r.id, 45 * G.dmgMul, false, 0);
+          G.net.sendHit(r.id, 45 * G.dmgMul, false, 5);
           G.snd.hit(r.g.position, false);
           G.showHitMarker(false, false);
+        }
+      }
+    }
+    if (G.destructibles && G.destructibles.length && G.damageBarricade) {
+      const bMeshes = [];
+      for (const b of G.destructibles) if (b && !b.dead && b.m) bMeshes.push(b.m);
+      if (bMeshes.length) {
+        rc.set(cam.position, fwd); rc.far = 3.6;
+        const bHits = rc.intersectObjects(bMeshes, false);
+        if (bHits.length && bHits[0].object.userData && bHits[0].object.userData.destructible) {
+          spawnSparks(bHits[0].point, 5);
+          G.damageBarricade(bHits[0].object.userData.destructible, 65 * G.dmgMul);
+          G.snd.hit(bHits[0].point, false);
         }
       }
     }

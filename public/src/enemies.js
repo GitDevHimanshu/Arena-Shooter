@@ -164,6 +164,14 @@
         const e = E[i], d = p.distanceTo(e.g.position);
         if (d < rad) { e.hp -= dmg * (1 - d / rad * 0.65); e.hitT = 0.12; if (e.hp <= 0) G.kill(e, false); }
       }
+      if (G.destructibles && G.damageBarricade) {
+        const bRad = rad + 1.2;
+        for (const bd of G.destructibles) {
+          if (!bd || bd.dead || !bd.m) continue;
+          const d = p.distanceTo(bd.m.position);
+          if (d < bRad) G.damageBarricade(bd, dmg * (1 - d / bRad * 0.5));
+        }
+      }
       if (G.net && G.net.active) {
         for (const r of G.net.remotes.values()) {
           if (!r.dead) {
