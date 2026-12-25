@@ -207,7 +207,7 @@
     G.rebuildTargets();
     const pts = Math.round((e.d.sc + (hs ? 50 : 0) + (melee ? 40 : 0)) * G.DIFFS[G.diff].sc);
     G.score += pts;
-    const wName = (melee || G.knifeOut) ? 'Knife' : (G.WEPS[G.cur] ? G.WEPS[G.cur].name : 'Pistol');
+    const wName = (melee || G.knifeOut) ? 'Knife' : (G.WEPS[G.wIdx] ? G.WEPS[G.wIdx].name : 'Pistol');
     if (G.recordWepKill) G.recordWepKill(wName, !!hs);
     snd.die(gp);
     G.dropPickup(gp, hs || melee);

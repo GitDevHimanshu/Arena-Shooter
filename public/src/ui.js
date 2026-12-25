@@ -141,26 +141,41 @@
   }
   $('setBtn').onclick = e => { e.stopPropagation(); toggleSet(); };
   $('setClose').onclick = () => toggleSet();
-  let curSetTab = 'aim';
+  let curSetTab = 'aim', invOpen = false, curInvTab = 'char';
   const syncCharNewBadge = () => {
     const seen = localStorage.getItem('arena_seen_char') === '1';
-    if ($('setBtnNew')) $('setBtnNew').style.display = seen ? 'none' : 'inline-block';
-    if ($('charTabNew')) $('charTabNew').style.display = seen ? 'none' : 'inline-block';
+    if ($('invBtnNew')) $('invBtnNew').style.display = seen ? 'none' : 'inline-block';
   };
   syncCharNewBadge();
+  function toggleInv(show) {
+    invOpen = show !== undefined ? show : !invOpen;
+    const invEl = $('invModal');
+    if (invEl) invEl.style.display = invOpen ? 'flex' : 'none';
+    menu.style.display = invOpen ? 'none' : 'flex';
+    if (invOpen) {
+      localStorage.setItem('arena_seen_char', '1');
+      syncCharNewBadge();
+      if (curInvTab === 'char') renderChar();
+      else renderWepSkins();
+      if (G.syncProfile) G.syncProfile({ settings: { seenChar: true } });
+    }
+  }
+  if ($('invBtn')) $('invBtn').onclick = e => { e.stopPropagation(); toggleInv(true); };
+  if ($('invClose')) $('invClose').onclick = () => toggleInv(false);
   document.querySelectorAll('#setTabs [data-stab]').forEach(b => {
     b.onclick = () => {
       curSetTab = b.dataset.stab;
       document.querySelectorAll('#setTabs [data-stab]').forEach(x => x.classList.toggle('on', x === b));
       document.querySelectorAll('#set .set-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === curSetTab));
-      if (curSetTab === 'char') {
-        localStorage.setItem('arena_seen_char', '1');
-        syncCharNewBadge();
-        renderChar();
-        if (G.syncProfile) G.syncProfile({ settings: { seenChar: true } });
-      } else if (curSetTab === 'skins') {
-        renderWepSkins();
-      }
+    };
+  });
+  document.querySelectorAll('#invTabs [data-itab]').forEach(b => {
+    b.onclick = () => {
+      curInvTab = b.dataset.itab;
+      document.querySelectorAll('#invTabs [data-itab]').forEach(x => x.classList.toggle('on', x === b));
+      document.querySelectorAll('#invModal .inv-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === curInvTab));
+      if (curInvTab === 'char') renderChar();
+      else renderWepSkins();
     };
   });
 
@@ -311,7 +326,7 @@
     const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(2, 4, 3); pScene.add(dl);
     const tick = now => {
       pRaf = requestAnimationFrame(tick);
-      if (!setOpen || curSetTab !== 'char') return;
+      if (!invOpen || curInvTab !== 'char') return;
       if (pRig) pRig.g.rotation.y = Math.sin(now * 0.0012) * 0.65 - 0.3;
       pRen.render(pScene, pCam);
     };
@@ -420,11 +435,6 @@
     });
   }
   renderOpts();
-  $('ctrlBtn').onclick = e => {
-    e.stopPropagation();
-    const p = $('ctrlPop');
-    p.style.display = p.style.display === 'flex' ? 'none' : 'flex';
-  };
 
   const lbEl = $('lb');
   let lbOpen = false, lbMode = G.mode;
@@ -536,8 +546,8 @@
       if (patch.progress.addMpKills) p.mpKills = Number(p.mpKills || 0) + Number(patch.progress.addMpKills || 0);
       if (patch.progress.addMpWin) p.mpWins = Number(p.mpWins || 0) + Number(patch.progress.addMpWin || 0);
       renderCareerCard();
-      if (setOpen && curSetTab === 'char') renderChar();
-      if (setOpen && curSetTab === 'skins') renderWepSkins();
+      if (invOpen && curInvTab === 'char') renderChar();
+      if (invOpen && curInvTab === 'skins') renderWepSkins();
     }
     clearTimeout(syncTimer);
     syncTimer = setTimeout(async () => {
@@ -609,8 +619,8 @@
         if (optsDirty) renderOpts();
       }
       renderCareerCard();
-      if (setOpen && curSetTab === 'char') renderChar();
-      if (setOpen && curSetTab === 'skins') renderWepSkins();
+      if (invOpen && curInvTab === 'char') renderChar();
+      if (invOpen && curInvTab === 'skins') renderWepSkins();
     } finally { applyingCloud = false; }
   }
 
@@ -973,6 +983,7 @@
     G.keys[e.code] = true;
     if (e.code === 'KeyO' && !G.dead) { toggleSet(); return; }
     if (e.code === 'KeyU' && !G.dead && (G.playing || shopOpen) && !setOpen) { toggleShop(); return; }
+    if (e.code === 'Escape' && invOpen) { toggleInv(false); return; }
     if (e.code === 'Escape' && setOpen) { toggleSet(); return; }
     if (e.code === 'Escape' && lbOpen) { toggleLb(false); return; }
     if (e.code === 'Escape' && lanOpen) { toggleLan(false); return; }
