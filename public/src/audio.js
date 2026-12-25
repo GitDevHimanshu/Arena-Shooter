@@ -187,6 +187,15 @@
     growl(p, t) { A(() => tone(t === 'boss' ? 45 : t === 'tank' ? 60 : R(80, 130), 0.5, { p, type: 'sawtooth', v: 0.12, sl: -20, lp: 400 })); },
     shoot(p) { A(() => { noise(0.1, { p, v: 0.25, f: 3000, hp: 1 }); tone(500, 0.15, { p, v: 0.1, sl: -350 }); }); },
     dryFire() { A(() => { tone(1350, 0.018, { type: 'triangle', v: 0.14, sl: -450 }); noise(0.015, { v: 0.08, f: 4200, hp: 1 }); }); },
+    jumpPad() {
+      A(() => {
+        const t = ac.currentTime;
+        tone(95, 0.22, { type: 'sine', v: 0.45, sl: -52, t });
+        tone(145, 0.34, { type: 'triangle', v: 0.26, sl: 260, t });
+        tone(290, 0.28, { type: 'sine', v: 0.14, sl: 340, t: t + 0.03 });
+        noise(0.18, { v: 0.18, f: 1400, t: t + 0.02 });
+      });
+    },
     boom(p) { A(() => noise(0.8, { p, v: 0.8, f: 600 })); },
     woodBreak(p) { A(() => { const t = ac.currentTime; noise(0.18, { p, v: 0.45, f: 1100, t }); tone(160, 0.12, { p, type: 'triangle', v: 0.25, sl: -95, t }); noise(0.14, { p, v: 0.28, f: 2200, t: t + 0.05 }); }); },
     die(p) { A(() => tone(200, 0.5, { p, type: 'sawtooth', v: 0.15, sl: -150, lp: 600 })); },
@@ -194,14 +203,57 @@
     kill(h) { A(() => { tone(h ? 1046 : 784, 0.07, { type: 'triangle', v: 0.22 }); tone(h ? 1568 : 1175, 0.14, { type: 'triangle', v: 0.22, t: ac.currentTime + 0.06 }); }); },
     death() { A(() => { noise(0.28, { v: 0.45, f: 420 }); tone(130, 0.55, { type: 'sawtooth', v: 0.28, sl: -95, lp: 450 }); }); },
     hurt() { A(() => tone(90, 0.25, { type: 'sawtooth', v: 0.2, sl: -40 })); },
-    reload(dur = 1.2) {
+    reload(dur = 1.2, w = -1) {
       A(() => {
         const t = ac.currentTime;
-        tone(420, 0.04, { v: 0.09, t });
-        noise(0.05, { v: 0.08, f: 1800, t: t + 0.02 });
-        tone(190, 0.06, { type: 'triangle', v: 0.14, sl: 110, t: t + dur * 0.55 });
-        tone(620, 0.035, { v: 0.09, t: t + dur * 0.80 });
-        tone(880, 0.045, { v: 0.1, t: t + dur * 0.86 });
+        if (w === 0) {
+          // Pistol: quick mag drop + crisp mag slap + fast slide snap
+          tone(580, 0.03, { v: 0.11, sl: -180, t });
+          noise(0.04, { v: 0.1, f: 2600, hp: 1, t: t + 0.02 });
+          tone(180, 0.05, { type: 'sine', v: 0.24, sl: -70, t: t + dur * 0.46 });
+          noise(0.05, { v: 0.14, f: 1800, t: t + dur * 0.46 });
+          tone(920, 0.03, { type: 'triangle', v: 0.13, sl: 220, t: t + dur * 0.78 });
+          tone(1280, 0.035, { type: 'triangle', v: 0.14, sl: -280, t: t + dur * 0.84 });
+        } else if (w === 1) {
+          // Rifle: mag catch clack + solid polymer mag lock + charging handle rack
+          tone(410, 0.04, { type: 'triangle', v: 0.13, sl: -140, t });
+          noise(0.06, { v: 0.12, f: 1900, t: t + 0.03 });
+          tone(145, 0.07, { type: 'sine', v: 0.3, sl: -60, t: t + dur * 0.48 });
+          tone(360, 0.035, { v: 0.11, t: t + dur * 0.51 });
+          noise(0.06, { v: 0.16, f: 2800, hp: 1, t: t + dur * 0.76 });
+          tone(680, 0.04, { type: 'sawtooth', v: 0.12, sl: 180, lp: 1600, t: t + dur * 0.77 });
+          tone(860, 0.045, { type: 'triangle', v: 0.15, sl: -200, t: t + dur * 0.85 });
+        } else if (w === 2) {
+          // Shotgun: 3 sequential shell loads + heavy pump-action rack
+          for (const k of [0.2, 0.4, 0.58]) {
+            noise(0.04, { v: 0.14, f: 2400, t: t + dur * k });
+            tone(260, 0.04, { type: 'triangle', v: 0.15, sl: 90, t: t + dur * k + 0.01 });
+          }
+          noise(0.055, { v: 0.2, f: 2200, t: t + dur * 0.79 });
+          tone(420, 0.04, { type: 'triangle', v: 0.14, sl: 140, t: t + dur * 0.79 });
+          tone(620, 0.045, { type: 'triangle', v: 0.16, sl: -150, t: t + dur * 0.88 });
+        } else if (w === 3) {
+          // Sniper: heavy steel bolt lift + deep box-mag lock + bolt slam
+          tone(520, 0.045, { type: 'triangle', v: 0.14, sl: 160, t });
+          noise(0.07, { v: 0.13, f: 2100, t: t + 0.04 });
+          tone(115, 0.085, { type: 'sine', v: 0.34, sl: -45, t: t + dur * 0.52 });
+          tone(310, 0.04, { type: 'triangle', v: 0.13, t: t + dur * 0.55 });
+          noise(0.06, { v: 0.18, f: 2600, hp: 1, t: t + dur * 0.79 });
+          tone(740, 0.04, { type: 'triangle', v: 0.15, sl: -240, t: t + dur * 0.80 });
+          tone(480, 0.05, { type: 'sine', v: 0.2, sl: -160, t: t + dur * 0.88 });
+        } else if (w === 4) {
+          // Rocket Launcher: breech hiss + hollow warhead slide-in + heavy clamp lock
+          noise(0.14, { v: 0.16, f: 1400, hp: 1, t });
+          tone(210, 0.07, { type: 'sawtooth', v: 0.12, sl: -90, lp: 700, t: t + 0.03 });
+          tone(125, 0.12, { type: 'sine', v: 0.38, sl: -55, t: t + dur * 0.48 });
+          noise(0.1, { v: 0.18, f: 900, t: t + dur * 0.48 });
+          tone(280, 0.06, { type: 'triangle', v: 0.18, sl: -120, t: t + dur * 0.82 });
+          tone(160, 0.07, { type: 'sine', v: 0.26, sl: -70, t: t + dur * 0.85 });
+        } else {
+          // Generic pickup/equip chime
+          tone(420, 0.04, { v: 0.09, t });
+          tone(660, 0.045, { v: 0.09, t: t + 0.05 });
+        }
       });
     }
   };

@@ -179,9 +179,10 @@
   function endMatch(reason) {
     if (!net.isHost || !net.active) return;
     net.active = false;
+    const isGun = net.opts.teamMode === 'gun';
     const standings = [...net.roster.values()]
-      .map(p => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, ping: p.ping || 0, team: p.team || 'red' }))
-      .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+      .map(p => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, ping: p.ping || 0, team: p.team || 'red', ggTier: p.ggTier || 0 }))
+      .sort((a, b) => (isGun ? (b.ggTier - a.ggTier) : 0) || b.kills - a.kills || a.deaths - b.deaths);
     broadcastDc({ t: 'end', reason, standings, teamScores: net.teamScores });
     if (net.onMatchEnd) net.onMatchEnd(reason, standings, net.teamScores);
   }
@@ -276,6 +277,9 @@
           if (p.id === net.id) {
             G.hp = p.hp; G.myKills = p.kills; G.myDeaths = p.deaths; G.spawnProt = !!p.prot;
             if (p.tm) net.myTeam = p.tm;
+            if (net.opts.teamMode === 'gun' && typeof p.gg === 'number' && p.gg !== G.ggTier && G.setGunGameTier) {
+              G.setGunGameTier(p.gg);
+            }
             if (p.dead && !G.dead) G.ffaDie(p.killer, p.killerId);
             else if (!p.dead && G.dead && net.active) G.ffaRespawn(p.x, p.z);
             continue;
@@ -317,6 +321,13 @@
         G.hurt(0, { x: msg.ax, z: msg.az });
         return;
       }
+      if (msg.t === 'gg') {
+        if (G.setGunGameTier) G.setGunGameTier(msg.tier);
+        const wName = msg.tier >= 5 ? 'Combat Knife (FINAL!)' : (G.WEPS[msg.tier] ? G.WEPS[msg.tier].name : '');
+        G.say('PROMOTED: ' + wName, 1.6);
+        snd.kill(true);
+        return;
+      }
       if (msg.t === 'kf') {
         if (G.addKillFeed) G.addKillFeed(msg.a, msg.w, msg.v, msg.hs);
         if (msg.aId === net.id) { snd.kill(msg.hs); if (G.showHitMarker) G.showHitMarker(true, msg.hs); }
@@ -343,13 +354,26 @@
         attacker.kills++;
         if (net.opts.teamMode === 'tdm') net.teamScores[attacker.team || 'red']++;
       }
-      const wepName = (G.WEPS[wIdx || 0] || G.WEPS[0]).name;
+      const wepName = (wIdx === 5) ? 'Knife' : (G.WEPS[wIdx || 0] || G.WEPS[0]).name;
       const kf = { t: 'kf', a: attacker ? attacker.name : '?', w: wepName, v: target.name, hs: !!hs, aId: attacker ? attacker.id : '', vId: target.id };
       if (G.addKillFeed) G.addKillFeed(kf.a, kf.w, kf.v, kf.hs);
       if (attacker && attacker.id === net.id) { snd.kill(hs); if (G.showHitMarker) G.showHitMarker(true, hs); }
       broadcastDc(kf);
       if (target.id === net.id) G.ffaDie(target.killer, target.killerId);
-      if (net.opts.killLimit > 0) {
+      if (net.opts.teamMode === 'gun' && attacker && attacker.id !== target.id) {
+        if ((attacker.ggTier || 0) >= 5) {
+          endMatch(`${attacker.name} Won Gun Game!`);
+          return;
+        }
+        attacker.ggTier = (attacker.ggTier || 0) + 1;
+        if (attacker.id === net.id) {
+          if (G.setGunGameTier) G.setGunGameTier(attacker.ggTier);
+          const wName = attacker.ggTier >= 5 ? 'Combat Knife (FINAL!)' : G.WEPS[attacker.ggTier].name;
+          G.say('PROMOTED: ' + wName, 1.6);
+        } else {
+          sendDc(net.dcs.get(attacker.id), { t: 'gg', tier: attacker.ggTier });
+        }
+      } else if (net.opts.killLimit > 0) {
         if (net.opts.teamMode === 'tdm') {
           const tk = attacker ? net.teamScores[attacker.team || 'red'] : 0;
           if (tk >= net.opts.killLimit) endMatch(`${(attacker.team || 'red').toUpperCase()} Team Reached Kill Limit`);
@@ -533,7 +557,7 @@
     let idx = 0;
     for (const p of net.roster.values()) {
       const sp = spList[idx % spList.length];
-      p.x = sp[0]; p.z = sp[1]; p.hp = 100; p.kills = 0; p.deaths = 0; p.dead = false; p.protT = 2.0; p.killer = ''; p.killerId = '';
+      p.x = sp[0]; p.z = sp[1]; p.hp = 100; p.kills = 0; p.deaths = 0; p.dead = false; p.protT = 2.0; p.killer = ''; p.killerId = ''; p.ggTier = 0;
       if (p.id === net.id) net.myTeam = p.team || 'red';
       else sendDc(net.dcs.get(p.id), { t: 'start', sp, opts: net.opts, matchT: net.matchT, team: p.team || 'red' });
       idx++;
@@ -703,7 +727,7 @@
           id: pl.id, name: pl.name, x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, crouch: pl.crouch, w: pl.wIdx,
           st: pl.st, sp: pl.sp, hp: pl.hp, kills: pl.kills, deaths: pl.deaths, dead: pl.dead,
           prot: pl.protT > 0 ? 1 : 0, ping: pl.ping || 0, killer: pl.killer, killerId: pl.killerId,
-          col: effCol, vis: effVis, gr: pl.gear, tm: pl.team || 'red'
+          col: effCol, vis: effVis, gr: pl.gear, tm: pl.team || 'red', gg: pl.ggTier || 0
         };
       });
       broadcastDc({ t: 's', tl: +net.matchT.toFixed(1), m: Math.max(0, MAP_IDS.indexOf(G.map)), ts: net.teamScores, list });

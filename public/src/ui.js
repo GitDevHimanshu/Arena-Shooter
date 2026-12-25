@@ -325,7 +325,7 @@
   }
 
   function renderLb(entries, err) {
-    $('lbTabs').innerHTML = Object.entries(G.MODES).map(([k, v]) => `<button class="mopt${lbMode === k ? ' on' : ''}" data-m="${k}">${v.label}</button>`).join('');
+    $('lbTabs').innerHTML = Object.entries(G.MODES).filter(([k]) => k !== 'gungame').map(([k, v]) => `<button class="mopt${lbMode === k ? ' on' : ''}" data-m="${k}">${v.label}</button>`).join('');
     $('lbTabs').querySelectorAll('.mopt').forEach(b => {
       b.onclick = () => { lbMode = b.dataset.m; fetchLb(lbMode); };
     });
@@ -356,7 +356,7 @@
   function toggleLb(show) {
     lbOpen = show !== undefined ? show : !lbOpen;
     if (lbOpen) {
-      lbMode = G.mode;
+      lbMode = ['endless', 'blitz', 'boss'].includes(G.mode) ? G.mode : 'endless';
       menu.style.display = 'none';
       lbEl.style.display = 'flex';
       fetchLb(lbMode);
@@ -500,6 +500,7 @@
   }
 
   G.submitScore = async () => {
+    if (!['endless', 'blitz', 'boss'].includes(G.mode)) return;
     if (!G.authToken || G.score <= 0) {
       if (G.score > 0 && !G.authToken) {
         G.pendingSubmit = true;
@@ -614,7 +615,7 @@
     $('lanStartBtn').style.display = net.isHost ? 'inline-block' : 'none';
     $('lanOptsBtn').style.display = net.isHost ? 'inline-block' : 'none';
     const ml = (G.MAPS[net.opts.map || 'ruins'] || {}).label || 'Overgrown Ruins';
-    const tm = net.opts.teamMode === 'tdm' ? 'TDM (Red vs Blue)' : 'FFA';
+    const tm = net.opts.teamMode === 'tdm' ? 'TDM (Red vs Blue)' : (net.opts.teamMode === 'gun' ? 'Gun Game' : 'FFA');
     const kl = net.opts.killLimit > 0 ? `${net.opts.killLimit} Kills` : 'Unlimited Kills';
     const tl = net.opts.timeLimit > 0 ? `${Math.round(net.opts.timeLimit / 60)} Min` : 'No Time Limit';
     const wl = WEP_LABELS[net.opts.wepRule || 'all'] || 'All Weapons';
@@ -857,7 +858,7 @@
     if (e.code === 'KeyF') G.melee();
     if (e.code === 'KeyE' && G.nearCrate) G.swapWeapon(G.nearCrate);
     if (e.code === 'KeyM') { G.musicOn = !G.musicOn; G.say(G.musicOn ? 'Music on' : 'Music off', 1); }
-    if (/^Digit[1-6]$/.test(e.code)) {
+    if (/^Digit[1-6]$/.test(e.code) && !(G.isGunGame && G.isGunGame())) {
       const n = +e.code.slice(5) - 1;
       if (n === G.slots.length) G.selKnife();
       else if (n < G.slots.length) G.selSlot(n);
@@ -871,7 +872,7 @@
     if (e.code === 'Tab') $('ffaBoard').style.display = 'none';
   });
   addEventListener('wheel', e => {
-    if (!G.playing) return;
+    if (!G.playing || (G.isGunGame && G.isGunGame())) return;
     const valid = G.slots.map((w, i) => (w >= 0 ? i : -1)).filter(i => i >= 0);
     const order = [...valid, 'knife'];
     const cur = G.knifeOut ? 'knife' : G.slotIdx;
@@ -1061,6 +1062,11 @@
   const mini = $('mini'), mc = mini.getContext('2d');
   let radarT = 0;
   G.radar = dt => {
+    if (G.net && G.net.active) {
+      if (mini.style.display !== 'none') mini.style.display = 'none';
+      return;
+    }
+    if (mini.style.display !== 'block') mini.style.display = 'block';
     radarT -= dt;
     if (radarT > 0) return;
     radarT = 0.05;
@@ -1106,15 +1112,12 @@
     const ws = G.wState[G.wIdx];
     const ammoTxt = G.knifeOut ? 'Combat Knife: ∞' : G.reloadT > 0 ? 'Reloading...' : `${G.WEPS[G.wIdx].name}: ${ws.ammo} / ${G.net.active ? '∞' : ws.res}${G.overT > 0 ? '  ⚡OVERDRIVE' : ''}`;
     if (_hud.ammo !== ammoTxt) { _hud.ammo = ammoTxt; $('ammo').textContent = ammoTxt; }
-    const stamW = G.stamina.toFixed(1) + '%';
-    const stamCol = G.stamExhaust ? '#ef4444' : G.stamina < 25 ? '#f59e0b' : '#38bdf8';
-    if (_hud.stamW !== stamW) { _hud.stamW = stamW; $('dashfill').style.width = stamW; }
-    if (_hud.stamCol !== stamCol) { _hud.stamCol = stamCol; $('dashfill').style.background = stamCol; }
     if ($('tDash')) $('tDash').classList.toggle('on', G.dashCd <= 0);
     const relVis = G.reloadT > 0 ? 'block' : 'none';
     if (_hud.relVis !== relVis) { _hud.relVis = relVis; $('relwrap').style.display = relVis; }
     if (G.reloadT > 0) $('relfill').style.width = ((1 - G.reloadT / G.relDur) * 100) + '%';
     if (G.net.active) {
+      if (mini.style.display !== 'none') mini.style.display = 'none';
       const isTdm = G.net.opts.teamMode === 'tdm';
       if ($('tdmBar')) {
         $('tdmBar').style.display = isTdm ? 'flex' : 'none';
@@ -1127,10 +1130,12 @@
       if ($('top')) $('top').classList.toggle('under-tdm', isTdm);
       const kl = G.net.opts.killLimit > 0 ? `/${G.net.opts.killLimit}K` : 'K';
       const touch = isTouchMode();
-      const modeTag = isTdm ? `TDM ${(G.net.myTeam || 'red').toUpperCase()}` : 'FFA';
-      const wvTxt = touch
-        ? `${G.myKills || 0}${kl}`
-        : `${modeTag} • ${G.myKills || 0}${kl}`;
+      const isGun = G.net.opts.teamMode === 'gun';
+      const ggName = (G.ggTier || 0) >= 5 ? 'Knife' : (G.WEPS[G.ggTier || 0] ? G.WEPS[G.ggTier || 0].name : 'Pistol');
+      const modeTag = isTdm ? `TDM ${(G.net.myTeam || 'red').toUpperCase()}` : (isGun ? `GG ${(G.ggTier || 0) + 1}/6` : 'FFA');
+      const wvTxt = isGun
+        ? `Tier ${(G.ggTier || 0) + 1}/6 • ${ggName}`
+        : (touch ? `${G.myKills || 0}${kl}` : `${modeTag} • ${G.myKills || 0}${kl}`);
       const scTxt = touch ? '' : `${G.net.myPing || 0}ms • <kbd>Tab</kbd>`;
       if (_hud.wave !== wvTxt) { _hud.wave = wvTxt; $('wave').textContent = wvTxt; }
       if (_hud.score !== scTxt) { _hud.score = scTxt; $('score').innerHTML = scTxt; }
@@ -1152,11 +1157,15 @@
           }).join('');
       }
     } else {
+      if (mini.style.display !== 'block') mini.style.display = 'block';
       if ($('tdmBar')) $('tdmBar').style.display = 'none';
       if ($('top')) $('top').classList.remove('under-tdm');
       $('score').style.display = 'block';
       if ($('shieldBadge')) $('shieldBadge').style.display = 'none';
-      const wvTxt = 'Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length);
+      const ggName = (G.ggTier || 0) >= 5 ? 'Knife' : (G.WEPS[G.ggTier || 0] ? G.WEPS[G.ggTier || 0].name : 'Pistol');
+      const wvTxt = G.mode === 'gungame'
+        ? `GG ${(G.ggTier || 0) + 1}/6 • ${ggName} • E${G.E.length + G.Q.length}`
+        : ('Wave ' + G.wave + '  •  Enemies ' + (G.E.length + G.Q.length));
       const scTxt = 'Score ' + G.score;
       if (_hud.wave !== wvTxt) { _hud.wave = wvTxt; $('wave').textContent = wvTxt; }
       if (_hud.score !== scTxt) { _hud.score = scTxt; $('score').textContent = scTxt; }

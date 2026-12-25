@@ -8,7 +8,8 @@
   G.MODES = {
     endless: { label: 'Endless' },
     blitz: { label: '3-Min Blitz' },
-    boss: { label: 'Boss Rush' }
+    boss: { label: 'Boss Rush' },
+    gungame: { label: 'Gun Game' }
   };
   G.diff = localStorage.getItem('arena_diff') || 'normal';
   G.mode = localStorage.getItem('arena_mode') || 'endless';

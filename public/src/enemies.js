@@ -213,6 +213,18 @@
     if (hs) G.say('HEADSHOT! +' + pts, 1);
     else if (melee) G.say('MELEE KILL! +' + pts, 1);
     else if (G.streak >= 3) G.say('STREAK x' + G.streak + '!', 1.2);
+    if (G.mode === 'gungame' && (!G.net || !G.net.active)) {
+      G.ggKills = (G.ggKills || 0) + 1;
+      if ((G.ggTier || 0) >= 5 && melee) {
+        G.say('GUN GAME VICTORY!', 2.5);
+        setTimeout(() => { if (G.playing && G.die) G.die(true); }, 600);
+      } else if ((G.ggTier || 0) < 5 && G.ggKills % 2 === 0 && G.setGunGameTier) {
+        const nextT = (G.ggTier || 0) + 1;
+        G.setGunGameTier(nextT);
+        G.say('PROMOTED: ' + (nextT === 5 ? 'Combat Knife (FINAL!)' : G.WEPS[nextT].name), 1.6);
+        snd.kill(true);
+      }
+    }
     if (e.type === 'boss') { G.boom(tB.set(gp.x, 1, gp.z), 0, 5, false, false); G.hp = G.diff === 'hard' ? Math.min(G.maxHp, G.hp + 25) : G.maxHp; }
   };
 

@@ -11,7 +11,7 @@
   G.hp = 100; G.score = 0; G.wave = 0;
   G.spawnT = 0; G.waveDelay = 1.5; G.reloadT = 0; G.relDur = 1; G.fireT = 0;
   G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
-  G.dashCd = 0; G.dashT = 0; G.dashV = G.V(); G.stamina = 100; G.stamDelay = 0; G.stamExhaust = false;
+  G.dashCd = 0; G.dashT = 0; G.dashV = G.V();
   G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
   G.kick = 0; G.recoilPitch = 0; G.boltKick = 0; G.landDip = 0; G.camRoll = 0; G.inspectT = 0; G.crossBloom = 5; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0;
 
@@ -57,8 +57,9 @@
     flash.position.z = -WEPS[G.wIdx].len - 0.08;
     G.score = 0; G.wave = 0; G.spawnT = 0; G.waveDelay = 1.5; G.myKills = 0; G.myDeaths = 0;
     G.reloadT = 0; G.fireT = 0; G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
-    G.dashCd = 0; G.dashT = 0; G.stamina = 100; G.stamDelay = 0; G.stamExhaust = false; G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
-    G.ads = false; G.dead = false; G.blitzT = 180; G.pendingSubmit = false; G.recoilPitch = 0;
+    G.dashCd = 0; G.dashT = 0; G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0; G.jpAir = false;
+    G.ads = false; G.adsV = 0; G.dead = false; G.blitzT = 180; G.pendingSubmit = false; G.recoilPitch = 0; G.ggKills = 0;
+    if (G.isGunGame && G.isGunGame() && G.setGunGameTier) G.setGunGameTier(0);
     G.velX = 0; G.velZ = 0;
     G.spawnProt = !!keepNet; G.killerId = null; G.killerName = ''; G.respawnLeft = 0; G.deathT = 0;
     gun.visible = true;
@@ -136,11 +137,14 @@
     document.body.classList.remove('dead-fx');
     if ($('deathCam')) $('deathCam').style.display = 'none';
     G.wState = WEPS.map(w => ({ ammo: w.mag, res: 999 }));
-    G.slotIdx = 0; G.wIdx = G.slots[0];
-    G.knifeOut = false; G.knifeSwingT = 0;
-    if (G.knifeModel) G.knifeModel.visible = false;
-    G.wepModels.forEach((m, idx) => { m.visible = idx === G.wIdx; });
-    G.renderWepHud();
+    if (G.isGunGame && G.isGunGame() && G.setGunGameTier) G.setGunGameTier(G.ggTier || 0);
+    else {
+      G.slotIdx = 0; G.wIdx = G.slots[0];
+      G.knifeOut = false; G.knifeSwingT = 0;
+      if (G.knifeModel) G.knifeModel.visible = false;
+      G.wepModels.forEach((m, idx) => { m.visible = idx === G.wIdx; });
+      G.renderWepHud();
+    }
     const tp = G.clampToMap({ x, z }, 0.6);
     const fy = groundAt(tp, 0.45, 6);
     cam.position.set(tp.x, Math.max(1.7, fy + 1.7), tp.z);
@@ -247,19 +251,9 @@
       const s = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
       const len = Math.max(1, Math.hypot(f, s)), mv = Math.min(1, Math.hypot(f, s));
       const joySprint = Math.hypot(G.joyX, G.joyY) > 0.85;
-      const wantSprint = !!((G.keys.ShiftLeft || joySprint) && mv > 0.1 && !crouch && !G.ads);
-      if (G.stamExhaust && G.stamina >= 20) G.stamExhaust = false;
-      const canSprint = wantSprint && !G.stamExhaust && G.stamina > 0;
-      if (canSprint) {
-        G.stamina = Math.max(0, G.stamina - 26 * dt);
-        G.stamDelay = 0.55;
-        if (G.stamina <= 0) G.stamExhaust = true;
-      } else if (G.stamDelay > 0) {
-        G.stamDelay = Math.max(0, G.stamDelay - dt);
-      } else {
-        G.stamina = Math.min(100, G.stamina + 20 * dt);
-      }
-      const sp = (crouch ? 3.8 : (canSprint ? 10 : 6.5)) * G.spdMul;
+      const canSprint = !!((G.keys.ShiftLeft || joySprint) && mv > 0.1 && !crouch && !G.ads);
+      const wSpd = G.knifeOut ? 1.16 : ((WEPS[G.wIdx] && WEPS[G.wIdx].spd) || 1);
+      const sp = (crouch ? 3.8 : (canSprint ? 10 : 6.5)) * G.spdMul * wSpd;
       pos.x += (-Math.sin(G.yaw) * f + Math.cos(G.yaw) * s) / len * sp * dt;
       pos.z += (-Math.cos(G.yaw) * f - Math.sin(G.yaw) * s) / len * sp * dt;
 
@@ -285,7 +279,8 @@
           const ceilY = G.ceilAt(pos, 0.42, pos.y - G.eyeH);
           if (pos.y + 0.18 > ceilY) { pos.y = Math.max(floorY, ceilY - 0.18); G.vy = 0; }
         }
-        if (pos.y === floorY && G.vy < 0) {
+        if (pos.y === floorY && G.vy <= 0) {
+          G.jpAir = false;
           if (!wasGrounded && prevVy < -3.5) {
             G.landDip = Math.min(0.11, Math.abs(prevVy) * 0.0085);
             snd.step(null, 0.24);
@@ -296,21 +291,32 @@
 
       for (let i = 0; i < JP.length; i++) {
         if (Math.hypot(pos.x - JP[i].x, pos.z - JP[i].z) < 1.4 && pos.y - G.eyeH < 0.4) {
-          G.vy = 14.5; snd.reload(); G.say('BOOST!', 0.6);
+          G.vy = 14.5; G.jpAir = true; snd.jumpPad(); G.say('BOOST!', 0.6);
         }
       }
+      if (pos.y <= floorY + 0.02 && G.vy <= 0) G.jpAir = false;
       resolve(pos, 0.45, Math.max(pos.y, floorY) - G.eyeH);
 
       const strafeCam = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
       G.camRoll += (-strafeCam * 0.022 - G.camRoll) * Math.min(1, dt * 10);
       G.landDip += (0 - G.landDip) * Math.min(1, dt * 11);
       G.shake = Math.max(0, G.shake - dt * 2.4);
-      cam.rotation.set(G.pitch - G.landDip * 0.4 + R(-G.shake, G.shake) * 0.04, G.yaw + R(-G.shake, G.shake) * 0.04, G.camRoll);
+      const adsTarget = (G.ads && G.reloadT <= 0 && !G.knifeOut && !G.jpAir) ? 1 : 0;
+      G.adsV = (G.adsV || 0) + (adsTarget - (G.adsV || 0)) * (1 - Math.exp(-16 * dt));
+      const scopeSway = (G.adsV > 0.72 && WEPS[G.wIdx].scope) ? 0.0022 : 0;
+      const jpWobble = G.jpAir ? 0.009 : 0;
+      cam.rotation.set(
+        G.pitch - G.landDip * 0.4 + Math.sin(now * 0.0022) * scopeSway + Math.sin(now * 0.016) * jpWobble + R(-G.shake, G.shake) * 0.04,
+        G.yaw + Math.cos(now * 0.0014) * scopeSway + Math.cos(now * 0.013) * jpWobble + R(-G.shake, G.shake) * 0.04,
+        G.camRoll
+      );
 
-      // Only update projection matrix when FOV actually changes
-      const targetFov = G.ads ? Math.min(G.cfg.fov, WEPS[G.wIdx].fov) : G.cfg.fov + (canSprint ? 4 : 0) + (G.dashT > 0 ? 5 : 0);
+      // Smooth ADS / Sprint / Dash FOV easing
+      const baseFov = G.cfg.fov + (canSprint ? 4 : 0) + (G.dashT > 0 ? 5 : 0);
+      const adsFov = Math.min(G.cfg.fov, WEPS[G.wIdx].fov);
+      const targetFov = baseFov + (adsFov - baseFov) * G.adsV;
       if (Math.abs(targetFov - cam.fov) > 0.01) {
-        cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 12);
+        cam.fov += (targetFov - cam.fov) * (1 - Math.exp(-14 * dt));
         cam.updateProjectionMatrix();
       }
 
@@ -516,20 +522,28 @@
       if (wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ + G.boltKick * 0.055;
     }
 
-    const br = G.ads ? 0.0012 : 0.0032;
+    const adsV = G.adsV || 0;
+    const br = 0.0032 - adsV * 0.002;
     const brX = Math.cos(now * 0.0011) * br * 0.7, brY = Math.sin(now * 0.0022) * br;
-    gun.position.x += ((G.ads ? 0 : 0.25 + insOffX) + brX - G.swayX * 0.4 - gun.position.x) * Math.min(1, dt * 14);
-    gun.position.z = -0.45 + G.kick * 0.09 + relKickZ;
+    const targetGunX = (0.25 + insOffX) * (1 - adsV) + brX - G.swayX * (0.4 - adsV * 0.2);
+    const targetGunY = ((sprinting ? -0.25 : -0.22) * (1 - adsV) + (-0.18) * adsV) - G.landDip + brY + relBumpY + Math.sin(now / (sprinting ? 140 : 200)) * (moving ? (sprinting ? 0.013 : 0.008 * (1 - adsV * 0.7)) : 0);
+    const targetGunZ = -0.45 - 0.04 * adsV + G.kick * 0.09 + relKickZ;
+    const gunLerp = 1 - Math.exp(-16 * dt);
+    gun.position.x += (targetGunX - gun.position.x) * gunLerp;
+    gun.position.y += (targetGunY - gun.position.y) * gunLerp;
+    gun.position.z += (targetGunZ - gun.position.z) * gunLerp;
     gun.rotation.x += (targetRotX - G.swayY - gun.rotation.x) * Math.min(1, dt * 16);
     gun.rotation.y += (targetRotY - G.swayX - gun.rotation.y) * Math.min(1, dt * 14);
     gun.rotation.z += (targetTilt - gun.rotation.z) * Math.min(1, dt * 12);
-    gun.position.y = (G.ads ? -0.18 : (sprinting ? -0.25 : -0.22)) - G.landDip + brY + relBumpY + Math.sin(now / (sprinting ? 140 : 200)) * (moving ? (sprinting ? 0.013 : 0.008) : 0);
-    const scoped = G.playing && !G.dead && !G.knifeOut && G.ads && WEPS[G.wIdx].scope && G.reloadT <= 0;
+    const scoped = G.playing && !G.dead && !G.knifeOut && adsV > 0.72 && WEPS[G.wIdx].scope && G.reloadT <= 0;
     gun.visible = G.playing && !G.dead && !scoped;
-    if ($('scopeOverlay')) $('scopeOverlay').style.display = scoped ? 'block' : 'none';
+    if ($('scopeOverlay')) {
+      $('scopeOverlay').style.display = scoped ? 'block' : 'none';
+      if (scoped) $('scopeOverlay').style.opacity = Math.min(1, (adsV - 0.65) / 0.35).toFixed(2);
+    }
     if (!G.dead) {
       $('cross').style.display = scoped ? 'none' : 'block';
-      const targetBloom = (G.ads ? 2 : (G.airborne ? 16 : sprinting ? 13 : moving ? 8 : G.crouching ? 3.5 : 5)) + Math.abs(G.kick) * 7;
+      const targetBloom = (G.jpAir ? 24 : G.ads ? 2 : (G.airborne ? 16 : sprinting ? 13 : moving ? 8 : G.crouching ? 3.5 : 5)) + Math.abs(G.kick) * 7;
       G.crossBloom += (targetBloom - G.crossBloom) * Math.min(1, dt * 16);
       $('cross').style.setProperty('--gap', G.crossBloom.toFixed(1) + 'px');
     }

@@ -141,11 +141,11 @@
   cam.add(gun);
 
   const WEPS = (G.WEPS = [
-    { name: 'Pistol', mag: 12, res: 60, rate: 0.16, dmg: 24, pellets: 1, spread: 0.012, rel: 1.0, fov: 62, len: 0.25, tr: 0xffee88, kick: 0.034, shell: true, semi: true },
-    { name: 'Rifle', mag: 24, res: 48, rate: 0.11, dmg: 22, pellets: 1, spread: 0.01, rel: 1.35, fov: 50, len: 0.52, tr: 0xffee88, kick: 0.031, shell: true },
-    { name: 'Shotgun', mag: 6, res: 18, rate: 0.68, dmg: 14, pellets: 8, spread: 0.065, rel: 1.5, fov: 58, len: 0.44, tr: 0xffaa44, kick: 0.074, shell: true },
-    { name: 'Sniper', mag: 2, res: 6, rate: 1.1, dmg: 115, pellets: 1, spread: 0.0005, rel: 1.85, fov: 22, len: 0.8, tr: 0x38bdf8, pierce: true, scope: true, kick: 0.088 },
-    { name: 'Rocket', mag: 3, res: 6, rate: 0.9, dmg: 115, pellets: 1, spread: 0, rel: 1.85, fov: 52, len: 0.56, rocket: true, kick: 0.074 }
+    { name: 'Pistol', mag: 12, res: 60, rate: 0.16, dmg: 24, pellets: 1, spread: 0.012, rel: 1.0, fov: 62, len: 0.25, tr: 0xffee88, kick: 0.034, spd: 1.06, shell: true, semi: true },
+    { name: 'Rifle', mag: 24, res: 48, rate: 0.11, dmg: 22, pellets: 1, spread: 0.01, rel: 1.35, fov: 50, len: 0.52, tr: 0xffee88, kick: 0.031, spd: 0.98, shell: true },
+    { name: 'Shotgun', mag: 6, res: 18, rate: 0.68, dmg: 14, pellets: 8, spread: 0.065, rel: 1.5, fov: 58, len: 0.44, tr: 0xffaa44, kick: 0.074, spd: 0.93, shell: true },
+    { name: 'Sniper', mag: 2, res: 6, rate: 1.1, dmg: 115, pellets: 1, spread: 0.0005, rel: 1.85, fov: 22, len: 0.8, tr: 0x38bdf8, pierce: true, scope: true, kick: 0.088, spd: 0.86 },
+    { name: 'Rocket', mag: 3, res: 6, rate: 0.9, dmg: 115, pellets: 1, spread: 0, rel: 1.85, fov: 52, len: 0.56, rocket: true, kick: 0.074, spd: 0.78 }
   ]);
 
   // Pooled tracer lines (ring buffer of 28) to avoid per-shot BufferGeometry/Material allocation
@@ -305,6 +305,25 @@
   G.slotIdx = 0;
   G.knifeOut = false;
   G.knifeSwingT = 0;
+  G.ggTier = 0;
+
+  G.isGunGame = () => (G.net && G.net.active && G.net.opts && G.net.opts.teamMode === 'gun') || (!G.net?.active && G.mode === 'gungame');
+
+  G.setGunGameTier = tier => {
+    const t = Math.max(0, Math.min(5, tier | 0));
+    G.ggTier = t;
+    if (t === 5) {
+      G.slots = [-1, -1];
+      G.selKnife();
+    } else {
+      G.slots = [t];
+      G.slotIdx = 0;
+      G.wState[t].ammo = WEPS[t].mag;
+      G.wState[t].res = WEPS[t].res * 2;
+      G.wIdx = -1;
+      G.selSlot(0);
+    }
+  };
 
   G.selKnife = () => {
     G.knifeOut = true; G.reloadT = 0; G.ads = false;
@@ -328,7 +347,7 @@
   };
 
   G.swapWeapon = crate => {
-    if (!crate || !crate.d || crate.d.type !== 'wep') return;
+    if (!crate || !crate.d || crate.d.type !== 'wep' || (G.isGunGame && G.isGunGame())) return;
     const newIdx = crate.d.wIdx;
     const wNew = WEPS[newIdx];
     const oldIdx = G.slots[G.slotIdx];
@@ -402,7 +421,7 @@
     if (G.reloadT > 0 || ws.ammo === w.mag || (!inf && ws.res <= 0)) return;
     G.relDur = w.rel / G.rateMul;
     G.reloadT = G.relDur;
-    G.snd.reload(G.relDur);
+    G.snd.reload(G.relDur, G.wIdx);
   };
 
   G.melee = () => {
@@ -470,7 +489,7 @@
       return;
     }
 
-    const movePen = G.airborne ? 2.15 : (G.sprinting ? 1.7 : (G.moving ? 1.25 : (G.crouching ? 0.78 : 1)));
+    const movePen = G.jpAir ? 3.8 : (G.airborne ? 2.15 : (G.sprinting ? 1.7 : (G.moving ? 1.25 : (G.crouching ? 0.78 : 1))));
     const sp = (w.scope && !G.ads ? 0.028 : w.spread * (G.ads ? (w.pellets > 1 ? 0.65 : 0.28) : 1.45)) * movePen;
     for (let p = 0; p < w.pellets; p++) {
       ray.setFromCamera({ x: R(-sp, sp), y: R(-sp, sp) }, cam);
