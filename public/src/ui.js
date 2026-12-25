@@ -16,7 +16,6 @@
     $('hud').style.display = G.playing ? 'block' : 'none';
     $('touch').style.display = (G.playing && isTouchMode()) ? 'block' : 'none';
     if ($('tBoard')) $('tBoard').style.display = (G.net && G.net.active) ? 'inline-block' : 'none';
-    if ($('tShop')) $('tShop').style.display = (G.net && G.net.active) ? 'none' : 'inline-block';
   };
 
   function applyCfg() {
@@ -971,7 +970,6 @@
       $('ffaBoard').style.display = $('ffaBoard').style.display === 'block' ? 'none' : 'block';
     }
   };
-  $('tShop').onclick = e => { e.stopPropagation(); if (!hudEditing) toggleShop(); };
   $('tSet').onclick = e => { e.stopPropagation(); if (!hudEditing) toggleSet(); };
   $('tFull').onclick = e => {
     e.stopPropagation();
