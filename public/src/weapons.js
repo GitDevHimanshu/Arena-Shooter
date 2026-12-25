@@ -6,6 +6,7 @@
   const gun = (G.gun = new THREE.Group());
   const gP = (geo, mat, x, y, z, par, rx = 0) => {
     const m = new THREE.Mesh(geo, mat);
+    m.userData.baseMat = mat;
     m.position.set(x, y, z); m.rotation.x = rx; par.add(m); return m;
   };
   const mDark = new THREE.MeshStandardMaterial({ map: G.metalTex, bumpMap: G.metalTex, bumpScale: 0.015, color: 0x334155, roughness: 0.4, metalness: 0.55 });
@@ -26,6 +27,7 @@
   };
   const addHand = (par, x, y, z, sx = 1, rx = 0, ry = 0) => {
     const hg = new THREE.Group();
+    hg.userData.isHand = true;
     hg.position.set(x, y, z); hg.rotation.set(rx, ry, 0);
     // Palm + curled fingers grip
     gP(new THREE.BoxGeometry(0.056, 0.05, 0.07), mGlove, 0, 0, 0, hg);
@@ -131,6 +133,57 @@
     { mag: sniperMag, bolt: sniperBolt },
     { mag: rockMag }
   ];
+
+  // Mastery Weapon Skins (1 ultra-distinct signature skin per weapon)
+  G.WEP_SKINS = {
+    Pistol:  { id: 'Pistol',  name: 'Obsidian Viper',   color: '#10b981', kills: 600,  hs: 150, wave: 0,  tr: 0x34d399, desc: 'Obsidian slide, 24K gold barrel & emerald core' },
+    Rifle:   { id: 'Rifle',   name: 'Hyperion Plasma',  color: '#22d3ee', kills: 1000, hs: 0,   wave: 12, tr: 0x22d3ee, desc: 'Titanium body with pulsing plasma core' },
+    Shotgun: { id: 'Shotgun', name: 'Hellfire Dragon',  color: '#f97316', kills: 750,  hs: 180, wave: 0,  tr: 0xf97316, desc: 'Crimson frame & molten-lava vents' },
+    Sniper:  { id: 'Sniper',  name: 'Void Singularity', color: '#d946ef', kills: 550,  hs: 250, wave: 0,  tr: 0xe879f9, desc: 'Cosmic-black chassis with ultraviolet coils' },
+    Rocket:  { id: 'Rocket',  name: 'Imperial Titan',   color: '#facc15', kills: 500,  hs: 0,   wave: 15, tr: 0xfbbf24, desc: '24K gold & crimson reactor tube' },
+    Knife:   { id: 'Knife',   name: 'Phantom Damascus', color: '#f43f5e', kills: 400,  hs: 0,   wave: 10, tr: 0xf43f5e, desc: 'Dark Damascus steel with glowing ruby edge' }
+  };
+
+  const makeSkinMats = (bodyHex, accHex, trimHex, glowHex, emHex, emInt = 0.7) => ({
+    body: new THREE.MeshStandardMaterial({ map: G.metalTex, bumpMap: G.metalTex, bumpScale: 0.015, color: bodyHex, roughness: 0.24, metalness: 0.82, emissive: emHex, emissiveIntensity: emInt * 0.22 }),
+    accent: new THREE.MeshStandardMaterial({ map: G.metalTex, color: accHex, roughness: 0.18, metalness: 0.92, emissive: glowHex, emissiveIntensity: emInt * 0.45 }),
+    trim: new THREE.MeshStandardMaterial({ map: G.metalTex, color: trimHex, roughness: 0.28, metalness: 0.78, emissive: emHex, emissiveIntensity: emInt * 0.3 }),
+    glow: new THREE.MeshBasicMaterial({ color: glowHex })
+  });
+
+  const SKIN_MATS = {
+    Pistol:  makeSkinMats(0x0b0f17, 0xfacc15, 0x064e3b, 0x10b981, 0x059669, 0.85),
+    Rifle:   makeSkinMats(0xe2e8f0, 0x0f172a, 0x0284c7, 0x22d3ee, 0x06b6d4, 1.0),
+    Shotgun: makeSkinMats(0x1c1917, 0xf97316, 0x7f1d1d, 0xfb923c, 0xea580c, 0.95),
+    Sniper:  makeSkinMats(0x1e1033, 0xd946ef, 0x4c1d95, 0xf0abfc, 0xa21caf, 0.95),
+    Rocket:  makeSkinMats(0x7f1d1d, 0xfacc15, 0x451a03, 0xfde047, 0xca8a04, 0.9),
+    Knife:   makeSkinMats(0x0f172a, 0xf43f5e, 0x881337, 0xfb7185, 0xe11d48, 1.1)
+  };
+
+  const WEAPON_GROUPS = { Pistol: mPistol, Rifle: mRifle, Shotgun: mShot, Sniper: mSniper, Rocket: mRock, Knife: mKnife };
+  G.equippedWepSkins = {};
+  G.applyWepSkins = eq => {
+    G.equippedWepSkins = eq || {};
+    for (const [wName, grp] of Object.entries(WEAPON_GROUPS)) {
+      const on = !!(eq && eq[wName]);
+      const pal = SKIN_MATS[wName];
+      const walk = node => {
+        if (node.userData && node.userData.isHand) return;
+        if (node.isMesh && node.userData.baseMat) {
+          if (!on) { node.material = node.userData.baseMat; }
+          else {
+            const bm = node.userData.baseMat;
+            if (bm === mCyan || bm === mGold || (bm !== mDark && bm !== mSteel && bm !== mWood && bm !== mBlue && bm !== mOlive)) node.material = pal.glow;
+            else if (bm === mSteel) node.material = pal.accent;
+            else if (bm === mWood) node.material = pal.trim;
+            else node.material = pal.body;
+          }
+        }
+        if (node.children) node.children.forEach(walk);
+      };
+      walk(grp);
+    }
+  };
   wepModels.forEach((m, i) => { m.visible = i === 0; gun.add(m); });
   const flash = (G.flash = new THREE.Mesh(new THREE.SphereGeometry(0.07), new THREE.MeshBasicMaterial({ color: 0xffcc44 })));
   flash.position.z = -0.58; flash.visible = false;
@@ -499,7 +552,8 @@
       const hits = ray.intersectObjects(G.hitTargets), h = hits[0];
       const start = cam.localToWorld(tB.set(G.ads ? 0 : 0.25, -0.2, h && h.distance < 1.0 ? -h.distance * 0.5 : -0.9));
       const end = h ? h.point : ray.ray.at(80, tA);
-      spawnTracer(start, end, w.tr, w.pierce ? 0.14 : 0.06);
+      const trCol = (G.equippedWepSkins && G.equippedWepSkins[w.name] && G.WEP_SKINS[w.name]) ? G.WEP_SKINS[w.name].tr : w.tr;
+      spawnTracer(start, end, trCol, w.pierce ? 0.14 : 0.06);
       if (G.net && G.net.active) G.net.sendShoot(start.x, start.y, start.z, end.x, end.y, end.z, G.wIdx);
 
       const toProcess = w.pierce ? hits : (h ? [h] : []);

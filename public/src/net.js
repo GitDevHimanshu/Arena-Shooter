@@ -209,6 +209,7 @@
         if (msg.col) p.col = msg.col;
         if (msg.vis) p.visor = msg.vis;
         if (msg.gr) p.gear = msg.gr;
+        if (msg.ws) p.wepSkins = msg.ws;
         if (typeof msg.pg === 'number') p.ping = msg.pg;
         return;
       }
@@ -329,8 +330,11 @@
         return;
       }
       if (msg.t === 'kf') {
-        if (G.addKillFeed) G.addKillFeed(msg.a, msg.w, msg.v, msg.hs);
-        if (msg.aId === net.id) { snd.kill(msg.hs); if (G.showHitMarker) G.showHitMarker(true, msg.hs); }
+        if (G.addKillFeed) G.addKillFeed(msg.a, msg.w, msg.v, msg.hs, msg.sk);
+        if (msg.aId === net.id) {
+          snd.kill(msg.hs); if (G.showHitMarker) G.showHitMarker(true, msg.hs);
+          if (G.recordWepKill) G.recordWepKill(msg.w, !!msg.hs);
+        }
       }
     }
   }
@@ -355,9 +359,13 @@
         if (net.opts.teamMode === 'tdm') net.teamScores[attacker.team || 'red']++;
       }
       const wepName = (wIdx === 5) ? 'Knife' : (G.WEPS[wIdx || 0] || G.WEPS[0]).name;
-      const kf = { t: 'kf', a: attacker ? attacker.name : '?', w: wepName, v: target.name, hs: !!hs, aId: attacker ? attacker.id : '', vId: target.id };
-      if (G.addKillFeed) G.addKillFeed(kf.a, kf.w, kf.v, kf.hs);
-      if (attacker && attacker.id === net.id) { snd.kill(hs); if (G.showHitMarker) G.showHitMarker(true, hs); }
+      const sk = (attacker && attacker.wepSkins && attacker.wepSkins[wepName] && G.WEP_SKINS && G.WEP_SKINS[wepName]) ? G.WEP_SKINS[wepName].name : '';
+      const kf = { t: 'kf', a: attacker ? attacker.name : '?', w: wepName, v: target.name, hs: !!hs, sk, aId: attacker ? attacker.id : '', vId: target.id };
+      if (G.addKillFeed) G.addKillFeed(kf.a, kf.w, kf.v, kf.hs, kf.sk);
+      if (attacker && attacker.id === net.id) {
+        snd.kill(hs); if (G.showHitMarker) G.showHitMarker(true, hs);
+        if (G.recordWepKill) G.recordWepKill(wepName, !!hs);
+      }
       broadcastDc(kf);
       if (target.id === net.id) G.ffaDie(target.killer, target.killerId);
       if (net.opts.teamMode === 'gun' && attacker && attacker.id !== target.id) {
@@ -478,7 +486,7 @@
         net.opts.map = G.map || 'ruins';
         const ch = G.charCfg || {};
         net.myTeam = 'red';
-        net.roster.set(net.id, { id: net.id, name: myName(), x: 0, y: 1.7, z: 0, yaw: 0, crouch: false, wIdx: 0, st: 0, sp: false, hp: 100, kills: 0, deaths: 0, dead: false, respT: 0, protT: 2, ping: 0, team: 'red', col: ch.suit || COLORS[0], visor: ch.visor || 0x38bdf8, gear: ch.gear || 'standard' });
+        net.roster.set(net.id, { id: net.id, name: myName(), x: 0, y: 1.7, z: 0, yaw: 0, crouch: false, wIdx: 0, st: 0, sp: false, hp: 100, kills: 0, deaths: 0, dead: false, respT: 0, protT: 2, ping: 0, team: 'red', col: ch.suit || COLORS[0], visor: ch.visor || 0x38bdf8, gear: ch.gear || 'standard', wepSkins: G.equippedWepSkins || {} });
         if (net.onLobbyUpdate) net.onLobbyUpdate();
       } else if (msg.type === 'joined') {
         net.id = msg.id; net.code = msg.code; net.isHost = false; net.inLobby = true;
@@ -696,6 +704,7 @@
         if (ch.suit) me.col = ch.suit;
         if (ch.visor) me.visor = ch.visor;
         if (ch.gear) me.gear = ch.gear;
+        me.wepSkins = G.equippedWepSkins || {};
         G.hp = me.hp; G.myKills = me.kills; G.myDeaths = me.deaths; G.spawnProt = me.protT > 0;
       }
       for (const pl of net.roster.values()) {
@@ -736,7 +745,7 @@
       sendDc(net.dcs.values().next().value, {
         t: 'u', x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
         y_: +G.yaw.toFixed(3), c: crouch ? 1 : 0, w: G.knifeOut ? 5 : G.wIdx, st: strafe, sp: sprint ? 1 : 0, pg: net.myPing,
-        col: ch.suit, vis: ch.visor, gr: ch.gear
+        col: ch.suit, vis: ch.visor, gr: ch.gear, ws: G.equippedWepSkins || {}
       });
     }
   };

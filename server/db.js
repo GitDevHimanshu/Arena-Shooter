@@ -117,7 +117,19 @@ async function upsertProfile(key, patch = {}) {
     next.progress.gamesPlayed = Number(cur.progress.gamesPlayed || 0) + Number(patch.progress.addGames || 0);
     next.progress.mpKills = Number(cur.progress.mpKills || 0) + Number(patch.progress.addMpKills || 0);
     next.progress.mpWins = Number(cur.progress.mpWins || 0) + Number(patch.progress.addMpWin || 0);
-    delete next.progress.addGames; delete next.progress.addMpKills; delete next.progress.addMpWin;
+    if (patch.progress.addWepStats && typeof patch.progress.addWepStats === 'object') {
+      const ws = { ...(cur.progress.wepStats || {}) };
+      for (const w of ['Pistol', 'Rifle', 'Shotgun', 'Sniper', 'Rocket', 'Knife']) {
+        const d = patch.progress.addWepStats[w];
+        if (!d) continue;
+        const prev = ws[w] || { kills: 0, hs: 0 };
+        const addK = Math.min(500, Math.max(0, Math.floor(Number(d.kills) || 0)));
+        const addH = Math.min(500, Math.max(0, Math.floor(Number(d.hs) || 0)));
+        ws[w] = { kills: Number(prev.kills || 0) + addK, hs: Number(prev.hs || 0) + addH };
+      }
+      next.progress.wepStats = ws;
+    }
+    delete next.progress.addGames; delete next.progress.addMpKills; delete next.progress.addMpWin; delete next.progress.addWepStats;
   }
   const now = Date.now();
   await pool.query(

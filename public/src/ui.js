@@ -155,6 +155,8 @@
         syncCharNewBadge();
         renderChar();
         if (G.syncProfile) G.syncProfile({ settings: { seenChar: true } });
+      } else if (curSetTab === 'skins') {
+        renderWepSkins();
       }
     };
   });
@@ -211,7 +213,77 @@
   }
   const savedChar = JSON.parse(localStorage.getItem('arena_char') || '{}');
   const randCol = () => SUITS[Math.floor(Math.random() * SUITS.length)];
-  const charCfg = (G.charCfg = { gear: savedChar.gear || 'standard', suit: randCol(), visor: randCol() });
+  const charCfg = (G.charCfg = { gear: savedChar.gear || 'standard', suit: randCol(), visor: randCol(), wepSkins: savedChar.wepSkins || {} });
+  if (G.applyWepSkins) G.applyWepSkins(charCfg.wepSkins);
+
+  function getWepStats() {
+    if (G.authToken && G.cloudProgress && G.cloudProgress.wepStats) return G.cloudProgress.wepStats;
+    try { return JSON.parse(localStorage.getItem('arena_wep_stats') || '{}'); } catch { return {}; }
+  }
+  function getBestWave() {
+    return Math.max(Number((G.cloudProgress && G.cloudProgress.bestWave) || 0), Number(localStorage.getItem('arena_best_wave') || 0));
+  }
+  function isSkinUnlocked(wName) {
+    const sk = G.WEP_SKINS && G.WEP_SKINS[wName];
+    if (!sk) return false;
+    const st = getWepStats()[wName] || { kills: 0, hs: 0 };
+    return (st.kills || 0) >= sk.kills && (!sk.hs || (st.hs || 0) >= sk.hs) && (!sk.wave || getBestWave() >= sk.wave);
+  }
+  function renderWepSkins() {
+    const el = $('wepSkinsGrid');
+    if (!el || !G.WEP_SKINS) return;
+    const stats = getWepStats();
+    const bw = getBestWave();
+    el.innerHTML = Object.values(G.WEP_SKINS).map(sk => {
+      const st = stats[sk.id] || { kills: 0, hs: 0 };
+      const k = Math.min(sk.kills, st.kills || 0);
+      const ok = isSkinUnlocked(sk.id);
+      const eq = !!(charCfg.wepSkins && charCfg.wepSkins[sk.id] && ok);
+      let reqTxt = `${st.kills || 0}/${sk.kills} Kills`;
+      let pct = Math.min(1, k / sk.kills);
+      if (sk.hs) {
+        reqTxt += ` • ${st.hs || 0}/${sk.hs} HS`;
+        pct = Math.min(1, (pct + Math.min(1, (st.hs || 0) / sk.hs)) * 0.5);
+      } else if (sk.wave) {
+        reqTxt += ` • W${bw}/${sk.wave}`;
+        pct = Math.min(1, (pct + Math.min(1, bw / sk.wave)) * 0.5);
+      }
+      return `<div class="wskin-card${ok ? ' unlocked' : ''}${eq ? ' on' : ''}" style="--sk:${sk.color}">
+        <div class="ws-top"><span class="ws-wep">${sk.id}</span><span class="ws-name">${sk.name}</span></div>
+        <div class="ws-desc">${sk.desc}</div>
+        <div class="ws-bar"><div class="ws-fill" style="width:${Math.round(pct * 100)}%"></div></div>
+        <div class="ws-bot"><span class="ws-req">${reqTxt}</span><button type="button" class="ws-btn${eq ? ' on' : ''}" data-ws="${sk.id}" ${ok ? '' : 'disabled'}>${ok ? (eq ? 'EQUIPPED ✓' : 'EQUIP') : '🔒 LOCKED'}</button></div>
+      </div>`;
+    }).join('');
+    el.querySelectorAll('[data-ws]').forEach(b => {
+      b.onclick = () => {
+        const w = b.dataset.ws;
+        if (!isSkinUnlocked(w)) return;
+        charCfg.wepSkins = { ...(charCfg.wepSkins || {}), [w]: !(charCfg.wepSkins && charCfg.wepSkins[w]) };
+        saveChar();
+        renderWepSkins();
+      };
+    });
+  }
+
+  G.recordWepKill = (wepName, isHs) => {
+    if (!G.WEP_SKINS || !G.WEP_SKINS[wepName]) return;
+    const wasUnlocked = isSkinUnlocked(wepName);
+    const local = (() => { try { return JSON.parse(localStorage.getItem('arena_wep_stats') || '{}'); } catch { return {}; } })();
+    const prevL = local[wepName] || { kills: 0, hs: 0 };
+    local[wepName] = { kills: (prevL.kills || 0) + 1, hs: (prevL.hs || 0) + (isHs ? 1 : 0) };
+    localStorage.setItem('arena_wep_stats', JSON.stringify(local));
+    if (G.authToken) {
+      G.cloudProgress.wepStats = G.cloudProgress.wepStats || {};
+      const prevC = G.cloudProgress.wepStats[wepName] || { kills: 0, hs: 0 };
+      G.cloudProgress.wepStats[wepName] = { kills: (prevC.kills || 0) + 1, hs: (prevC.hs || 0) + (isHs ? 1 : 0) };
+      if (G.syncProfile) G.syncProfile({ progress: { addWepStats: { [wepName]: { kills: 1, hs: isHs ? 1 : 0 } } } });
+    }
+    if (!wasUnlocked && isSkinUnlocked(wepName)) {
+      if (G.say) G.say(`★ MASTERY SKIN UNLOCKED: ${G.WEP_SKINS[wepName].name}!`, 3.2);
+      if (G.snd && G.snd.kill) G.snd.kill(true);
+    }
+  };
   G.randomizeCharColor = () => {
     charCfg.suit = randCol();
     charCfg.visor = charCfg.suit;
@@ -273,10 +345,11 @@
     });
   }
   function saveChar() {
-    localStorage.setItem('arena_char', JSON.stringify({ gear: charCfg.gear }));
+    localStorage.setItem('arena_char', JSON.stringify({ gear: charCfg.gear, wepSkins: charCfg.wepSkins || {} }));
     if (G.applyCharCosmetics) G.applyCharCosmetics(charCfg);
+    if (G.applyWepSkins) G.applyWepSkins(charCfg.wepSkins || {});
     renderChar();
-    if (G.syncProfile) G.syncProfile({ char_cfg: { gear: charCfg.gear } });
+    if (G.syncProfile) G.syncProfile({ char_cfg: { gear: charCfg.gear, wepSkins: charCfg.wepSkins || {} } });
   }
   function hasCallsign() { return !!(G.authToken && G.authName); }
   function requireCallsign() {
@@ -443,7 +516,16 @@
     if (patch.settings) pendingPatch.settings = { ...(pendingPatch.settings || {}), ...patch.settings };
     if (patch.hud_layout !== undefined) pendingPatch.hud_layout = patch.hud_layout;
     if (patch.progress) {
+      const prevAddWs = pendingPatch.progress && pendingPatch.progress.addWepStats;
       pendingPatch.progress = { ...(pendingPatch.progress || {}), ...patch.progress };
+      if (patch.progress.addWepStats) {
+        const mergedWs = { ...(prevAddWs || {}) };
+        for (const [wk, wd] of Object.entries(patch.progress.addWepStats)) {
+          const curD = mergedWs[wk] || { kills: 0, hs: 0 };
+          mergedWs[wk] = { kills: (curD.kills || 0) + (wd.kills || 0), hs: (curD.hs || 0) + (wd.hs || 0) };
+        }
+        pendingPatch.progress.addWepStats = mergedWs;
+      }
       const p = G.cloudProgress;
       if (patch.progress.bestScore !== undefined) p.bestScore = Math.max(Number(p.bestScore || 0), Number(patch.progress.bestScore || 0));
       if (patch.progress.bestWave !== undefined) p.bestWave = Math.max(Number(p.bestWave || 0), Number(patch.progress.bestWave || 0));
@@ -452,6 +534,7 @@
       if (patch.progress.addMpWin) p.mpWins = Number(p.mpWins || 0) + Number(patch.progress.addMpWin || 0);
       renderCareerCard();
       if (setOpen && curSetTab === 'char') renderChar();
+      if (setOpen && curSetTab === 'skins') renderWepSkins();
     }
     clearTimeout(syncTimer);
     syncTimer = setTimeout(async () => {
@@ -477,10 +560,12 @@
     if (!p) return;
     applyingCloud = true;
     try {
-      if (p.char_cfg && p.char_cfg.gear) {
-        charCfg.gear = p.char_cfg.gear;
-        localStorage.setItem('arena_char', JSON.stringify({ gear: charCfg.gear }));
+      if (p.char_cfg) {
+        if (p.char_cfg.gear) charCfg.gear = p.char_cfg.gear;
+        if (p.char_cfg.wepSkins) charCfg.wepSkins = p.char_cfg.wepSkins;
+        localStorage.setItem('arena_char', JSON.stringify({ gear: charCfg.gear, wepSkins: charCfg.wepSkins || {} }));
         if (G.applyCharCosmetics) G.applyCharCosmetics(charCfg);
+        if (G.applyWepSkins) G.applyWepSkins(charCfg.wepSkins || {});
       }
       if (p.settings && Object.keys(p.settings).length) {
         if (p.settings.seenChar) { localStorage.setItem('arena_seen_char', '1'); syncCharNewBadge(); }
@@ -522,6 +607,7 @@
       }
       renderCareerCard();
       if (setOpen && curSetTab === 'char') renderChar();
+      if (setOpen && curSetTab === 'skins') renderWepSkins();
     } finally { applyingCloud = false; }
   }
 
@@ -627,12 +713,15 @@
 
   const WEP_LABELS = { all: 'All Weapons', pistol: 'Pistols Only', rifle: 'Rifles Only', shotgun: 'Shotguns Only', sniper: 'Snipers Only', rocket: 'Rockets Only' };
 
-  G.addKillFeed = (attacker, wep, victim, hs) => {
+  G.addKillFeed = (attacker, wep, victim, hs, sk) => {
     const kf = $('killfeed');
     if (!kf) return;
     const item = document.createElement('div');
-    item.className = 'kf-item' + (hs ? ' hs' : '');
-    item.innerHTML = `<b>${esc(attacker)}</b><span class="kf-wep">[${esc(wep)}${hs ? ' ⚡' : ''}]</span><b>${esc(victim)}</b>`;
+    const skInfo = sk && G.WEP_SKINS && G.WEP_SKINS[wep];
+    item.className = 'kf-item' + (hs ? ' hs' : '') + (sk ? ' skin' : '');
+    if (skInfo) item.style.borderRightColor = skInfo.color;
+    const wepTxt = sk ? `${wep} ★ ${sk}` : wep;
+    item.innerHTML = `<b>${esc(attacker)}</b><span class="kf-wep"${skInfo ? ` style="color:${skInfo.color}"` : ''}>[${esc(wepTxt)}${hs ? ' ⚡' : ''}]</span><b>${esc(victim)}</b>`;
     kf.prepend(item);
     while (kf.children.length > 5) kf.lastChild.remove();
     setTimeout(() => item.remove(), 4500);
