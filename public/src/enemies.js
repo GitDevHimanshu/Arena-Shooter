@@ -250,7 +250,6 @@
         tz = clamp(pos.z + nx * e.flank * off, -lz, lz);
       }
       e.jpCd = Math.max(0, (e.jpCd || 0) - dt);
-      let hasClimbRoute = false;
       const onCargoStair = G.map === 'cargo' && Math.abs(Math.abs(gp.x) - 17.5) < 1.6 && Math.abs(gp.z) > 18.0 && Math.abs(gp.z) < 25.8;
       if ((dist < 14 || onCargoStair) && pos.y - G.eyeH >= 1.5 && (e.gy || 0) < pos.y - G.eyeH - 1.0 && (!e.vy || e.vy <= 0)) {
         let bestJp = null, bestJpScore = 24, bestJpD = 14;
@@ -278,9 +277,7 @@
           }
         }
         if (!usedStair && bestJp) {
-          tx = bestJp.x; tz = bestJp.z; hasClimbRoute = true;
-        } else if (usedStair) {
-          hasClimbRoute = true;
+          tx = bestJp.x; tz = bestJp.z;
         } else if (!usedStair && d.melee) {
           const baseY = e.gy || 0;
           let bestStep = null, bestStepScore = dist;
@@ -311,6 +308,17 @@
       } else if (dist > 1.1 * d.s) { mx = snx; mz = snz; }
 
       e.lobCd = Math.max(0, (e.lobCd || 0) - dt);
+      if (G.map === 'cargo' && d.melee && !d.rng && !e.airborne && dist < 10 && pos.y - G.eyeH >= (e.gy || 0) + 2.2) {
+        e.perchT = (e.perchT || 0) + dt;
+        if (e.perchT >= 1.8 && e.lobCd <= 0) {
+          e.lobCd = R(2.6, 3.6);
+          e.swing = 0.3;
+          lob(e, dx, dz, Math.max(0.3, pos.y - G.eyeH + 0.35));
+          snd.shoot(gp);
+        }
+      } else {
+        e.perchT = Math.max(0, (e.perchT || 0) - dt * 2);
+      }
       e.hopCd = Math.max(0, (e.hopCd || 0) - dt);
       if (d.melee && dist < 1.1 * d.s + (d.rng ? 2.4 : 1.7) && Math.abs((pos.y - G.eyeH) - gp.y) < 2.2 && e.mT <= 0) {
         e.mT = 0.9; e.swing = 0.3; G.hurt(d.melee * G.DIFFS[G.diff].dmg * (1 + G.wave * 0.03), gp);
@@ -367,7 +375,6 @@
           }
         }
       }
-      let canClimbAhead = false;
       if (!e.airborne && d.melee && (e.hopCd || 0) <= 0 && dist < 9 && pos.y - G.eyeH >= (e.gy || 0) + 0.65 && Math.hypot(gp.x - ox, gp.z - oz) < spd * dt * 0.45) {
         e.climbWait = (e.climbWait || 0) + dt;
         const px = gp.x + snx * (0.65 * d.s + 0.35), pz = gp.z + snz * (0.65 * d.s + 0.35), baseY = e.gy || 0;
@@ -375,7 +382,6 @@
           const c = cols[k];
           const climbH = c.h - baseY;
           if (px > c.x0 && px < c.x1 && pz > c.z0 && pz < c.z1 && climbH > 0.35 && climbH <= 2.9) {
-            canClimbAhead = true;
             if (climbH > 1.85 && e.climbWait < 1.6) break;
             e.vy = climbH <= 1.85 ? 8.0 : Math.sqrt(2 * 18 * (climbH + 0.45));
             e.airY = baseY + 0.12; e.airborne = true; e.hopCd = climbH <= 1.85 ? 1.4 : 4.0;
@@ -387,17 +393,6 @@
         }
       } else {
         e.climbWait = 0;
-      }
-      if (G.map === 'cargo' && !hasClimbRoute && !canClimbAhead && d.melee && !d.rng && !e.airborne && dist < 10 && pos.y - G.eyeH >= (e.gy || 0) + 2.2 && Math.hypot(gp.x - ox, gp.z - oz) < spd * dt * 0.45) {
-        e.perchT = (e.perchT || 0) + dt;
-        if (e.perchT >= 1.8 && e.lobCd <= 0) {
-          e.lobCd = R(2.6, 3.6);
-          e.swing = 0.3;
-          lob(e, dx, dz, Math.max(0.3, pos.y - G.eyeH + 0.35));
-          snd.shoot(gp);
-        }
-      } else {
-        e.perchT = Math.max(0, (e.perchT || 0) - dt * 2);
       }
       if (mvE && e.detourT <= 0 && !e.airborne) {
         if (Math.hypot(gp.x - ox, gp.z - oz) < spd * dt * 0.25) {
