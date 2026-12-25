@@ -251,7 +251,7 @@
       const len = Math.max(1, Math.hypot(f, s)), mv = Math.min(1, Math.hypot(f, s));
       const joySprint = Math.hypot(G.joyX, G.joyY) > 0.85;
       const canSprint = !!((G.keys.ShiftLeft || joySprint) && mv > 0.1 && !crouch && !G.ads);
-      const wSpd = G.knifeOut ? 1.16 : ((WEPS[G.wIdx] && WEPS[G.wIdx].spd) || 1);
+      const wSpd = G.knifeOut ? 0.94 : ((WEPS[G.wIdx] && WEPS[G.wIdx].spd) || 0.85);
       const sp = (crouch ? 3.8 : (canSprint ? 10 : 6.5)) * G.spdMul * wSpd;
       pos.x += (-Math.sin(G.yaw) * f + Math.cos(G.yaw) * s) / len * sp * dt;
       pos.z += (-Math.cos(G.yaw) * f - Math.sin(G.yaw) * s) / len * sp * dt;
