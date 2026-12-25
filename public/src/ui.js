@@ -1236,6 +1236,20 @@
     const relVis = G.reloadT > 0 ? 'block' : 'none';
     if (_hud.relVis !== relVis) { _hud.relVis = relVis; $('relwrap').style.display = relVis; }
     if (G.reloadT > 0) $('relfill').style.width = ((1 - G.reloadT / G.relDur) * 100) + '%';
+    const ph = $('perfHud');
+    if (ph) {
+      const isMp = !!(G.net && G.net.active);
+      ph.classList.toggle('mp', isMp);
+      const fps = G.fps || 60;
+      const pingTxt = isMp ? (G.net.isHost ? 'HOST' : `${G.net.myPing || 0}ms`) : '';
+      const perfStr = isMp
+        ? `ROOM: <b>${G.net.code || '----'}</b> • ${fps} FPS • ${pingTxt}`
+        : `${fps} FPS`;
+      if (_hud.perf !== perfStr) {
+        _hud.perf = perfStr;
+        ph.innerHTML = `<div class="perf-pill">${perfStr}</div>`;
+      }
+    }
     if (G.net.active) {
       if (mini.style.display !== 'none') mini.style.display = 'none';
       const isTdm = G.net.opts.teamMode === 'tdm';

@@ -12,7 +12,8 @@
   G.spawnT = 0; G.waveDelay = 1.5; G.reloadT = 0; G.relDur = 1; G.fireT = 0;
   G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
   G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
-  G.kick = 0; G.recoilPitch = 0; G.boltKick = 0; G.drawT = 0; G.landDip = 0; G.camRoll = 0; G.inspectT = 0; G.crossBloom = 5; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0;
+  G.kick = 0; G.recoilPitch = 0; G.boltKick = 0; G.drawT = 0; G.landDip = 0; G.camRoll = 0; G.inspectT = 0; G.crossBloom = 5; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0; G.fps = 60;
+  let _fpsCnt = 0, _fpsT = performance.now();
 
   let bestScore = +(localStorage.getItem('arena_best_score') || 0);
   let bestWave = +(localStorage.getItem('arena_best_wave') || 0);
@@ -557,6 +558,12 @@
     boomLight.intensity = Math.max(0, boomLight.intensity - dt * 20);
 
     G.updateTracers(dt);
+    _fpsCnt++;
+    if (now - _fpsT >= 500) {
+      G.fps = Math.round((_fpsCnt * 1000) / (now - _fpsT));
+      _fpsCnt = 0;
+      _fpsT = now;
+    }
     if (G.updateMapCosmetics) G.updateMapCosmetics(now, dt);
     if (!G.playing && !G.net.active && !G.dead && G.wave === 0 && G.score === 0) {
       const a = now * 0.00012;

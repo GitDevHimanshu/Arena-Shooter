@@ -248,16 +248,31 @@
         tx = clamp(pos.x - nz * e.flank * off, -lx, lx);
         tz = clamp(pos.z + nx * e.flank * off, -lz, lz);
       }
-      if (pos.y - G.eyeH >= 1.5 && (e.gy || 0) < 1.5) {
+      if (pos.y - G.eyeH >= 1.5 && (e.gy || 0) < pos.y - G.eyeH - 1.0 && (!e.vy || e.vy <= 0)) {
+        let bestJp = null, bestJpD = 28;
+        if (G.JP && G.JP.length) {
+          for (let j = 0; j < G.JP.length; j++) {
+            const jp = G.JP[j];
+            if (Math.abs(jp.y - (e.gy || 0)) > 1.2) continue;
+            const jd = Math.hypot(jp.x - gp.x, jp.z - gp.z);
+            if (jd < bestJpD) { bestJpD = jd; bestJp = jp; }
+          }
+        }
+        let usedStair = false;
         if (G.map === 'shoothouse' && dist < 12 && Math.hypot(pos.x, pos.z) < 4.5 && Math.abs(gp.x) > 1.1 && Math.abs(gp.z) < 9) {
-          tx = 0; tz = (gp.z >= 0 ? 1 : -1) * 7.2;
+          tx = 0; tz = (gp.z >= 0 ? 1 : -1) * 7.2; usedStair = true;
         } else if (G.map === 'cargo') {
           const stX = gp.x >= 0 ? 17.5 : -17.5, sDir = gp.z >= 0 ? 1 : -1;
           const onStairLane = Math.abs(gp.x - stX) < 1.6 && Math.abs(gp.z) > 18.0 && Math.abs(gp.z) < 25.8;
-          if (onStairLane || dist < 14) {
+          const stD = Math.hypot(stX - gp.x, sDir * 25.2 - gp.z);
+          if (onStairLane || (dist < 14 && (!bestJp || stD < bestJpD))) {
             tx = stX;
             tz = onStairLane ? sDir * 17.2 : sDir * 25.2;
+            usedStair = true;
           }
+        }
+        if (!usedStair && bestJp) {
+          tx = bestJp.x; tz = bestJp.z;
         }
       }
       const sdx = tx - gp.x, sdz = tz - gp.z, sdist = Math.hypot(sdx, sdz) || 1;
@@ -282,11 +297,40 @@
         mx = -nz * e.strafe; mz = nx * e.strafe;
       }
       const ox = gp.x, oz = gp.z;
-      gp.x += mx * spd * dt; gp.z += mz * spd * dt;
-      e.gy = groundAt(gp, 0.45 * d.s, e.gy || 0);
-      resolve(gp, 0.45 * d.s, e.gy);
-      e.visY = e.visY == null ? e.gy : e.visY + (e.gy - e.visY) * Math.min(1, dt * 16);
-      if (mvE && e.detourT <= 0) {
+      if (e.airborne) {
+        gp.x += (e.jpVx != null ? e.jpVx : mx * spd) * dt;
+        gp.z += (e.jpVz != null ? e.jpVz : mz * spd) * dt;
+        e.vy = (e.vy || 0) - 18 * dt;
+        e.airY = (e.airY != null ? e.airY : e.gy || 0) + e.vy * dt;
+        const floorY = groundAt(gp, 0.45 * d.s, e.airY);
+        if (e.airY <= floorY && e.vy <= 0) {
+          e.gy = floorY; e.airY = floorY; e.vy = 0; e.airborne = false; e.jpVx = e.jpVz = null;
+        } else {
+          e.gy = e.airY;
+        }
+        resolve(gp, 0.45 * d.s, e.gy);
+        e.visY = e.gy;
+      } else {
+        gp.x += mx * spd * dt; gp.z += mz * spd * dt;
+        e.gy = groundAt(gp, 0.45 * d.s, e.gy || 0);
+        resolve(gp, 0.45 * d.s, e.gy);
+        e.visY = e.visY == null ? e.gy : e.visY + (e.gy - e.visY) * Math.min(1, dt * 16);
+        if (G.JP && G.JP.length && pos.y - G.eyeH >= (e.gy || 0) + 1.0) {
+          for (let j = 0; j < G.JP.length; j++) {
+            const jp = G.JP[j];
+            if (Math.hypot(gp.x - jp.x, gp.z - jp.z) < 1.55 && Math.abs((e.gy || 0) - jp.y) < 1.1) {
+              e.vy = jp.power || 14.5;
+              e.airY = (e.gy || 0) + 0.15;
+              e.airborne = true;
+              const jSpd = Math.max(spd, 5.2);
+              e.jpVx = nx * jSpd; e.jpVz = nz * jSpd;
+              if (dist < 32 && snd.jumpPad) snd.jumpPad(gp);
+              break;
+            }
+          }
+        }
+      }
+      if (mvE && e.detourT <= 0 && !e.airborne) {
         if (Math.hypot(gp.x - ox, gp.z - oz) < spd * dt * 0.25) {
           e.stuckT += dt;
           if (e.stuckT > 0.35) { e.stuckT = 0; e.detourT = 0.85; e.strafe *= -1; }
