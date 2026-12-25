@@ -291,8 +291,21 @@
         if (aim && e.atk <= 0) { e.atk = d.cd * R(0.8, 1.2); attack(e); }
       } else if (dist > 1.1 * d.s) { mx = snx; mz = snz; }
 
+      e.hopCd = Math.max(0, (e.hopCd || 0) - dt);
       if (d.melee && dist < 1.1 * d.s + (d.rng ? 2.4 : 1.7) && Math.abs((pos.y - G.eyeH) - gp.y) < 2.2 && e.mT <= 0) {
         e.mT = 0.9; e.swing = 0.3; G.hurt(d.melee * G.DIFFS[G.diff].dmg * (1 + G.wave * 0.03), gp);
+      } else if (d.melee && e.mT <= 0 && !e.airborne && G.destructibles && G.destructibles.length && G.damageBarricade) {
+        for (let b = 0; b < G.destructibles.length; b++) {
+          const bd = G.destructibles[b];
+          if (!bd || bd.dead || !bd.col) continue;
+          const cx = clamp(gp.x, bd.col.x0, bd.col.x1), cz = clamp(gp.z, bd.col.z0, bd.col.z1);
+          if (Math.hypot(gp.x - cx, gp.z - cz) < 1.35 * d.s && (e.gy || 0) < bd.col.h + 0.5) {
+            e.mT = 0.9; e.swing = 0.3;
+            G.damageBarricade(bd, 25);
+            snd.hit(bd.m.position, false);
+            break;
+          }
+        }
       }
       const mvE = mx || mz ? 1 : 0, spd = d.sp * G.DIFFS[G.diff].spd * (1 + Math.min(G.wave, 10) * 0.04);
       if (e.detourT > 0) {
@@ -331,6 +344,18 @@
               if (dist < 32 && snd.jumpPad) snd.jumpPad(gp);
               break;
             }
+          }
+        }
+      }
+      if (!e.airborne && d.melee && (e.hopCd || 0) <= 0 && dist < 8 && pos.y - G.eyeH >= (e.gy || 0) + 0.65 && Math.hypot(gp.x - ox, gp.z - oz) < spd * dt * 0.45) {
+        const px = gp.x + snx * (0.65 * d.s + 0.35), pz = gp.z + snz * (0.65 * d.s + 0.35), baseY = e.gy || 0;
+        for (let k = 0; k < cols.length; k++) {
+          const c = cols[k];
+          if (px > c.x0 && px < c.x1 && pz > c.z0 && pz < c.z1 && c.h > baseY + 0.35 && c.h <= baseY + 1.85) {
+            e.vy = 8.2; e.airY = baseY + 0.12; e.airborne = true; e.hopCd = 1.2;
+            const hSpd = Math.max(spd, 4.6);
+            e.jpVx = snx * hSpd; e.jpVz = snz * hSpd;
+            break;
           }
         }
       }
