@@ -1182,6 +1182,21 @@
   // Throttled Radar (~20 FPS)
   const mini = $('mini'), mc = mini.getContext('2d');
   let radarT = 0;
+  let miniBg = null, miniBgMap = '', miniBgCols = -1, miniBgHalf = 48;
+  function ensureMiniCache() {
+    const half = G.arenaHalf || 48;
+    if (miniBg && miniBgMap === G.map && miniBgCols === cols.length && miniBgHalf === half) return;
+    miniBgMap = G.map; miniBgCols = cols.length; miniBgHalf = half;
+    if (!miniBg) { miniBg = document.createElement('canvas'); miniBg.width = miniBg.height = 512; }
+    const bgc = miniBg.getContext('2d'), sc = 512 / (half * 2);
+    bgc.clearRect(0, 0, 512, 512);
+    bgc.fillStyle = '#3d4a66';
+    for (let i = 0; i < cols.length; i++) {
+      const q = cols[i];
+      bgc.fillRect((q.x0 + half) * sc, (q.z0 + half) * sc, Math.max(1, (q.x1 - q.x0) * sc), Math.max(1, (q.z1 - q.z0) * sc));
+    }
+  }
+
   G.radar = dt => {
     if (G.net && G.net.active) {
       if (mini.style.display !== 'none') mini.style.display = 'none';
@@ -1191,20 +1206,18 @@
     radarT -= dt;
     if (radarT > 0) return;
     radarT = 0.05;
+    ensureMiniCache();
     const S = 85, k = S / 32, c = Math.cos(G.yaw), s = Math.sin(G.yaw), pos = cam.position;
     const M = (x, z) => { const dx = x - pos.x, dz = z - pos.z; return [S + (dx * c - dz * s) * k, S + (dx * s + dz * c) * k]; };
     mc.clearRect(0, 0, 170, 170); mc.save(); mc.beginPath(); mc.arc(S, S, S - 2, 0, 7); mc.clip();
     mc.fillStyle = '#061018cc'; mc.fillRect(0, 0, 170, 170);
-    mc.fillStyle = '#3d4a66';
-    for (let i = 0; i < cols.length; i++) {
-      const q = cols[i];
-      mc.beginPath();
-      let [a, b] = M(q.x0, q.z0); mc.moveTo(a, b);
-      [a, b] = M(q.x1, q.z0); mc.lineTo(a, b);
-      [a, b] = M(q.x1, q.z1); mc.lineTo(a, b);
-      [a, b] = M(q.x0, q.z1); mc.lineTo(a, b);
-      mc.fill();
-    }
+    mc.save();
+    mc.translate(S, S);
+    mc.rotate(G.yaw);
+    mc.scale(k, k);
+    mc.translate(-pos.x, -pos.z);
+    mc.drawImage(miniBg, -miniBgHalf, -miniBgHalf, miniBgHalf * 2, miniBgHalf * 2);
+    mc.restore();
     for (let i = 0; i < G.PK.length; i++) { const [a, b] = M(G.PK[i].m.position.x, G.PK[i].m.position.z); mc.fillStyle = '#4ade80'; mc.fillRect(a - 2, b - 2, 4, 4); }
     for (let i = 0; i < G.PR.length; i++) { const p = G.PR[i], [a, b] = M(p.m.position.x, p.m.position.z); mc.fillStyle = p.ally ? '#38bdf8' : '#ff0'; mc.fillRect(a - 1, b - 1, 3, 3); }
     for (let i = 0; i < G.E.length; i++) {

@@ -1,9 +1,9 @@
 (() => {
   const G = (window.Game = window.Game || {});
   G.DIFFS = {
-    easy: { label: 'Easy', hp: 0.75, dmg: 0.7, spd: 0.85, sc: 0.8 },
-    normal: { label: 'Normal', hp: 1, dmg: 1, spd: 1, sc: 1 },
-    hard: { label: 'Hard', hp: 1.35, dmg: 1.35, spd: 1.15, sc: 1.5 }
+    easy: { label: 'Easy', hp: 0.75, dmg: 0.7, spd: 0.85, sc: 0.8, acc: 0.11, cd: 1.65, drop: 0.46, startHp: 125 },
+    normal: { label: 'Normal', hp: 1, dmg: 1, spd: 1, sc: 1, acc: 0.065, cd: 1.28, drop: 0.34, startHp: 100 },
+    hard: { label: 'Hard', hp: 1.35, dmg: 1.35, spd: 1.15, sc: 1.5, acc: 0.03, cd: 1.0, drop: 0.22, startHp: 80 }
   };
   G.MODES = {
     endless: { label: 'Endless' },
@@ -56,10 +56,51 @@
     return out;
   };
 
-  G.groundAt = (p, r, feetY) => {
-    let gy = 0;
+  // 2D Uniform Spatial Hash Grid for O(1) collider lookups
+  const CELL = 8, _grid = new Map(), _qOut = [];
+  let _qStamp = 0;
+
+  G.buildColGrid = () => {
+    _grid.clear();
     for (let i = 0; i < G.cols.length; i++) {
       const c = G.cols[i];
+      const gx0 = Math.floor(c.x0 / CELL), gx1 = Math.floor(c.x1 / CELL);
+      const gz0 = Math.floor(c.z0 / CELL), gz1 = Math.floor(c.z1 / CELL);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const key = gx * 100003 + gz;
+          let arr = _grid.get(key);
+          if (!arr) { arr = []; _grid.set(key, arr); }
+          arr.push(c);
+        }
+      }
+    }
+  };
+
+  function queryCols(x0, z0, x1, z1) {
+    if (!_grid.size) return G.cols;
+    _qStamp++;
+    _qOut.length = 0;
+    const gx0 = Math.floor(x0 / CELL), gx1 = Math.floor(x1 / CELL);
+    const gz0 = Math.floor(z0 / CELL), gz1 = Math.floor(z1 / CELL);
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gz = gz0; gz <= gz1; gz++) {
+        const arr = _grid.get(gx * 100003 + gz);
+        if (!arr) continue;
+        for (let i = 0; i < arr.length; i++) {
+          const c = arr[i];
+          if (c._qid !== _qStamp) { c._qid = _qStamp; _qOut.push(c); }
+        }
+      }
+    }
+    return _qOut;
+  }
+
+  G.groundAt = (p, r, feetY) => {
+    let gy = 0;
+    const list = queryCols(p.x - r, p.z - r, p.x + r, p.z + r);
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
       if (c.h < 8 && p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r && feetY >= c.h - 0.55) {
         if (c.h > gy) gy = c.h;
       }
@@ -69,8 +110,9 @@
 
   G.ceilAt = (p, r, feetY) => {
     let cy = 1e9;
-    for (let i = 0; i < G.cols.length; i++) {
-      const c = G.cols[i];
+    const list = queryCols(p.x - r, p.z - r, p.x + r, p.z + r);
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
       if (c.y0 > feetY + 0.35 && p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r && c.y0 < cy) {
         cy = c.y0;
       }
@@ -88,8 +130,9 @@
 
   G.resolve = (p, r, feetY = 0) => {
     G.clampToMap(p, r);
-    for (let i = 0; i < G.cols.length; i++) {
-      const c = G.cols[i];
+    const list = queryCols(p.x - r, p.z - r, p.x + r, p.z + r);
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
       if (feetY >= c.h - 0.55 || (c.y0 && feetY + 1.7 <= c.y0)) continue;
       const cx = G.clamp(p.x, c.x0, c.x1), cz = G.clamp(p.z, c.z0, c.z1);
       const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
@@ -105,8 +148,9 @@
   G.hasLOS = (x0, z0, x1, z1) => {
     const dx = x1 - x0, dz = z1 - z0;
     const invX = dx !== 0 ? 1 / dx : 1e9, invZ = dz !== 0 ? 1 / dz : 1e9;
-    for (let i = 0; i < G.cols.length; i++) {
-      const c = G.cols[i];
+    const list = queryCols(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1));
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
       if (c.h < 1.45 || (c.y0 && c.y0 > 1.7)) continue;
       const tx1 = (c.x0 - x0) * invX, tx2 = (c.x1 - x0) * invX;
       let tmin = Math.min(tx1, tx2), tmax = Math.max(tx1, tx2);

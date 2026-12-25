@@ -702,7 +702,8 @@
   };
 
   G.dropPickup = (p, skill = false) => {
-    if (!skill && Math.random() > 0.34) return;
+    const dropRate = (G.DIFFS && G.DIFFS[G.diff] && G.DIFFS[G.diff].drop) || 0.34;
+    if (!skill && Math.random() > dropRate) return;
     let d;
     const pool = [1, 2, 3, 4].filter(i => !G.slots || !G.slots.includes(i));
     if (pool.length && Math.random() < (skill ? 0.36 : 0.28)) {
@@ -819,6 +820,7 @@
     cfg.build(G.worldApi);
     if (G.setAmbientMap) G.setAmbientMap(mapId);
     mergeStaticMapMeshes();
+    if (G.buildColGrid) G.buildColGrid();
     G.spawnBarrels();
   };
 })();

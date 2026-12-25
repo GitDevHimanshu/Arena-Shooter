@@ -32,7 +32,8 @@
     clearAll();
     if (!keepNet && G.loadMap && G.map) G.loadMap(G.map);
     else G.spawnBarrels();
-    G.maxHp = 100; G.hp = 100; G.dmgMul = 1; G.rateMul = 1; G.spdMul = 1;
+    const startHp = (!keepNet && G.DIFFS[G.diff] && G.DIFFS[G.diff].startHp) || 100;
+    G.maxHp = startHp; G.hp = startHp; G.dmgMul = 1; G.rateMul = 1; G.spdMul = 1;
     G.wState = WEPS.map(w => ({ ammo: w.mag, res: keepNet ? 999 : w.res }));
     if (keepNet && G.net) {
       const rule = (G.net.opts && G.net.opts.wepRule) || 'all';

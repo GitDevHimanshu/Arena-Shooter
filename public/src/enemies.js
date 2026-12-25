@@ -28,9 +28,12 @@
     const d = T[type], g = new THREE.Group();
     const m = new THREE.MeshStandardMaterial({ color: d.c, roughness: 0.65 });
     const mh = new THREE.MeshStandardMaterial({ color: type === 'boss' ? 0x3b0764 : 0xc49576, roughness: 0.65 });
+    const castBotShadow = !(G.isTouchMode && G.isTouchMode());
     const P = (ge, mat, x, y, z, par) => {
       const o = new THREE.Mesh(ge, mat);
-      o.position.set(x, y, z); o.castShadow = true; par.add(o); return o;
+      o.position.set(x, y, z);
+      if (castBotShadow && par === g) o.castShadow = true;
+      par.add(o); return o;
     };
     const torso = P(CY(0.36, 0.3, 1.02), m, 0, 1.25, 0, g);
     // Tactical chestplate, belt & neck
@@ -139,15 +142,35 @@
     const baseDmg = e.d.dmg || Math.round((e.d.melee || 14) * 1.15);
     PR.push({ m, v, g: gren, dmg: baseDmg * G.DIFFS[G.diff].dmg * (1 + G.wave * 0.04) * (gren && e.type === 'boss' ? 1.2 : 1), t: 0 });
   }
-  function shot(e, x, y, z) { proj(e, V(x + R(-0.03, 0.03), y + R(-0.03, 0.03), z + R(-0.03, 0.03)).normalize().multiplyScalar(30), 0); }
+  function shot(e, x, y, z) {
+    const sp = (G.DIFFS[G.diff] && G.DIFFS[G.diff].acc) || 0.03;
+    proj(e, V(x + R(-sp, sp), y + R(-sp, sp), z + R(-sp, sp)).normalize().multiplyScalar(30), 0);
+  }
   function lob(e, tx, tz, ty = 0.3) {
     const T_ = clamp(Math.hypot(tx, tz) / 13, 0.8, 2.2), y0 = e.g.position.y + e.d.s * 1.6;
     proj(e, V(tx / T_, (ty - y0 + 9 * T_ * T_) / T_, tz / T_), 1);
   }
 
-  G.boom = (p, dmg, rad, hurtE = false, hurtP = true) => {
+  // Ring-buffer pool of 10 explosion spheres (eliminates per-explosion Mesh/Material allocation & dispose)
+  const boomPool = [];
+  for (let i = 0; i < 10; i++) {
     const m = new THREE.Mesh(fxGeo, new THREE.MeshBasicMaterial({ color: 0xffaa33, transparent: true, opacity: 0.9 }));
-    m.position.copy(p); scene.add(m); FX.push({ m, t: 0, r: rad || 2 });
+    m.visible = false;
+    scene.add(m);
+    boomPool.push({ m, t: 0, r: 2, active: false });
+  }
+  let boomCur = 0;
+
+  G.boom = (p, dmg, rad, hurtE = false, hurtP = true) => {
+    const slot = boomPool[boomCur];
+    boomCur = (boomCur + 1) % boomPool.length;
+    slot.m.position.copy(p);
+    slot.m.scale.setScalar(0.3);
+    slot.m.material.opacity = 0.9;
+    slot.m.visible = true;
+    slot.t = 0;
+    slot.r = rad || 2;
+    if (!FX.includes(slot)) FX.push(slot);
     G.boomLight.position.copy(p); G.boomLight.position.y += 1; G.boomLight.intensity = 8;
     snd.boom(p);
     const pd = p.distanceTo(cam.position);
@@ -304,7 +327,7 @@
         else if (dist < lo) { mx = -nx; mz = -nz; }
         else { e.sT -= dt; if (e.sT <= 0) { e.sT = R(1, 2.5); e.strafe *= -1; } mx = -nz * e.strafe; mz = nx * e.strafe; }
         aim = e.los && dist < hi + 8;
-        if (aim && e.atk <= 0) { e.atk = d.cd * R(0.8, 1.2); attack(e); }
+        if (aim && e.atk <= 0) { e.atk = d.cd * ((G.DIFFS[G.diff] && G.DIFFS[G.diff].cd) || 1) * R(0.8, 1.2); attack(e); }
       } else if (dist > 1.1 * d.s) { mx = snx; mz = snz; }
 
       e.lobCd = Math.max(0, (e.lobCd || 0) - dt);
@@ -482,7 +505,7 @@
       f.t += dt;
       f.m.scale.setScalar(0.3 + f.t * f.r * 3);
       f.m.material.opacity = Math.max(0, 0.9 - f.t * 2.2);
-      if (f.t > 0.4) { scene.remove(f.m); f.m.material.dispose(); FX.splice(i, 1); }
+      if (f.t > 0.4) { f.m.visible = false; f.active = false; FX.splice(i, 1); }
     }
     for (let i = DY.length - 1; i >= 0; i--) {
       const d = DY[i], g = d.e.g;
