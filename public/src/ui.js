@@ -48,22 +48,56 @@
     };
   });
 
+  let userMinimized = false;
+  const FS_MAX_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;display:block"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>';
+  const FS_MIN_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;display:block"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>';
+
+  function syncFullscreenBtns() {
+    const isFs = !!document.fullscreenElement;
+    [$('tFull'), $('menuFullBtn')].forEach(b => {
+      if (!b) return;
+      b.innerHTML = isFs ? FS_MIN_SVG : FS_MAX_SVG;
+      b.title = isFs ? 'Minimize / Exit Fullscreen' : 'Fullscreen';
+    });
+  }
+
   function enterFullscreen() {
     const el = document.documentElement;
     if (!document.fullscreenElement && el.requestFullscreen) {
       el.requestFullscreen().then(() => {
         if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => { });
         if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['KeyW', 'KeyR']).catch(() => { });
+        syncFullscreenBtns();
       }).catch(() => { });
     }
   }
+
+  function toggleFullscreen(e) {
+    if (e) e.stopPropagation();
+    if (document.fullscreenElement) {
+      userMinimized = true;
+      document.exitFullscreen().catch(() => { });
+    } else {
+      userMinimized = false;
+      enterFullscreen();
+    }
+  }
+
+  document.addEventListener('fullscreenchange', syncFullscreenBtns);
+  document.addEventListener('pointerdown', e => {
+    if (userMinimized || document.fullscreenElement || !isTouchMode()) return;
+    if (e.target && e.target.closest && e.target.closest('#tFull, #menuFullBtn')) return;
+    enterFullscreen();
+  }, true);
+  if (isTouchMode()) enterFullscreen();
+  syncFullscreenBtns();
 
   function startPlay() {
     G.initAudio();
     if (G.dead) G.reset();
     else if (!G.playing && G.wave === 0 && G.score === 0 && !G.net.active) cam.position.set(0, 1.7, G.map === 'cargo' ? 35 : (G.map === 'shoothouse' ? 26 : 24));
     if (isTouchMode()) {
-      enterFullscreen();
+      if (!userMinimized) enterFullscreen();
       G.playing = true; menu.style.display = 'none'; G.resumeAudio(true); G.updateTouchUi();
     } else cv.requestPointerLock();
   }
@@ -971,11 +1005,8 @@
     }
   };
   $('tSet').onclick = e => { e.stopPropagation(); if (!hudEditing) toggleSet(); };
-  $('tFull').onclick = e => {
-    e.stopPropagation();
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
-    else enterFullscreen();
-  };
+  $('tFull').onclick = toggleFullscreen;
+  if ($('menuFullBtn')) $('menuFullBtn').onclick = toggleFullscreen;
 
   // Customizable Mobile Touch HUD Layout Editor
   const EDIT_IDS = ['joy', 'tFire', 'tAds', 'tJump', 'tCrouch', 'tDash', 'tRel'];
