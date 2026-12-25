@@ -259,25 +259,65 @@ body.dead-fx #dmg { opacity: 0.45 !important; }
   #charPrev { width: 100px; height: 120px; }
 }
 @media (max-height: 520px) {
-  .mcard { width: min(560px, 94vw); padding: 8px 12px; max-height: 95dvh; overflow: hidden; }
-  .modal-card { padding: 8px 12px; }
-  .mhead { margin-bottom: 4px; padding-bottom: 5px; }
-  .mcard h1 { font-size: 17px; letter-spacing: 2px; }
+  #menu, #shop, #set, #lb, #lan, #lanOptsModal, #soloModal { padding: 6px; }
+  .mcard { width: min(640px, 96vw); padding: 8px 12px; max-height: 97dvh; overflow-y: auto; scrollbar-width: none; }
+  .mcard::-webkit-scrollbar { display: none; }
+  .modal-card { width: min(640px, 96vw); padding: 8px 12px; }
+  .mhead { margin-bottom: 4px; padding-bottom: 4px; }
+  .mhead p { display: none; }
+  .iconbtn { width: 30px; height: 30px; font-size: 14px; }
+  .mcard h1, #shop h2, #set h2, #lb h2, #lan h2, #lanOptsModal h2, #soloModal h2 { font-size: 16px; letter-spacing: 1.5px; }
+  #subStatus:empty, #best:empty { display: none; }
+  .mactions { margin: 6px 0 2px; gap: 6px; }
   .main-choice { flex-direction: row; gap: 8px; }
-  .main-choice .playbtn { padding: 9px 10px; font-size: 13px; }
+  .main-choice .playbtn { padding: 8px 10px; font-size: 13px; }
   .auth-card { margin: 4px 0; padding: 5px 8px; }
+  .authbar input, .authgo { height: 30px; font-size: 12px; }
   .career-card { margin-top: 4px; padding: 4px 8px; }
-  .cr-head { margin-bottom: 3px; font-size: 10px; }
+  .cr-head { margin-bottom: 2px; font-size: 10px; }
   .cr-grid { grid-template-columns: repeat(6, 1fr); gap: 4px; }
   .cr-stat { padding: 2px 4px; }
   .cr-stat b { font-size: 11px; }
-  .map-card img { height: 28px; }
-  .map-grid.compact .map-card img { height: 24px; }
-  #lanOptsGrid { grid-template-columns: auto 1fr auto 1fr !important; gap: 5px 8px !important; font-size: 11.5px; }
-  #soloModal .mrow { margin-bottom: 6px !important; }
-  #set .sgrid { padding: 8px; gap: 6px 10px; }
-  #charPrev { width: 84px; height: 100px; }
+  .cr-stat span { font-size: 8.5px; }
+  #soloModal .mcard > div[style*="letter-spacing:1px"], #lanOptsModal #lanOpts > div[style*="letter-spacing:1px"] { display: none; }
+  .map-grid { gap: 6px; margin-bottom: 6px !important; }
+  .map-card img { height: 24px; }
+  .map-grid.compact .map-card img { height: 22px; }
+  .map-card .mc-info { padding: 3px 6px; }
+  .map-card .mc-name { font-size: 10px; }
+  .mopt { padding: 4px 9px; font-size: 11px; }
+  #soloModal .mrow { margin-bottom: 5px !important; gap: 5px; }
+  #soloModal .playbtn { padding: 8px; font-size: 13px !important; }
+  #lanOptsGrid { grid-template-columns: auto 1fr auto 1fr !important; gap: 4px 8px !important; font-size: 11.5px; }
+  #lanOpts select, #set select { height: 28px; font-size: 12px; }
+  #setTabs { margin-bottom: 5px !important; gap: 5px; }
+  #set .sgrid.on { grid-template-columns: 1fr auto 1fr auto; padding: 7px 10px; gap: 5px 10px; font-size: 12px; }
+  #set .sgrid[data-pane="char"].on { grid-template-columns: 1fr; }
+  #set input[type=range] { width: 100px; }
+  #charPrev { width: 76px; height: 92px; }
+  #shop .grid { grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+  #shop button { padding: 7px 8px; font-size: 11px; }
+  .lbbox { max-height: 44dvh; padding: 8px 10px; margin: 4px 0; }
+  #ffaEndTitle { font-size: 20px !important; margin-bottom: 2px !important; }
+  #ffaEndSub { margin-bottom: 5px !important; font-size: 12px; }
+  .podium { gap: 5px; margin-bottom: 5px; }
+  .pod-card { padding: 4px 6px; }
   .mfoot { display: none; }
+}
+@media (max-height: 390px) and (min-width: 520px) {
+  #menu .mcard { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 6px 10px; align-items: center; width: min(680px, 96vw); }
+  #menu .mhead, #menu #ctrlPop { grid-column: 1 / -1; margin-bottom: 0; }
+  #menu #subStatus, #menu #best { display: none; }
+  #menu .auth-card { margin: 0; }
+  #menu .mactions { margin: 0; }
+  #menu .main-choice { flex-direction: column; gap: 6px; }
+  #menu .main-choice .playbtn { padding: 8px 10px; font-size: 12.5px; }
+  #soloModal .map-card img, #lanOptsModal .map-card img { display: none; }
+  #soloModal .playbtn { padding: 6px; font-size: 12.5px !important; }
+  #lanLobby { padding: 6px 8px; }
+  #lanPre > div { padding: 8px !important; gap: 5px !important; }
+  #lanCodeOut { font-size: 20px !important; }
+  #lanPeers { margin: 4px 0 !important; padding: 4px !important; max-height: 80px; overflow-y: auto; }
 }
 .char-lbl { font-size: 10px; font-weight: 800; letter-spacing: 1.2px; color: #94a3b8; margin-top: 2px; }
 .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
