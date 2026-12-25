@@ -152,8 +152,8 @@
   });
 
   const SKIN_MATS = {
-    Pistol:  makeSkinMats(0x0b0f17, 0xfacc15, 0x064e3b, 0x10b981, 0x059669, 0.85),
-    Rifle:   makeSkinMats(0xe2e8f0, 0x0f172a, 0x0284c7, 0x22d3ee, 0x06b6d4, 1.0),
+    Pistol:  makeSkinMats(0x090d14, 0xfacc15, 0x064e3b, 0x10b981, 0x059669, 0.9),
+    Rifle:   makeSkinMats(0x0f172a, 0xe2e8f0, 0x0284c7, 0x22d3ee, 0x0891b2, 1.05),
     Shotgun: makeSkinMats(0x1c1917, 0xf97316, 0x7f1d1d, 0xfb923c, 0xea580c, 0.95),
     Sniper:  makeSkinMats(0x1e1033, 0xd946ef, 0x4c1d95, 0xf0abfc, 0xa21caf, 0.95),
     Rocket:  makeSkinMats(0x7f1d1d, 0xfacc15, 0x451a03, 0xfde047, 0xca8a04, 0.9),
@@ -164,23 +164,37 @@
 
   // Physical 3D Geometry Transformations per Mastery Skin
   const skPistol = new THREE.Group();
-  gP(new THREE.CylinderGeometry(0.017, 0.019, 0.14, 10), mDark, 0, 0.02, -0.25, skPistol, Math.PI / 2); // Extended suppressor
-  gP(new THREE.CylinderGeometry(0.018, 0.018, 0.022, 10), mGold, 0, 0.02, -0.31, skPistol, Math.PI / 2); // Gold suppressor tip
-  gP(new THREE.BoxGeometry(0.026, 0.022, 0.07), mDark, 0, -0.014, -0.1, skPistol); // Under-barrel laser module
-  gP(new THREE.CylinderGeometry(0.005, 0.005, 0.015, 8), mCyan, 0, -0.014, -0.14, skPistol, Math.PI / 2); // Emerald laser emitter
-  gP(new THREE.BoxGeometry(0.03, 0.022, 0.045), mDark, 0, 0.056, -0.01, skPistol); // Reflex sight housing
-  gP(new THREE.BoxGeometry(0.014, 0.01, 0.006), mCyan, 0, 0.058, -0.01, skPistol); // Reflex dot
-  gP(new THREE.BoxGeometry(0.048, 0.014, 0.068), mSteel, 0, -0.132, 0.052, skPistol, -0.22); // Flared magwell
+  // Heavy angular Deagle compensator + glowing emerald side vents
+  gP(new THREE.BoxGeometry(0.06, 0.072, 0.11), mDark, 0, 0.015, -0.2, skPistol);
+  gP(new THREE.BoxGeometry(0.064, 0.014, 0.08), mCyan, 0, 0.025, -0.2, skPistol);
+  gP(new THREE.BoxGeometry(0.02, 0.016, 0.24), mSteel, 0, 0.056, -0.04, skPistol); // Gold raised top rib
+  gP(new THREE.BoxGeometry(0.056, 0.008, 0.21), mCyan, 0, 0.032, -0.04, skPistol); // Glowing slide side-strips
+  gP(new THREE.BoxGeometry(0.034, 0.028, 0.04), mDark, 0, 0.072, -0.01, skPistol); // Open-frame reflex sight
+  gP(new THREE.BoxGeometry(0.014, 0.012, 0.006), mCyan, 0, 0.074, -0.01, skPistol); // Reflex dot
+  gP(new THREE.CylinderGeometry(0.032, 0.028, 0.045, 10), mSteel, 0, -0.145, 0.055, skPistol, -0.22); // Gold extended drum-base mag
+  gP(new THREE.CylinderGeometry(0.034, 0.034, 0.01, 10), mCyan, 0, -0.155, 0.058, skPistol, -0.22); // Emerald mag ring
   skPistol.visible = false; mPistol.add(skPistol);
 
   const skRifle = new THREE.Group();
-  gP(new THREE.BoxGeometry(0.088, 0.098, 0.24), mWood, 0, 0.005, -0.33, skRifle); // Extended sci-fi shroud
+  // Twin glowing cyan plasma rails flanking the entire upper receiver
+  gP(new THREE.BoxGeometry(0.014, 0.016, 0.56), mCyan, -0.04, 0.032, -0.14, skRifle);
+  gP(new THREE.BoxGeometry(0.014, 0.016, 0.56), mCyan, 0.04, 0.032, -0.14, skRifle);
+  // Exposed glowing plasma core chamber on left side of receiver
+  gP(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 10), mCyan, -0.036, 0.005, -0.08, skRifle, Math.PI / 2);
+  // Twin-prong railgun muzzle forks at the front
+  gP(new THREE.BoxGeometry(0.018, 0.036, 0.24), mSteel, -0.036, 0.01, -0.5, skRifle);
+  gP(new THREE.BoxGeometry(0.018, 0.036, 0.24), mSteel, 0.036, 0.01, -0.5, skRifle);
   for (let i = 0; i < 3; i++) {
-    gP(new THREE.CylinderGeometry(0.028, 0.028, 0.018, 10), mCyan, 0, 0.012, -0.37 - i * 0.065, skRifle, Math.PI / 2); // Plasma barrel coils
+    gP(new THREE.CylinderGeometry(0.032, 0.032, 0.016, 10), mCyan, 0, 0.012, -0.38 - i * 0.075, skRifle, Math.PI / 2);
   }
-  gP(new THREE.BoxGeometry(0.046, 0.054, 0.11), mSteel, 0, 0.072, -0.05, skRifle); // Futuristic holo frame
-  gP(new THREE.BoxGeometry(0.022, 0.018, 0.008), mCyan, 0, 0.075, -0.05, skRifle); // Holo prism
-  gP(new THREE.BoxGeometry(0.036, 0.09, 0.04), mDark, 0, -0.07, -0.25, skRifle, 0.35); // Angled foregrip
+  // Raised sci-fi carry-handle optic bridge
+  gP(new THREE.BoxGeometry(0.042, 0.03, 0.22), mSteel, 0, 0.085, -0.06, skRifle);
+  gP(new THREE.BoxGeometry(0.018, 0.035, 0.03), mDark, 0, 0.062, -0.14, skRifle);
+  gP(new THREE.BoxGeometry(0.018, 0.035, 0.03), mDark, 0, 0.062, 0.02, skRifle);
+  gP(new THREE.TorusGeometry(0.014, 0.004, 8, 12), mCyan, 0, 0.065, -0.06, skRifle);
+  // Glowing magazine energy strip + angled foregrip
+  gP(new THREE.BoxGeometry(0.05, 0.14, 0.02), mCyan, 0, -0.12, -0.11, skRifle, 0.2);
+  gP(new THREE.BoxGeometry(0.036, 0.095, 0.04), mDark, 0, -0.075, -0.25, skRifle, 0.35);
   skRifle.visible = false; mRifle.add(skRifle);
 
   const skShot = new THREE.Group();
