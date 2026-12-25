@@ -285,8 +285,8 @@
   const WEPS = (G.WEPS = [
     { name: 'Pistol', mag: 12, res: 60, rate: 0.16, dmg: 24, pellets: 1, spread: 0.012, rel: 1.0, fov: 62, len: 0.25, tr: 0xffee88, kick: 0.034, spd: 1.06, shell: true, semi: true },
     { name: 'Rifle', mag: 24, res: 48, rate: 0.11, dmg: 22, pellets: 1, spread: 0.01, rel: 1.35, fov: 50, len: 0.52, tr: 0xffee88, kick: 0.031, spd: 0.98, shell: true },
-    { name: 'Shotgun', mag: 6, res: 18, rate: 0.68, dmg: 14, pellets: 8, spread: 0.065, rel: 1.5, fov: 58, len: 0.44, tr: 0xffaa44, kick: 0.074, spd: 0.93, shell: true },
-    { name: 'Sniper', mag: 2, res: 6, rate: 1.1, dmg: 115, pellets: 1, spread: 0.0005, rel: 1.85, fov: 22, len: 0.8, tr: 0x38bdf8, pierce: true, scope: true, kick: 0.088, spd: 0.86 },
+    { name: 'Shotgun', mag: 2, res: 24, rate: 0.68, dmg: 14, pellets: 10, spread: 0.088, rel: 2.4, fov: 58, len: 0.44, tr: 0xffaa44, kick: 0.074, spd: 0.93, shell: true },
+    { name: 'Sniper', mag: 2, res: 6, rate: 1.1, dmg: 115, pellets: 1, spread: 0.0005, rel: 2.8, fov: 22, len: 0.8, tr: 0x38bdf8, pierce: true, scope: true, kick: 0.088, spd: 0.86 },
     { name: 'Rocket', mag: 3, res: 6, rate: 0.9, dmg: 115, pellets: 1, spread: 0, rel: 1.85, fov: 52, len: 0.56, rocket: true, kick: 0.074, spd: 0.78 }
   ]);
 
@@ -649,7 +649,16 @@
     const movePen = G.jpAir ? 3.8 : (G.airborne ? 2.15 : (G.sprinting ? 1.7 : (G.moving ? 1.25 : (G.crouching ? 0.78 : 1))));
     const sp = (w.scope && !G.ads ? 0.028 : w.spread * (G.ads ? (w.pellets > 1 ? 0.65 : 0.28) : 1.45)) * movePen;
     for (let p = 0; p < w.pellets; p++) {
-      ray.setFromCamera({ x: R(-sp, sp), y: R(-sp, sp) }, cam);
+      let sx = R(-sp, sp), sy = R(-sp, sp);
+      if (w.pellets > 1) {
+        if (p === 0) { sx = R(-0.15, 0.15) * sp; sy = R(-0.15, 0.15) * sp; }
+        else {
+          const ang = ((p - 1) / (w.pellets - 1)) * Math.PI * 2 + R(-0.22, 0.22);
+          const rad = R(0.45, 1.05) * sp;
+          sx = Math.cos(ang) * rad; sy = Math.sin(ang) * rad;
+        }
+      }
+      ray.setFromCamera({ x: sx, y: sy }, cam);
       ray.far = 120;
       const hits = ray.intersectObjects(G.hitTargets), h = hits[0];
       const start = cam.localToWorld(tB.set(G.ads ? 0 : 0.25, -0.2, h && h.distance < 1.0 ? -h.distance * 0.5 : -0.9));
