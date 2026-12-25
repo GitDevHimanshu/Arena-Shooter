@@ -3,9 +3,11 @@
   const { $, clamp, cam, ren, sun, cv, cols, groundAt, snd } = G;
 
   // Settings & persistence
-  const DEF_CFG = { touch: 'auto', sens: 1, inv: false, fov: 75, auto: false, holdAds: false, shad: true, vol: 30 };
+  const DEF_CFG = { sens: 1, inv: false, fov: 75, auto: false, holdAds: false, shad: true, vol: 30 };
   const cfg = (G.cfg = { ...DEF_CFG, ...JSON.parse(localStorage.getItem('arena_cfg') || '{}') });
-  const isTouchMode = (G.isTouchMode = () => cfg.touch === 'on' || (cfg.touch === 'auto' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)));
+  delete cfg.touch;
+  cfg.auto = false;
+  const isTouchMode = (G.isTouchMode = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0);
 
   const menu = $('menu'), shopEl = $('shop'), setEl = $('set');
   G.keys = {};
@@ -31,19 +33,20 @@
     G.setMusicVol(cfg.vol / 100);
     cam.fov = cfg.fov;
     cam.updateProjectionMatrix();
-    $('sTouch').value = cfg.touch; $('sSens').value = cfg.sens; $('sSensV').textContent = Number(cfg.sens).toFixed(1);
+    $('sSens').value = cfg.sens; $('sSensV').textContent = Number(cfg.sens).toFixed(1);
     $('sInv').checked = cfg.inv; $('sFov').value = cfg.fov; $('sFovV').textContent = cfg.fov;
-    $('sAuto').checked = cfg.auto; $('sHoldAds').checked = cfg.holdAds; $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
+    cfg.auto = false;
+    $('sAuto').checked = false; $('sAuto').disabled = true; $('sHoldAds').checked = cfg.holdAds; $('sShad').checked = cfg.shad; $('sVol').value = cfg.vol; $('sVolV').textContent = cfg.vol;
     localStorage.setItem('arena_cfg', JSON.stringify(cfg));
     G.updateTouchUi();
     if (G.syncProfile) G.syncProfile({ settings: { ...cfg, seenChar: localStorage.getItem('arena_seen_char') === '1' } });
   }
   applyCfg();
 
-  ['sTouch', 'sSens', 'sInv', 'sFov', 'sAuto', 'sHoldAds', 'sShad', 'sVol'].forEach(id => {
+  ['sSens', 'sInv', 'sFov', 'sAuto', 'sHoldAds', 'sShad', 'sVol'].forEach(id => {
     $(id).oninput = () => {
-      cfg.touch = $('sTouch').value; cfg.sens = +$('sSens').value; cfg.inv = $('sInv').checked;
-      cfg.fov = +$('sFov').value; cfg.auto = $('sAuto').checked; cfg.holdAds = $('sHoldAds').checked; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
+      cfg.sens = +$('sSens').value; cfg.inv = $('sInv').checked;
+      cfg.fov = +$('sFov').value; cfg.auto = false; cfg.holdAds = $('sHoldAds').checked; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
       applyCfg();
     };
   });
