@@ -67,8 +67,6 @@ canvas { display: block; }
 .wico { width: 22px; height: 12px; opacity: 0.9; }
 .wslot.on { opacity: 1; border-color: #38bdf8; background: #0ea5e933; box-shadow: 0 0 8px #38bdf866; }
 
-#dashbar { width: 140px; height: 6px; background: #0008; border: 1px solid #fff4; margin-top: 6px; }
-#dashfill { height: 100%; width: 100%; background: #38bdf8; }
 #relwrap { position: absolute; left: 50%; top: 50%; width: 44px; height: 4px; margin: 18px 0 0 -22px; background: #0008; display: none; }
 #relfill { height: 100%; width: 0; background: #fbbf24; }
 
@@ -132,7 +130,6 @@ canvas { display: block; }
 #tAds { right: 116px; bottom: 94px; width: 54px; height: 54px; }
 #tJump { right: 32px; bottom: 178px; width: 54px; height: 54px; }
 #tCrouch { right: 100px; bottom: 162px; width: 54px; height: 54px; }
-#tDash { right: 164px; bottom: 140px; width: 52px; height: 52px; }
 #tRel { right: 178px; bottom: 76px; width: 52px; height: 52px; }
 #tTop { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
 #tTop button { padding: 6px 12px; font-size: 13px; background: #0f172a99; color: #fff; border: 1px solid #fff4; border-radius: 6px; }
@@ -211,7 +208,6 @@ body.dead-fx #dmg { opacity: 0.45 !important; }
   #msg { font-size: clamp(18px, 4.5vw, 24px); padding: 0 12px; box-sizing: border-box; }
   #stats { bottom: max(6px, env(safe-area-inset-bottom)); font-size: 12px; }
   #hpbar { width: min(160px, 38vw); height: 9px; margin-bottom: 3px; }
-  #dashbar { width: min(105px, 26vw); height: 4px; margin-top: 3px; }
   #wep { bottom: 52px; gap: 3px; max-width: 52vw; font-size: 10px; }
   .wslot { padding: 3px 5px; gap: 3px; }
   .wico { width: 15px; height: 9px; }
@@ -224,7 +220,6 @@ body.dead-fx #dmg { opacity: 0.45 !important; }
   #tJump { right: max(16px, env(safe-area-inset-right)); bottom: 104px; width: 50px; height: 50px; }
   #tCrouch { right: 74px; bottom: 92px; width: 46px; height: 46px; font-size: 10px; }
   #tRel { right: 128px; bottom: 72px; width: 46px; height: 46px; font-size: 10px; }
-  #tDash { right: 150px; bottom: max(16px, env(safe-area-inset-bottom)); width: 46px; height: 46px; font-size: 10px; }
 }
 
 @media (max-width: 680px) {

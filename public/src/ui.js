@@ -965,15 +965,6 @@
     G.updateTouchUi();
   });
 
-  function doDash() {
-    if (G.dashCd > 0) return;
-    const f = (G.keys.KeyW ? 1 : 0) - (G.keys.KeyS ? 1 : 0) - G.joyY;
-    const s = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
-    const df = f || s ? f : 1, ds = f || s ? s : 0, ln = Math.hypot(df, ds) || 1;
-    G.dashV.set((-Math.sin(G.yaw) * df + Math.cos(G.yaw) * ds) / ln * 24, 0, (-Math.cos(G.yaw) * df - Math.sin(G.yaw) * ds) / ln * 24);
-    G.dashT = 0.14; G.dashCd = 2.2; snd.step(null, 0.25);
-  }
-
   addEventListener('beforeunload', e => {
     if (G.playing || (G.net && G.net.active)) { e.preventDefault(); e.returnValue = ''; }
   });
@@ -999,7 +990,6 @@
       if (n === G.slots.length) G.selKnife();
       else if (n < G.slots.length) G.selSlot(n);
     }
-    if (e.code === 'KeyQ') doDash();
     if (e.code === 'KeyI' && !G.knifeOut && G.reloadT <= 0 && !G.ads) G.inspectT = 1.8;
   });
   addEventListener('keyup', e => {
@@ -1098,7 +1088,6 @@
   $('tAds').ontouchcancel = endTouchAds;
   $('tJump').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing && cam.position.y <= groundAt(cam.position, 0.45, cam.position.y - G.eyeH) + G.eyeH + 0.05) G.vy = 7.4; };
   $('tCrouch').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); G.tCrouch = !G.tCrouch; $('tCrouch').classList.toggle('on', G.tCrouch); };
-  $('tDash').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing) doDash(); };
   $('tRel').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing) G.reload(); };
   $('tPause').onclick = e => { e.stopPropagation(); if (!hudEditing) pausePlay(); };
   $('tBoard').onclick = e => {
@@ -1112,7 +1101,7 @@
   if ($('menuFullBtn')) $('menuFullBtn').onclick = toggleFullscreen;
 
   // Customizable Mobile Touch HUD Layout Editor
-  const EDIT_IDS = ['joy', 'tFire', 'tAds', 'tJump', 'tCrouch', 'tDash', 'tRel'];
+  const EDIT_IDS = ['joy', 'tFire', 'tAds', 'tJump', 'tCrouch', 'tRel'];
   let hudLayout = JSON.parse(localStorage.getItem('arena_touch_layout') || '{}');
   let hudEditing = false, selCtrl = null, dragCtrl = null, dragOx = 0, dragOy = 0;
 
@@ -1244,7 +1233,6 @@
     const ws = G.wState[G.wIdx];
     const ammoTxt = G.knifeOut ? 'Combat Knife: ∞' : G.reloadT > 0 ? 'Reloading...' : `${G.WEPS[G.wIdx].name}: ${ws.ammo} / ${G.net.active ? '∞' : ws.res}${G.overT > 0 ? '  ⚡OVERDRIVE' : ''}`;
     if (_hud.ammo !== ammoTxt) { _hud.ammo = ammoTxt; $('ammo').textContent = ammoTxt; }
-    if ($('tDash')) $('tDash').classList.toggle('on', G.dashCd <= 0);
     const relVis = G.reloadT > 0 ? 'block' : 'none';
     if (_hud.relVis !== relVis) { _hud.relVis = relVis; $('relwrap').style.display = relVis; }
     if (G.reloadT > 0) $('relfill').style.width = ((1 - G.reloadT / G.relDur) * 100) + '%';

@@ -15,6 +15,7 @@
   const mCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
   const mOlive = new THREE.MeshStandardMaterial({ color: 0x3f4d36, roughness: 0.6 });
   const mGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  const mScopeGlass = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.05, metalness: 0.85, transparent: true, opacity: 0.42, emissive: 0x0284c7, emissiveIntensity: 0.35 });
   const mGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
   const mSleeve = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
   G.applyCharCosmetics = ch => {
@@ -98,6 +99,8 @@
   sniperBolt.userData.baseZ = 0.02;
   gP(new THREE.CylinderGeometry(0.026, 0.022, 0.24, 10), mDark, 0, 0.085, -0.06, mSniper, Math.PI / 2);
   gP(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 10), mCyan, 0, 0.085, -0.18, mSniper, Math.PI / 2);
+  gP(new THREE.CylinderGeometry(0.02, 0.02, 0.006, 12), mScopeGlass, 0, 0.085, 0.061, mSniper, Math.PI / 2);
+  gP(new THREE.CylinderGeometry(0.024, 0.024, 0.006, 12), mScopeGlass, 0, 0.085, -0.182, mSniper, Math.PI / 2);
   gP(new THREE.BoxGeometry(0.055, 0.15, 0.075), mDark, 0, -0.11, 0.08, mSniper, -0.15);
   gP(new THREE.BoxGeometry(0.05, 0.11, 0.2), mDark, 0, -0.02, 0.24, mSniper);
   addHand(mSniper, 0, -0.11, 0.09, 1, -0.15);
@@ -258,7 +261,8 @@
           if (!on) { node.material = node.userData.baseMat; }
           else {
             const bm = node.userData.baseMat;
-            if (bm === mCyan || bm === mGold || (bm !== mDark && bm !== mSteel && bm !== mWood && bm !== mBlue && bm !== mOlive)) node.material = pal.glow;
+            if (bm === mScopeGlass) node.material = mScopeGlass;
+            else if (bm === mCyan || bm === mGold || (bm !== mDark && bm !== mSteel && bm !== mWood && bm !== mBlue && bm !== mOlive)) node.material = pal.glow;
             else if (bm === mSteel) node.material = pal.accent;
             else if (bm === mWood) node.material = pal.trim;
             else node.material = pal.body;
@@ -603,8 +607,8 @@
       const bMeshes = [];
       for (const b of G.destructibles) if (b && !b.dead && b.m) bMeshes.push(b.m);
       if (bMeshes.length) {
-        rc.set(cam.position, fwd); rc.far = 3.6;
-        const bHits = rc.intersectObjects(bMeshes, false);
+        ray.set(cam.position, fwd); ray.far = 3.6;
+        const bHits = ray.intersectObjects(bMeshes, false);
         if (bHits.length && bHits[0].object.userData && bHits[0].object.userData.destructible) {
           spawnSparks(bHits[0].point, 5);
           G.damageBarricade(bHits[0].object.userData.destructible, 65 * G.dmgMul);

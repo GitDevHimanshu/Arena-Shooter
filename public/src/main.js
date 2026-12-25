@@ -11,7 +11,6 @@
   G.hp = 100; G.score = 0; G.wave = 0;
   G.spawnT = 0; G.waveDelay = 1.5; G.reloadT = 0; G.relDur = 1; G.fireT = 0;
   G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
-  G.dashCd = 0; G.dashT = 0; G.dashV = G.V();
   G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
   G.kick = 0; G.recoilPitch = 0; G.boltKick = 0; G.drawT = 0; G.landDip = 0; G.camRoll = 0; G.inspectT = 0; G.crossBloom = 5; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0;
 
@@ -57,7 +56,7 @@
     flash.position.z = -WEPS[G.wIdx].len - 0.08;
     G.score = 0; G.wave = 0; G.spawnT = 0; G.waveDelay = 1.5; G.myKills = 0; G.myDeaths = 0;
     G.reloadT = 0; G.fireT = 0; G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
-    G.dashCd = 0; G.dashT = 0; G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0; G.jpAir = false;
+    G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0; G.jpAir = false;
     G.ads = false; G.adsV = 0; G.dead = false; G.blitzT = 180; G.pendingSubmit = false; G.recoilPitch = 0; G.ggKills = 0;
     if (G.isGunGame && G.isGunGame() && G.setGunGameTier) G.setGunGameTier(0);
     G.velX = 0; G.velZ = 0;
@@ -257,8 +256,6 @@
       pos.x += (-Math.sin(G.yaw) * f + Math.cos(G.yaw) * s) / len * sp * dt;
       pos.z += (-Math.cos(G.yaw) * f - Math.sin(G.yaw) * s) / len * sp * dt;
 
-      if (G.dashT > 0) { G.dashT -= dt; pos.addScaledVector(G.dashV, dt); }
-      G.dashCd = Math.max(0, G.dashCd - dt);
       G.overT = Math.max(0, G.overT - dt);
       if (G.streakT > 0) { G.streakT -= dt; if (G.streakT <= 0) G.streak = 0; }
 
@@ -311,8 +308,8 @@
         G.camRoll
       );
 
-      // Smooth ADS / Sprint / Dash FOV easing
-      const baseFov = G.cfg.fov + (canSprint ? 4 : 0) + (G.dashT > 0 ? 5 : 0);
+      // Smooth ADS / Sprint FOV easing
+      const baseFov = G.cfg.fov + (canSprint ? 4 : 0);
       const adsFov = Math.min(G.cfg.fov, WEPS[G.wIdx].fov);
       const targetFov = baseFov + (adsFov - baseFov) * G.adsV;
       if (Math.abs(targetFov - cam.fov) > 0.01) {
