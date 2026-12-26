@@ -563,13 +563,13 @@
     const netInf = G.net && G.net.active;
     const slots = G.slots || [0, -1];
     const adHtml = G.airDropWep >= 5 && WEPS[G.airDropWep]
-      ? `<div class="wslot${!G.knifeOut && G.wIdx === G.airDropWep ? ' on' : ''}" style="border-color:#facc15;color:#fde047" data-s="airdrop">${slots.length + 2} ★ ${WEPS[G.airDropWep].name} (1)</div>`
+      ? `<div class="wslot${!G.knifeOut && G.wIdx === G.airDropWep ? ' on' : ''}" style="border-color:#facc15;color:#fde047" data-s="airdrop"><span class="wnum">${slots.length + 2} </span>★<span class="wname"> ${WEPS[G.airDropWep].name}</span><span class="wammo"> (1)</span><span class="wmammo">1</span></div>`
       : '';
     $('wep').innerHTML = slots.map((wIdx, s) => {
-      if (wIdx < 0) return `<div class="wslot" style="opacity:0.4">${s + 1} [Empty]</div>`;
+      if (wIdx < 0) return `<div class="wslot" style="opacity:0.4"><span class="wnum">${s + 1} </span><span class="wname">[Empty]</span><span class="wmammo">—</span></div>`;
       const w = WEPS[wIdx], ws = G.wState[wIdx];
-      return `<div class="wslot${!G.knifeOut && s === G.slotIdx ? ' on' : ''}" data-s="${s}">${s + 1} ${WEP_ICONS[wIdx]}${w.name} (${ws.ammo}/${netInf ? '∞' : ws.res})</div>`;
-    }).join('') + adHtml + `<div class="wslot${G.knifeOut ? ' on' : ''}" data-s="knife">${slots.length + 1} ${WEP_ICONS[5]}Knife</div>`;
+      return `<div class="wslot${!G.knifeOut && s === G.slotIdx ? ' on' : ''}" data-s="${s}"><span class="wnum">${s + 1} </span>${WEP_ICONS[wIdx]}<span class="wname">${w.name} </span><span class="wammo">(${ws.ammo}/${netInf ? '∞' : ws.res})</span><span class="wmammo">${ws.ammo}</span></div>`;
+    }).join('') + adHtml + `<div class="wslot${G.knifeOut ? ' on' : ''}" data-s="knife"><span class="wnum">${slots.length + 1} </span>${WEP_ICONS[5]}<span class="wname">Knife</span></div>`;
     $('wep').querySelectorAll('.wslot[data-s]').forEach(el => {
       const pick = e => {
         e.stopPropagation();
@@ -578,8 +578,19 @@
         else if (el.dataset.s === 'airdrop') G.selAirDrop();
         else G.selSlot(+el.dataset.s);
       };
+      let sx = 0, sy = 0;
       el.onclick = pick;
-      el.ontouchstart = e => { e.preventDefault(); pick(e); };
+      el.ontouchstart = e => {
+        const t = e.changedTouches[0];
+        if (t) { sx = t.clientX; sy = t.clientY; }
+      };
+      el.ontouchend = e => {
+        const t = e.changedTouches[0];
+        if (t && Math.hypot(t.clientX - sx, t.clientY - sy) < 12) {
+          e.preventDefault();
+          pick(e);
+        }
+      };
     });
   };
 
