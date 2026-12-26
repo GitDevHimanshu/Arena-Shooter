@@ -946,8 +946,8 @@
     if (shopOpen && G.playing) { shopOpen = false; shopEl.style.display = 'none'; }
     if (setOpen && G.playing) { setOpen = false; setEl.style.display = 'none'; }
     const endOpen = $('ffaEnd').style.display === 'flex';
-    menu.style.display = (G.playing || shopOpen || setOpen || endOpen) ? 'none' : 'flex';
-    G.resumeAudio(G.playing);
+    menu.style.display = (G.playing || G.soloDeathAnim || shopOpen || setOpen || endOpen) ? 'none' : 'flex';
+    G.resumeAudio(G.playing || G.soloDeathAnim);
     if (!G.playing && !G.dead && !shopOpen && !setOpen) {
       $('title').textContent = 'PAUSED';
       $('sub').textContent = 'Game paused.';

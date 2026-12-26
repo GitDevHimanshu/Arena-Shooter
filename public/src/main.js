@@ -245,14 +245,14 @@
 
     if (G.soloDeathAnim) {
       G.soloDeathT += dt;
-      const p = Math.min(1, G.soloDeathT / 0.78);
+      const p = Math.min(1, G.soloDeathT / 0.95);
       const ease = 1 - Math.pow(1 - p, 3);
       cam.position.y = G.deathBaseY + (G.deathFloorY - G.deathBaseY) * ease;
       cam.rotation.set(G.pitch + 0.28 * ease, G.yaw, G.deathRoll * ease);
       G.updateEnemies(dt * 0.35, now);
       G.updateProjectiles(dt * 0.35);
       G.updateFX(dt * 0.35);
-      if (G.soloDeathT >= 1.55) {
+      if (G.soloDeathT >= 3.0) {
         G.showSoloDeathMenu(false);
       }
     } else if (G.playing && G.dead && G.net.active) {
