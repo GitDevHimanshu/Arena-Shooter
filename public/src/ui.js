@@ -916,7 +916,11 @@
     if ($('quitBtn')) $('quitBtn').style.display = 'none';
     menu.classList.remove('paused');
     menu.style.display = 'flex';
-    $('subStatus').textContent = reason || 'Match was ended';
+    const st = $('subStatus');
+    st.textContent = `⚠ ${reason || 'Host left the match — Match ended'}`;
+    st.style.cssText = 'background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#fecaca;padding:6px 10px;border-radius:6px;font-weight:700;margin:6px 0';
+    clearTimeout(st._t);
+    st._t = setTimeout(() => { st.style.cssText = ''; st.textContent = ''; }, 6000);
     G.updateTouchUi();
   };
   G.net.onMatchEnd = (reason, standings, teamScores) => {

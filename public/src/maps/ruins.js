@@ -221,9 +221,9 @@
         box(x, z, w, h, d, mossStone, 2, 0xb5b0a8, 0, 0.95);
       });
 
-      // Outer flank broken stone walls (breaking long perimeter sightlines, >=6m bot clearance)
-      [[-50, -20, 2.2, 2.6, 9], [50, 20, 2.2, 2.6, 9], [-50, 20, 2.2, 2.6, 9], [50, -20, 2.2, 2.6, 9],
-      [-20, -48, 9, 2.6, 2.2], [20, 48, 9, 2.6, 2.2], [-20, 48, 9, 2.6, 2.2], [20, -48, 9, 2.6, 2.2]].forEach(([x, z, w, h, d]) => {
+      // Outer flank broken stone walls (breaking long perimeter sightlines, too tall to perch on from crates)
+      [[-50, -20, 2.2, 4.8, 9], [50, 20, 2.2, 4.8, 9], [-50, 20, 2.2, 4.8, 9], [50, -20, 2.2, 4.8, 9],
+      [-20, -48, 9, 4.8, 2.2], [20, 48, 9, 4.8, 2.2], [-20, 48, 9, 4.8, 2.2], [20, -48, 9, 4.8, 2.2]].forEach(([x, z, w, h, d]) => {
         box(x, z, w, h, d, mossStone, 2.5, 0x9ca3af, 0, 0.95);
       });
 

@@ -501,7 +501,7 @@
         const cur = net.dcs.get(peerId);
         if (cur === dc) {
           removeRemote(peerId);
-          if (!net.isHost && net.active) closeRoomAndExit('Match was ended');
+          if (!net.isHost && net.active) closeRoomAndExit('Disconnected from Host — Match ended');
         }
       };
     };
@@ -534,7 +534,7 @@
     };
     ws.onclose = () => {
       if (ws._hb) clearInterval(ws._hb);
-      if (!net.isHost && net.active) closeRoomAndExit('Match was ended');
+      if (!net.isHost && net.active) closeRoomAndExit('Disconnected from Host — Match ended');
     };
     ws.onerror = () => { if (net.onStatus) net.onStatus('Cannot connect to LAN server.'); };
     ws.onmessage = async e => {
@@ -566,7 +566,8 @@
       } else if (msg.type === 'peer-left') {
         removeRemote(msg.id);
       } else if (msg.type === 'host-left') {
-        closeRoomAndExit('Match was ended');
+        try { sessionStorage.removeItem('arena_last_room'); } catch { }
+        closeRoomAndExit('Host left the match — Match ended');
       } else if (msg.type === 'relay') {
         handleData(msg.from, msg.data);
       } else if (msg.type === 'sig') {
