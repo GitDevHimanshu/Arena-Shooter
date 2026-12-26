@@ -323,6 +323,8 @@
     mapGroup.remove(bd.m);
     const si = solids.indexOf(bd.m); if (si >= 0) solids.splice(si, 1);
     const ci = cols.indexOf(bd.col); if (ci >= 0) cols.splice(ci, 1);
+    bd.col.h = -999;
+    if (G.buildColGrid) G.buildColGrid();
     G.rebuildTargets();
   };
 
