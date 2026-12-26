@@ -236,6 +236,15 @@
         applyDamage(msg.targetId, fromId, msg.dmg, msg.hs, msg.w);
         return;
       }
+      if (msg.t === 'adp') {
+        if (G.airDrop) {
+          const w = G.airDrop.wIdx;
+          if (G.clearAirDrop) G.clearAirDrop();
+          sendDc(net.dcs.get(fromId), { t: 'adg', w });
+          broadcastDc({ t: 'adp' });
+        }
+        return;
+      }
     } else {
       if (msg.t === 'opts') {
         net.opts = msg.opts;
@@ -329,6 +338,18 @@
         snd.kill(true);
         return;
       }
+      if (msg.t === 'ad') {
+        if (G.spawnAirDrop) G.spawnAirDrop(msg.x, msg.z, msg.w);
+        return;
+      }
+      if (msg.t === 'adp') {
+        if (G.clearAirDrop) G.clearAirDrop();
+        return;
+      }
+      if (msg.t === 'adg') {
+        if (G.grantAirDropWep) G.grantAirDropWep(msg.w);
+        return;
+      }
       if (msg.t === 'kf') {
         if (G.addKillFeed) G.addKillFeed(msg.a, msg.w, msg.v, msg.hs, msg.sk);
         if (msg.aId === net.id) {
@@ -358,7 +379,7 @@
         attacker.kills++;
         if (net.opts.teamMode === 'tdm') net.teamScores[attacker.team || 'red']++;
       }
-      const wepName = (wIdx === 5) ? 'Knife' : (G.WEPS[wIdx || 0] || G.WEPS[0]).name;
+      const wepName = (wIdx === -1) ? 'Knife' : (G.WEPS[wIdx || 0] || G.WEPS[0]).name;
       const sk = (attacker && attacker.wepSkins && attacker.wepSkins[wepName] && G.WEP_SKINS && G.WEP_SKINS[wepName]) ? G.WEP_SKINS[wepName].name : '';
       const kf = { t: 'kf', a: attacker ? attacker.name : '?', w: wepName, v: target.name, hs: !!hs, sk, aId: attacker ? attacker.id : '', vId: target.id };
       if (G.addKillFeed) G.addKillFeed(kf.a, kf.w, kf.v, kf.hs, kf.sk);
@@ -558,6 +579,7 @@
     net.opts.map = net.opts.map || G.map || 'ruins';
     if (G.map !== net.opts.map && G.loadMap) G.loadMap(net.opts.map);
     net.active = true;
+    net.airDropT = 30;
     net.savedStats.clear();
     net.teamScores = { red: 0, blue: 0 };
     net.matchT = net.opts.timeLimit > 0 ? net.opts.timeLimit : 0;
@@ -581,6 +603,16 @@
     for (const pc of net.pcs.values()) pc.close();
     net.pcs.clear(); net.dcs.clear(); net.roster.clear();
     if (net.ws) { net.ws.close(); net.ws = null; }
+  };
+
+  net.claimAirDrop = wIdx => {
+    if (!net.active) return;
+    if (net.isHost) {
+      if (G.grantAirDropWep) G.grantAirDropWep(wIdx);
+      broadcastDc({ t: 'adp' });
+    } else {
+      sendDc(net.dcs.values().next().value, { t: 'adp', w: wIdx });
+    }
   };
 
   net.sendHit = (targetId, dmg, hs, wIdx) => {
@@ -696,11 +728,21 @@
         net.matchT = Math.max(0, net.matchT - 0.05);
         if (net.matchT <= 0) { endMatch('Time Limit Reached'); return; }
       }
+      if (net.opts.teamMode !== 'gun' && !G.airDrop) {
+        net.airDropT = (net.airDropT || 30) - 0.05;
+        if (net.airDropT <= 0) {
+          net.airDropT = 65;
+          const spots = { ruins: [[0, 0], [-14, 0], [14, 0]], shoothouse: [[0, 0], [-11, 0], [11, 0]], cargo: [[0, 0], [0, -14], [0, 14]] }[G.map] || [[0, 0]];
+          const sp = spots[Math.floor(Math.random() * spots.length)];
+          if (G.spawnAirDrop) G.spawnAirDrop(sp[0], sp[1], 5);
+          broadcastDc({ t: 'ad', x: sp[0], z: sp[1], w: 5 });
+        }
+      }
       const me = net.roster.get(net.id);
       if (me) {
         const ch = G.charCfg || {};
         me.x = +p.x.toFixed(2); me.y = +p.y.toFixed(2); me.z = +p.z.toFixed(2);
-        me.yaw = +G.yaw.toFixed(3); me.crouch = !!crouch; me.wIdx = G.knifeOut ? 5 : G.wIdx; me.st = strafe; me.sp = sprint;
+        me.yaw = +G.yaw.toFixed(3); me.crouch = !!crouch; me.wIdx = G.knifeOut ? -1 : G.wIdx; me.st = strafe; me.sp = sprint;
         if (ch.suit) me.col = ch.suit;
         if (ch.visor) me.visor = ch.visor;
         if (ch.gear) me.gear = ch.gear;
@@ -744,7 +786,7 @@
       const ch = G.charCfg || {};
       sendDc(net.dcs.values().next().value, {
         t: 'u', x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
-        y_: +G.yaw.toFixed(3), c: crouch ? 1 : 0, w: G.knifeOut ? 5 : G.wIdx, st: strafe, sp: sprint ? 1 : 0, pg: net.myPing,
+        y_: +G.yaw.toFixed(3), c: crouch ? 1 : 0, w: G.knifeOut ? -1 : G.wIdx, st: strafe, sp: sprint ? 1 : 0, pg: net.myPing,
         col: ch.suit, vis: ch.visor, gr: ch.gear, ws: G.equippedWepSkins || {}
       });
     }

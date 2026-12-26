@@ -635,7 +635,10 @@
     const w4 = mkW(); P(new THREE.CylinderGeometry(0.085, 0.085, 0.72, 10), wMatOlive, 0, 0.04, 0.1, w4).rotation.x = Math.PI / 2; P(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10), wMatGold, 0, 0.04, 0.36, w4).rotation.x = Math.PI / 2;
     const w5 = mkW(); P(new THREE.BoxGeometry(0.04, 0.1, 0.05), dark, 0, 0, 0, w5); P(new THREE.BoxGeometry(0.02, 0.04, 0.24), wMatSteel, 0, 0.02, 0.14, w5);
     const wepModels = [w0, w1, w2, w3, w4, w5];
-    const setWep = idx => { wepModels.forEach((w, i) => { w.visible = i === (idx ?? 1); }); };
+    const setWep = idx => {
+      const mIdx = idx === -1 ? 5 : (idx > 4 ? 4 : (idx ?? 1));
+      wepModels.forEach((w, i) => { w.visible = i === mIdx; });
+    };
     setWep(1);
     return { g, body, torso, head, legL, legR, armL, armR, setWep, parts: [torso, head, legL.mesh, legR.mesh, armL.mesh, armR.mesh] };
   };
@@ -720,6 +723,63 @@
     m.position.set(p.x, 0.6, p.z);
     scene.add(m);
     PK.push({ m, d, t: 0 });
+  };
+
+  const adCrateMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.45, metalness: 0.35 });
+  const adGoldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  const adBeamMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.28, depthWrite: false });
+  const adChuteMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85, side: THREE.DoubleSide });
+  G.airDrop = null;
+
+  G.clearAirDrop = () => {
+    if (G.airDrop && G.airDrop.g) scene.remove(G.airDrop.g);
+    G.airDrop = null;
+  };
+
+  G.spawnAirDrop = (x, z, wIdx) => {
+    G.clearAirDrop();
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.0, 1.15), adCrateMat);
+    const band1 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.14, 1.2), adGoldMat);
+    const band2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.05, 1.2), adGoldMat);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 28, 10), adBeamMat);
+    beam.position.y = 14;
+    const chute = new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), adChuteMat);
+    chute.position.y = 2.6;
+    g.add(body, band1, band2, beam, chute);
+    const targetY = G.groundAt({ x, z }, 0.65, 12) + 0.55;
+    g.position.set(x, 24, z);
+    scene.add(g);
+    G.airDrop = { g, beam, chute, x, z, y: 24, targetY, wIdx, landed: false, t: 0 };
+    if (G.say) G.say('⚠ SUPPLY DROP INCOMING!', 2.6);
+  };
+
+  G.updateAirDrop = (dt, pos, onPickup) => {
+    const ad = G.airDrop;
+    if (!ad) return;
+    ad.t += dt;
+    if (ad.t >= 30) {
+      G.clearAirDrop();
+      return;
+    }
+    if (!ad.landed) {
+      ad.y -= 8.5 * dt;
+      if (ad.y <= ad.targetY) {
+        ad.y = ad.targetY;
+        ad.landed = true;
+        ad.chute.visible = false;
+      }
+      ad.g.position.y = ad.y;
+    } else {
+      ad.g.rotation.y += dt * 0.9;
+      ad.g.visible = ad.t < 26 || Math.floor(ad.t * 8) % 2 === 0;
+      ad.beam.material.opacity = 0.2 + Math.sin(ad.t * 6) * 0.1;
+      if (pos && Math.hypot(pos.x - ad.x, pos.z - ad.z) < 2.1 && Math.abs((pos.y - G.eyeH) - ad.y) < 2.2) {
+        const wIdx = ad.wIdx;
+        G.clearAirDrop();
+        if (onPickup) onPickup(wIdx);
+      }
+    }
   };
 
   const mapThumbs = {};
@@ -814,6 +874,7 @@
     destructibles.length = 0;
     banners.length = 0;
     shootLights.length = 0;
+    G.clearAirDrop();
     const isDay = cfg.env === 'day' || cfg.sky === 'day';
     scene.environment = isDay ? skyEnvDay : skyEnvSunset;
     const sky = new THREE.Mesh(skyGeo, isDay ? skyMatDay : skyMatSunset);

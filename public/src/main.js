@@ -1,6 +1,7 @@
 (() => {
   const G = window.Game;
-  const { $, R, clamp, scene, cam, ren, gun, flash, muzzle, boomLight, JP, PK, WEPS, groundAt, resolve, snd } = G;
+  const { $, R, clamp, scene, cam, ren, gun, flash, muzzle, boomLight, JP, PK, WEPS, groundAt, resolve, snd, tC } = G;
+  const wepCtrl = (G.wepCtrl = new G.WeaponController(gun));
 
   G.playing = false;
   G.musicOn = true;
@@ -60,8 +61,10 @@
     G.reloadT = 0; G.fireT = 0; G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
     G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0; G.jpAir = false;
     G.ads = false; G.adsV = 0; G.dead = false; G.blitzT = 180; G.pendingSubmit = false; G.recoilPitch = 0; G.ggKills = 0;
+    G.airDropWep = -1; G.airDropT = 32;
     if (G.isGunGame && G.isGunGame() && G.setGunGameTier) G.setGunGameTier(0);
     G.velX = 0; G.velZ = 0;
+    wepCtrl.resetWeaponPosition();
     G.spawnProt = !!keepNet; G.killerId = null; G.killerName = ''; G.respawnLeft = 0; G.deathT = 0;
     gun.visible = true;
     $('cross').style.display = 'block';
@@ -255,8 +258,10 @@
       const canSprint = !!((G.keys.ShiftLeft || joySprint) && mv > 0.1 && !crouch && !G.ads);
       const wSpd = G.knifeOut ? 0.94 : ((WEPS[G.wIdx] && WEPS[G.wIdx].spd) || 0.85);
       const sp = (crouch ? 3.8 : (canSprint ? 10 : 6.5)) * G.spdMul * wSpd;
-      pos.x += (-Math.sin(G.yaw) * f + Math.cos(G.yaw) * s) / len * sp * dt;
-      pos.z += (-Math.cos(G.yaw) * f - Math.sin(G.yaw) * s) / len * sp * dt;
+      G.velX = mv > 0.05 ? ((-Math.sin(G.yaw) * f + Math.cos(G.yaw) * s) / len * sp) : 0;
+      G.velZ = mv > 0.05 ? ((-Math.cos(G.yaw) * f - Math.sin(G.yaw) * s) / len * sp) : 0;
+      pos.x += G.velX * dt;
+      pos.z += G.velZ * dt;
 
       G.overT = Math.max(0, G.overT - dt);
       if (G.streakT > 0) { G.streakT -= dt; if (G.streakT <= 0) G.streak = 0; }
@@ -437,7 +442,7 @@
             if (G.wave > 0) {
               if (G.diff !== 'hard') G.hp = Math.min(G.maxHp, G.hp + (G.mode === 'boss' ? 50 : 25));
               G.slots.forEach(j => { if (j >= 0) G.wState[j].res += Math.max(1, Math.ceil(WEPS[j].mag * 0.35)); });
-              if (G.wave < WEPS.length && !G.slots.includes(G.wave) && G.spawnWepCrate) {
+              if (G.wave < 5 && !G.slots.includes(G.wave) && G.spawnWepCrate) {
                 G.spawnWepCrate(0, 14, G.wave);
                 G.say(`${WEPS[G.wave].name} Crate spawned at Temple!`, 2.2);
               }
@@ -446,6 +451,21 @@
           }
         }
         G.updateEnemies(dt, now);
+        if (!G.airDrop && G.airDropWep < 5) {
+          G.airDropT -= dt;
+          if (G.airDropT <= 0) {
+            G.airDropT = 65;
+            const spots = { ruins: [[0, 0], [-14, 0], [14, 0]], shoothouse: [[0, 0], [-11, 0], [11, 0]], cargo: [[0, 0], [0, -14], [0, 14]] }[G.map] || [[0, 0]];
+            const sp = spots[Math.floor(Math.random() * spots.length)];
+            if (G.spawnAirDrop) G.spawnAirDrop(sp[0], sp[1], 5);
+          }
+        }
+      }
+      if (G.updateAirDrop && G.playing && !G.dead) {
+        G.updateAirDrop(dt, pos, wIdx => {
+          if (G.net && G.net.active && G.net.claimAirDrop) G.net.claimAirDrop(wIdx);
+          else if (G.grantAirDropWep) G.grantAirDropWep(wIdx);
+        });
       }
       G.updateProjectiles(dt);
       G.updateFX(dt);
@@ -457,91 +477,17 @@
       G.recoilPitch -= rec;
       G.pitch = Math.max(-1.5, Math.min(1.5, G.pitch - rec));
     } else G.recoilPitch = 0;
-    const dYaw = G.yaw - G.prevYaw, dPitch = G.pitch - G.prevPitch;
-    G.prevYaw = G.yaw; G.prevPitch = G.pitch;
-    G.swayX += (Math.max(-0.04, Math.min(0.04, dYaw * 0.45)) - G.swayX) * Math.min(1, dt * 10);
-    G.swayY += (Math.max(-0.04, Math.min(0.04, dPitch * 0.45)) - G.swayY) * Math.min(1, dt * 10);
 
     const moving = G.keys.KeyW || G.keys.KeyS || G.keys.KeyA || G.keys.KeyD || G.joyX || G.joyY;
-    const strafe = (G.keys.KeyD ? 1 : 0) - (G.keys.KeyA ? 1 : 0) + G.joyX;
     const sprinting = G.playing && G.sprinting && moving && !G.ads && G.reloadT <= 0 && G.fireT <= 0;
-    let targetTilt = (G.playing && !G.ads) ? -strafe * 0.065 : 0;
-    let targetRotX = G.kick * 0.12 + (sprinting ? -0.22 : 0);
-    let targetRotY = 0;
-    let relBumpY = 0, relKickZ = 0, insOffX = 0, drawOffY = 0;
-    G.boltKick = Math.max(0, G.boltKick - dt * 14);
-    if (G.drawT > 0) {
-      G.drawT = Math.max(0, G.drawT - dt);
-      const d = (G.drawT / 0.24);
-      const e = d * d;
-      drawOffY = -0.14 * e;
-      targetRotX -= 0.45 * e;
-      targetTilt += 0.25 * e;
-    }
-    if (G.ads || G.reloadT > 0 || G.knifeOut) G.inspectT = 0;
-    if (G.inspectT > 0) {
-      G.inspectT = Math.max(0, G.inspectT - dt);
-      const ins = Math.sin((G.inspectT / 1.8) * Math.PI);
-      targetRotX = 0.16 * ins;
-      targetRotY = 0.65 * ins;
-      targetTilt = -0.58 * ins;
-      insOffX = -0.07 * ins;
-    }
-
-    if (G.knifeSwingT > 0) {
-      G.knifeSwingT = Math.max(0, G.knifeSwingT - dt);
-      const ks = Math.sin((G.knifeSwingT / 0.32) * Math.PI);
-      targetRotX = -0.55 * ks;
-      targetTilt = 0.75 * ks;
-      relKickZ = -0.1 * ks;
-      if (G.knifeSwingT <= 0 && !G.knifeOut && G.knifeModel) {
-        G.knifeModel.visible = false;
-        G.wepModels[G.wIdx].visible = true;
-      }
-    } else if (G.reloadT > 0 && G.relDur > 0) {
-      const p = 1 - G.reloadT / G.relDur;
-      const wp = G.wepParts && G.wepParts[G.wIdx];
-      if (p < 0.3) {
-        const s = p / 0.3;
-        targetRotX = -0.35 * s;
-        targetTilt = 0.38 * s;
-        if (wp && wp.mag) { wp.mag.position.y = wp.mag.userData.baseY - 0.22 * s; wp.mag.visible = s < 0.9; }
-        if (wp && wp.hinge) wp.hinge.rotation.x = 0.55 * s;
-      } else if (p < 0.72) {
-        const s = (p - 0.3) / 0.42;
-        targetRotX = -0.35 + (s > 0.75 ? 0.08 * Math.sin((s - 0.75) * 4 * Math.PI) : 0);
-        targetTilt = 0.38;
-        relBumpY = s > 0.75 ? 0.025 * Math.sin((s - 0.75) * 4 * Math.PI) : 0;
-        if (wp && wp.mag) { wp.mag.visible = s > 0.25; wp.mag.position.y = wp.mag.userData.baseY - 0.22 * (1 - Math.min(1, s * 1.15)); }
-        if (wp && wp.hinge) wp.hinge.rotation.x = 0.55 * (1 - s);
-      } else {
-        const s = (p - 0.72) / 0.28;
-        targetRotX = -0.35 * (1 - s);
-        targetTilt = 0.38 * (1 - s);
-        const rack = Math.sin(Math.min(1, s * 1.3) * Math.PI);
-        relKickZ = 0.03 * rack;
-        if (wp && wp.mag) { wp.mag.position.y = wp.mag.userData.baseY; wp.mag.visible = true; }
-        if (wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ + 0.06 * rack;
-        if (wp && wp.hinge) wp.hinge.rotation.x = 0;
-      }
-    } else {
-      const wp = G.wepParts && G.wepParts[G.wIdx];
-      if (wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ + G.boltKick * 0.055;
-    }
-
     const adsV = G.adsV || 0;
-    const br = 0.0032 - adsV * 0.002;
-    const brX = Math.cos(now * 0.0011) * br * 0.7, brY = Math.sin(now * 0.0022) * br;
-    const targetGunX = (0.25 + insOffX) * (1 - adsV) + brX - G.swayX * (0.4 - adsV * 0.2);
-    const targetGunY = ((sprinting ? -0.25 : -0.22) * (1 - adsV) + (-0.18) * adsV) - G.landDip + brY + relBumpY + drawOffY + Math.sin(now / (sprinting ? 140 : 200)) * (moving ? (sprinting ? 0.013 : 0.008 * (1 - adsV * 0.7)) : 0);
-    const targetGunZ = -0.45 - 0.04 * adsV + G.kick * 0.09 + relKickZ;
-    const gunLerp = 1 - Math.exp(-16 * dt);
-    gun.position.x += (targetGunX - gun.position.x) * gunLerp;
-    gun.position.y += (targetGunY - gun.position.y) * gunLerp;
-    gun.position.z += (targetGunZ - gun.position.z) * gunLerp;
-    gun.rotation.x += (targetRotX - G.swayY - gun.rotation.x) * Math.min(1, dt * 16);
-    gun.rotation.y += (targetRotY - G.swayX - gun.rotation.y) * Math.min(1, dt * 14);
-    gun.rotation.z += (targetTilt - gun.rotation.z) * Math.min(1, dt * 12);
+    wepCtrl.update(
+      dt,
+      tC.set(G.playing ? G.velX : 0, G.playing ? G.vy : 0, G.playing ? G.velZ : 0),
+      sprinting,
+      !G.airborne,
+      now
+    );
     const scoped = G.playing && !G.dead && !G.knifeOut && adsV > 0.72 && WEPS[G.wIdx].scope && G.reloadT <= 0;
     gun.visible = G.playing && !G.dead && !scoped;
     if ($('scopeOverlay')) {

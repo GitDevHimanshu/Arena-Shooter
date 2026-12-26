@@ -99,7 +99,7 @@
     if (shad) { shad.position.y = 0.03; g.add(shad); }
 
     const df = G.DIFFS[G.diff];
-    const hp = d.hp * df.hp * (1 + G.wave * (type === 'boss' ? 0.1 : 0.12));
+    const hp = d.hp * df.hp * (G.map === 'cargo' ? 0.85 : 1) * (1 + G.wave * (type === 'boss' ? 0.1 : 0.12));
     const e = {
       type, d, g, hp, max: hp, torso, head, legL, legR, armL, armR, m, mh, shad, flash,
       parts: [torso, head, legL.mesh, legR.mesh, armL.mesh, armR.mesh],
@@ -140,7 +140,7 @@
     m.position.set(o.x, o.y + e.d.s * 1.6, o.z);
     scene.add(m);
     const baseDmg = e.d.dmg || Math.round((e.d.melee || 14) * 1.15);
-    PR.push({ m, v, g: gren, dmg: baseDmg * G.DIFFS[G.diff].dmg * (1 + G.wave * 0.04) * (gren && e.type === 'boss' ? 1.2 : 1), t: 0 });
+    PR.push({ m, v, g: gren, dmg: baseDmg * G.DIFFS[G.diff].dmg * (G.map === 'cargo' ? 0.85 : 1) * (1 + G.wave * 0.04) * (gren && e.type === 'boss' ? 1.2 : 1), t: 0 });
   }
   function shot(e, x, y, z) {
     const sp = (G.DIFFS[G.diff] && G.DIFFS[G.diff].acc) || 0.03;
@@ -327,7 +327,7 @@
         else if (dist < lo) { mx = -nx; mz = -nz; }
         else { e.sT -= dt; if (e.sT <= 0) { e.sT = R(1, 2.5); e.strafe *= -1; } mx = -nz * e.strafe; mz = nx * e.strafe; }
         aim = e.los && dist < hi + 8;
-        if (aim && e.atk <= 0) { e.atk = d.cd * ((G.DIFFS[G.diff] && G.DIFFS[G.diff].cd) || 1) * R(0.8, 1.2); attack(e); }
+        if (aim && e.atk <= 0) { e.atk = d.cd * ((G.DIFFS[G.diff] && G.DIFFS[G.diff].cd) || 1) * (G.map === 'cargo' ? 1.12 : 1) * R(0.8, 1.2); attack(e); }
       } else if (dist > 1.1 * d.s) { mx = snx; mz = snz; }
 
       e.lobCd = Math.max(0, (e.lobCd || 0) - dt);
@@ -344,7 +344,7 @@
       }
       e.hopCd = Math.max(0, (e.hopCd || 0) - dt);
       if (d.melee && dist < 1.1 * d.s + (d.rng ? 2.4 : 1.7) && Math.abs((pos.y - G.eyeH) - gp.y) < 2.2 && e.mT <= 0) {
-        e.mT = 0.9; e.swing = 0.3; G.hurt(d.melee * G.DIFFS[G.diff].dmg * (1 + G.wave * 0.03), gp);
+        e.mT = 0.9; e.swing = 0.3; G.hurt(d.melee * G.DIFFS[G.diff].dmg * (G.map === 'cargo' ? 0.85 : 1) * (1 + G.wave * 0.03), gp);
       } else if (d.melee && e.mT <= 0 && !e.airborne && G.destructibles && G.destructibles.length && G.damageBarricade) {
         for (let b = 0; b < G.destructibles.length; b++) {
           const bd = G.destructibles[b];
@@ -358,7 +358,7 @@
           }
         }
       }
-      const mvE = mx || mz ? 1 : 0, spd = d.sp * G.DIFFS[G.diff].spd * (1 + Math.min(G.wave, 10) * 0.04);
+      const mvE = mx || mz ? 1 : 0, spd = d.sp * G.DIFFS[G.diff].spd * (G.map === 'cargo' ? 0.92 : 1) * (1 + Math.min(G.wave, 10) * 0.04);
       if (e.detourT > 0) {
         e.detourT -= dt;
         mx = -nz * e.strafe; mz = nx * e.strafe;
@@ -499,7 +499,77 @@
     }
   };
 
+  const orbGeo = new THREE.CylinderGeometry(1, 1, 40, 14);
+  const orbRingGeo = new THREE.RingGeometry(0.88, 1.0, 28);
+  const orbShockGeo = new THREE.RingGeometry(0.75, 1.0, 28);
+  const ORB = [];
+  G.callOrbitalStrike = (pt, ally = true) => {
+    const g = new THREE.Group();
+    g.position.copy(pt);
+    const beam = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.7, depthWrite: false }));
+    beam.position.y = 20; beam.scale.set(0.08, 1, 0.08);
+    const core = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }));
+    core.position.y = 20; core.visible = false;
+    const ring = new THREE.Mesh(orbRingGeo, new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; ring.scale.setScalar(7.5);
+    const shock = new THREE.Mesh(orbShockGeo, new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    shock.rotation.x = -Math.PI / 2; shock.position.y = 0.12; shock.visible = false;
+    g.add(beam, core, ring, shock);
+    scene.add(g);
+    ORB.push({ g, beam, core, ring, shock, pt: pt.clone(), ally, t: 0, mainDone: false, afterDone: false });
+    if (snd.orbitalLock) snd.orbitalLock(pt);
+    else if (snd.jumpPad) snd.jumpPad(pt);
+  };
+
   G.updateFX = dt => {
+    for (let i = ORB.length - 1; i >= 0; i--) {
+      const o = ORB[i];
+      o.t += dt;
+      if (!o.mainDone) {
+        const p = Math.min(1, o.t / 0.85);
+        o.beam.scale.set(0.08 + Math.sin(o.t * 36) * 0.025, 1, 0.08 + Math.sin(o.t * 36) * 0.025);
+        o.beam.material.opacity = 0.55 + Math.sin(o.t * 30) * 0.25;
+        o.ring.scale.setScalar(7.5 * (1.15 - p * 0.55));
+        o.ring.rotation.z += dt * (4 + p * 8);
+        if (o.t >= 0.85) {
+          o.mainDone = true;
+          o.ring.visible = false;
+          o.core.visible = true;
+          o.shock.visible = true;
+          if (snd.orbitalImpact) snd.orbitalImpact(o.pt);
+          G.boom(o.pt, o.ally ? 340 * G.dmgMul : 0, 7.5, o.ally, o.ally);
+          if (o.pt.distanceTo(cam.position) < 32) G.shake = Math.min(1, (G.shake || 0) + 0.45);
+          for (let k = 0; k < E.length; k++) {
+            const e = E[k], ep = e.g.position;
+            const kx = ep.x - o.pt.x, kz = ep.z - o.pt.z, kd = Math.hypot(kx, kz);
+            if (kd > 0 && kd < 10) {
+              const push = (1 - kd / 10) * 3.8;
+              ep.x += (kx / kd) * push; ep.z += (kz / kd) * push;
+              resolve(ep, 0.45 * e.d.s, e.gy || 0);
+            }
+          }
+        }
+      } else {
+        const post = o.t - 0.85;
+        const fade = Math.max(0, 1 - post / 0.5);
+        o.beam.scale.set(2.2 * (1 - post * 0.7), 1, 2.2 * (1 - post * 0.7));
+        o.beam.material.opacity = 0.75 * fade;
+        o.core.scale.set(0.95 * fade, 1, 0.95 * fade);
+        o.core.material.opacity = 0.95 * fade;
+        o.shock.scale.setScalar(0.8 + post * 22);
+        o.shock.material.opacity = 0.9 * fade;
+        if (!o.afterDone && o.t >= 1.2) {
+          o.afterDone = true;
+          G.boom(o.pt, o.ally ? 140 * G.dmgMul : 0, 5.5, o.ally, o.ally);
+        }
+        if (post >= 0.5) {
+          scene.remove(o.g);
+          o.beam.material.dispose(); o.core.material.dispose();
+          o.ring.material.dispose(); o.shock.material.dispose();
+          ORB.splice(i, 1);
+        }
+      }
+    }
     for (let i = FX.length - 1; i >= 0; i--) {
       const f = FX[i];
       f.t += dt;

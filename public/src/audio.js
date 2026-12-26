@@ -50,25 +50,47 @@
   function sched() {
     if (amb) amb.gain.setTargetAtTime(G.playing ? 1 : 0, ac.currentTime, 0.15);
     if (!ac || !G.playing || !G.musicOn || ac.state !== 'running') return;
+    if (mus && mus.gain.value <= 0.001) return;
     const wave = G.wave || 0;
-    const bpm = (G.net && G.net.active) || (wave && wave % 5 === 0) ? 124 : 114;
+    const mapId = G.map || curAmb || 'ruins';
+    const boost = ((G.net && G.net.active) || (wave && wave % 5 === 0)) ? 6 : 0;
+    const bpm = (mapId === 'shoothouse' ? 124 : mapId === 'cargo' ? 112 : 96) + boost;
     const sd = 60 / bpm / 4;
     if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
     while (nextT < ac.currentTime + 0.25) {
       const s = mstep % 16, bar = (mstep >> 4) % 4, r = ROOTS[bar], o = { t: nextT, out: mus };
-      // Tight kick + crisp snare + driving hi-hat groove
-      if (s === 0 || s === 6 || s === 10) tone(105, 0.16, { ...o, type: 'sine', v: 0.48, sl: -75 });
-      if (s === 4 || s === 12) noise(0.11, { ...o, v: 0.2, f: 2100, hp: 1 });
-      if (s % 2 === 1) noise(0.035, { ...o, v: s % 4 === 2 ? 0.08 : 0.05, f: 6500, hp: 1 });
-      // Rolling octave bassline
-      const bassMul = (s === 3 || s === 11 || s === 15) ? 2 : 1;
-      if (s % 2 === 0 || s === 11 || s === 15) {
-        tone(r * bassMul, sd * 1.4, { ...o, type: 'sawtooth', v: 0.16, lp: 420 });
-      }
-      // Atmospheric minor-7th synth arp
-      const arp = [1, 1.189, 1.498, 1.782, 1.498, 1.189, 2, 1.498];
-      if (s % 2 === 0) {
-        tone(r * 4 * arp[(s >> 1) & 7], sd * 1.7, { ...o, type: 'triangle', v: 0.065, lp: 2200 });
+      if (mapId === 'shoothouse') {
+        // Tactical Industrial CQB groove
+        if (s % 4 === 0) tone(112, 0.14, { ...o, type: 'sine', v: 0.46, sl: -82 });
+        if (s === 4 || s === 12) noise(0.1, { ...o, v: 0.22, f: 2400, hp: 1 });
+        if (s % 2 === 1) noise(0.03, { ...o, v: 0.065, f: 7200, hp: 1 });
+        if (s % 2 === 0 || s === 11 || s === 15) {
+          tone(r * (s === 11 || s === 15 ? 2 : 1), sd * 1.25, { ...o, type: 'sawtooth', v: 0.16, lp: 460 });
+        }
+        const ind = [1, 1.189, 1.498, 1.335, 1.782, 1.498, 2, 1.189];
+        if (s % 2 === 0) tone(r * 4 * ind[(s >> 1) & 7], sd * 0.9, { ...o, type: 'square', v: 0.038, lp: 1500 });
+      } else if (mapId === 'cargo') {
+        // Heavy Coastal Dockyard groove
+        if (s === 0 || s === 3 || s === 8 || s === 11) tone(96, 0.18, { ...o, type: 'sine', v: 0.5, sl: -68 });
+        if (s === 4 || s === 12) noise(0.12, { ...o, v: 0.2, f: 1800, hp: 1 });
+        if (s % 2 === 1) noise(0.04, { ...o, v: s % 4 === 3 ? 0.075 : 0.045, f: 5200, hp: 1 });
+        if (s % 2 === 0 || s === 14) {
+          tone(r * (s === 6 || s === 14 ? 1.5 : 1), sd * 1.5, { ...o, type: 'sawtooth', v: 0.15, lp: 380 });
+        }
+        const dor = [1, 1.498, 1.189, 1.682, 1.498, 1.122, 2, 1.498];
+        if (s === 0 || s === 6 || s === 10 || s === 14) {
+          tone(r * 3 * dor[(s >> 1) & 7], sd * 2.2, { ...o, type: 'triangle', v: 0.07, lp: 1900 });
+        }
+      } else {
+        // Overgrown Ruins: Mystical Phrygian / Temple ambience
+        if (s === 0 || s === 6 || s === 10) tone(84, 0.22, { ...o, type: 'sine', v: 0.42, sl: -52 });
+        if (s === 4 || s === 12) noise(0.09, { ...o, v: 0.12, f: 1400, hp: 1 });
+        if (s % 4 === 2) noise(0.06, { ...o, v: 0.05, f: 4200, hp: 1 });
+        if (s === 0 || s === 8) tone(r, sd * 6.5, { ...o, type: 'triangle', v: 0.14, lp: 300 });
+        const phr = [1, 1.059, 1.335, 1.498, 1.587, 1.888, 1.498, 1.059];
+        if (s % 3 === 0 || s === 10) {
+          tone(r * 4 * phr[(s + bar) & 7], sd * 2.8, { ...o, type: 'triangle', v: 0.065, lp: 2100 });
+        }
       }
       nextT += sd;
       mstep++;
@@ -82,7 +104,7 @@
     mas.gain.value = 0.8;
     mas.connect(ac.destination);
     mus = ac.createGain();
-    mus.gain.value = (G.cfg ? G.cfg.vol : 30) / 100;
+    mus.gain.value = (G.cfg ? G.cfg.vol : 0) / 100;
     mus.connect(mas);
     nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const a = nb.getChannelData(0);
@@ -167,6 +189,11 @@
           tone(110, 0.36, { type: 'sawtooth', v: 0.24, sl: 140, lp: 640, t: t + 0.03 });
           noise(0.46, { v: 0.46, f: 720, t });
           noise(0.38, { v: 0.24, f: 2100, hp: 1, t: t + 0.06 });
+        } else if (w === 5) {
+          // Orbital Flare Canister: dark metallic clank + deep ominous flare whoosh (no high crack)
+          tone(160, 0.14, { type: 'triangle', v: 0.35, sl: -95, t });
+          tone(85, 0.35, { type: 'sawtooth', v: 0.28, sl: -35, lp: 340, t: t + 0.02 });
+          noise(0.42, { v: 0.42, f: 820, t: t + 0.02 });
         } else if (w === 0) {
           // Pistol: sharp menacing bark + sub punch + crisp metallic slide snap + tight tail
           noise(0.04, { v: 0.38, f: 5000, hp: 1, t });
@@ -197,6 +224,27 @@
       });
     },
     boom(p) { A(() => noise(0.8, { p, v: 0.8, f: 600 })); },
+    orbitalLock(p) {
+      A(() => {
+        const t = ac.currentTime;
+        // Scary detuned apocalyptic war-horn + deep rising sub-groan
+        tone(58, 0.85, { type: 'sawtooth', v: 0.34, sl: 36, lp: 280, t });
+        tone(60.5, 0.85, { type: 'sawtooth', v: 0.28, sl: 38, lp: 260, t });
+        tone(116, 0.85, { p, type: 'triangle', v: 0.22, sl: 85, lp: 520, t });
+        noise(0.85, { p, v: 0.24, f: 380, t });
+      });
+    },
+    orbitalImpact(p) {
+      A(() => {
+        const t = ac.currentTime;
+        // Massive chest-rattling seismic bass slam + long low-pass thunder (zero high sniper crack)
+        tone(112, 1.15, { type: 'sine', v: 0.85, sl: -70, t });
+        tone(82, 1.05, { type: 'sawtooth', v: 0.52, sl: -46, lp: 320, t });
+        tone(56, 1.35, { type: 'triangle', v: 0.48, sl: -24, lp: 240, t: t + 0.04 });
+        noise(1.55, { p, v: 0.9, f: 520, t });
+        noise(1.2, { v: 0.45, f: 340, t: t + 0.03 });
+      });
+    },
     woodBreak(p) { A(() => { const t = ac.currentTime; noise(0.18, { p, v: 0.45, f: 1100, t }); tone(160, 0.12, { p, type: 'triangle', v: 0.25, sl: -95, t }); noise(0.14, { p, v: 0.28, f: 2200, t: t + 0.05 }); }); },
     die(p) { A(() => tone(200, 0.5, { p, type: 'sawtooth', v: 0.15, sl: -150, lp: 600 })); },
     hit(p, h) { A(() => tone(h ? 1100 : 450, 0.05, { p, v: 0.1 })); },

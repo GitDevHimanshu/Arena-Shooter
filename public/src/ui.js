@@ -3,7 +3,7 @@
   const { $, clamp, cam, ren, sun, cv, cols, groundAt, snd } = G;
 
   // Settings & persistence
-  const DEF_CFG = { sens: 1, inv: false, fov: 75, auto: false, holdAds: false, shad: true, vol: 30 };
+  const DEF_CFG = { sens: 1, inv: false, fov: 75, auto: false, holdAds: false, shad: true, vol: 0 };
   const cfg = (G.cfg = { ...DEF_CFG, ...JSON.parse(localStorage.getItem('arena_cfg') || '{}') });
   delete cfg.touch;
   cfg.auto = false;
@@ -141,7 +141,7 @@
   }
   $('setBtn').onclick = e => { e.stopPropagation(); toggleSet(); };
   $('setClose').onclick = () => toggleSet();
-  let curSetTab = 'aim', invOpen = false, curInvTab = 'char';
+  let invOpen = false, curInvTab = 'char';
   const syncCharNewBadge = () => {
     const seen = localStorage.getItem('arena_seen_char') === '1';
     if ($('invBtnNew')) $('invBtnNew').style.display = seen ? 'none' : 'inline-block';
@@ -162,13 +162,6 @@
   }
   if ($('invBtn')) $('invBtn').onclick = e => { e.stopPropagation(); toggleInv(true); };
   if ($('invClose')) $('invClose').onclick = () => toggleInv(false);
-  document.querySelectorAll('#setTabs [data-stab]').forEach(b => {
-    b.onclick = () => {
-      curSetTab = b.dataset.stab;
-      document.querySelectorAll('#setTabs [data-stab]').forEach(x => x.classList.toggle('on', x === b));
-      document.querySelectorAll('#set .set-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === curSetTab));
-    };
-  });
   document.querySelectorAll('#invTabs [data-itab]').forEach(b => {
     b.onclick = () => {
       curInvTab = b.dataset.itab;
@@ -985,9 +978,10 @@
     if (e.code === 'KeyF') G.melee();
     if (e.code === 'KeyE' && G.nearCrate) G.swapWeapon(G.nearCrate);
     if (e.code === 'KeyM') { G.musicOn = !G.musicOn; G.say(G.musicOn ? 'Music on' : 'Music off', 1); }
-    if (/^Digit[1-6]$/.test(e.code) && !(G.isGunGame && G.isGunGame())) {
+    if (/^Digit[1-7]$/.test(e.code) && !(G.isGunGame && G.isGunGame())) {
       const n = +e.code.slice(5) - 1;
       if (n === G.slots.length) G.selKnife();
+      else if (n === G.slots.length + 1 && G.airDropWep >= 5 && G.selAirDrop) G.selAirDrop();
       else if (n < G.slots.length) G.selSlot(n);
     }
     if (e.code === 'KeyI' && !G.knifeOut && G.reloadT <= 0 && !G.ads) G.inspectT = 1.8;
@@ -1000,11 +994,12 @@
   addEventListener('wheel', e => {
     if (!G.playing || (G.isGunGame && G.isGunGame())) return;
     const valid = G.slots.map((w, i) => (w >= 0 ? i : -1)).filter(i => i >= 0);
-    const order = [...valid, 'knife'];
-    const cur = G.knifeOut ? 'knife' : G.slotIdx;
+    const order = G.airDropWep >= 5 ? [...valid, 'airdrop', 'knife'] : [...valid, 'knife'];
+    const cur = G.knifeOut ? 'knife' : (G.wIdx === G.airDropWep && G.airDropWep >= 5 ? 'airdrop' : G.slotIdx);
     const idx = Math.max(0, order.indexOf(cur));
     const next = order[(idx + (e.deltaY > 0 ? 1 : order.length - 1)) % order.length];
     if (next === 'knife') G.selKnife();
+    else if (next === 'airdrop' && G.selAirDrop) G.selAirDrop();
     else G.selSlot(next);
   });
   addEventListener('contextmenu', e => e.preventDefault());

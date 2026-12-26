@@ -123,32 +123,23 @@
         <div><h2>⚙ SETTINGS</h2><p>Controls, Touch &amp; Graphics</p></div>
         <button id="setClose" class="iconbtn" title="Done (O / Esc)">✓</button>
       </div>
-      <div id="setTabs" class="mrow" style="margin-bottom:10px">
-        <button type="button" class="mopt on" data-stab="aim">🎯 Aim</button>
-        <button type="button" class="mopt" data-stab="touch">📱 Touch</button>
-        <button type="button" class="mopt" data-stab="video">🖥 Video</button>
-      </div>
-      <div class="sgrid set-pane on" data-pane="aim">
+      <div class="sgrid on">
         <label for="sSens">Look Sensitivity <span class="sbadge"><span id="sSensV">1.0</span>x</span></label>
         <input id="sSens" type="range" min="0.4" max="2.5" step="0.1" value="1">
-        <label for="sInv">Invert Y-Axis</label>
-        <input id="sInv" type="checkbox">
-      </div>
-      <div class="sgrid set-pane" data-pane="touch">
-        <label for="sAuto" style="opacity:0.55">Auto-Fire on Aim <small style="color:#94a3b8">(Disabled)</small></label>
-        <input id="sAuto" type="checkbox" disabled style="opacity:0.45;cursor:not-allowed">
-        <label for="sHoldAds">Hold to Aim (ADS)</label>
-        <input id="sHoldAds" type="checkbox">
-        <label>HUD Layout</label>
-        <button id="sEditHud" type="button">⊞ Edit</button>
-      </div>
-      <div class="sgrid set-pane" data-pane="video">
         <label for="sFov">Field of View <span class="sbadge"><span id="sFovV">75</span>°</span></label>
         <input id="sFov" type="range" min="60" max="100" step="1" value="75">
+        <label for="sVol">Music <span class="sbadge"><span id="sVolV">0</span>%</span></label>
+        <input id="sVol" type="range" min="0" max="100" step="5" value="0">
+        <label for="sInv">Invert Y-Axis</label>
+        <input id="sInv" type="checkbox">
+        <label for="sHoldAds">Hold to Aim (ADS)</label>
+        <input id="sHoldAds" type="checkbox">
         <label for="sShad">Shadows</label>
         <input id="sShad" type="checkbox" checked>
-        <label for="sVol">Music <span class="sbadge"><span id="sVolV">30</span>%</span></label>
-        <input id="sVol" type="range" min="0" max="100" step="5" value="30">
+        <label for="sAuto" style="opacity:0.55">Auto-Fire on Aim <small style="color:#94a3b8">(Disabled)</small></label>
+        <input id="sAuto" type="checkbox" disabled style="opacity:0.45;cursor:not-allowed">
+        <label>HUD Layout</label>
+        <button id="sEditHud" type="button">⊞ Edit</button>
       </div>
     </div>
   </div>
@@ -351,6 +342,7 @@
   <script defer src="src/maps/shoothouse.js"></script>
   <script defer src="src/maps/cargo.js"></script>
   <script defer src="src/weapons.js"></script>
+  <script defer src="src/weaponController.js"></script>
   <script defer src="src/enemies.js"></script>
   <script defer src="src/net.js"></script>
   <script defer src="src/ui.js"></script>

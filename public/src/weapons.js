@@ -128,23 +128,35 @@
   mKnife.visible = false;
   gun.add(mKnife);
 
-  const wepModels = (G.wepModels = [mPistol, mRifle, mShot, mSniper, mRock]);
+  // Air-Drop Exclusive 1-Shot Super-Weapon (5: Orbital Strike — Smoke Flare / Signal Beacon Canister)
+  const mOrbital = new THREE.Group();
+  const mFlareBand = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.55, metalness: 0.25 });
+  gP(new THREE.CylinderGeometry(0.026, 0.026, 0.19, 12), mDark, 0, 0.01, -0.02, mOrbital, -0.22); // Matte canister body
+  gP(new THREE.CylinderGeometry(0.028, 0.028, 0.028, 12), mFlareBand, 0, 0.05, -0.029, mOrbital, -0.22); // Crimson hazard stripe
+  gP(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 12), mSteel, 0, 0.095, -0.039, mOrbital, -0.22); // Steel top collar
+  gP(new THREE.CylinderGeometry(0.027, 0.027, 0.02, 12), mSteel, 0, -0.075, 0.0, mOrbital, -0.22); // Steel base cap
+  gP(new THREE.CylinderGeometry(0.014, 0.02, 0.024, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }), 0, 0.116, -0.044, mOrbital, -0.22); // Faint red flare tip
+  gP(new THREE.TorusGeometry(0.012, 0.0028, 6, 12), mSteel, -0.032, 0.088, -0.037, mOrbital); // Pull-ring safety pin
+  addHand(mOrbital, 0, -0.04, 0.015, 1, -0.15);
+
+  const wepModels = (G.wepModels = [mPistol, mRifle, mShot, mSniper, mRock, mOrbital]);
   G.wepParts = [
     { mag: pistolMag, bolt: pistolBolt },
     { mag: rifleMag, bolt: rifleBolt },
     { hinge: shotHinge },
     { mag: sniperMag, bolt: sniperBolt },
-    { mag: rockMag }
+    { mag: rockMag },
+    {}
   ];
 
   // Mastery Weapon Skins (1 ultra-distinct signature skin per weapon)
   G.WEP_SKINS = {
-    Pistol:  { id: 'Pistol',  name: 'Obsidian Viper',   color: '#10b981', kills: 600,  hs: 150, wave: 0,  tr: 0x34d399, desc: 'Obsidian slide, 24K gold barrel & emerald core' },
-    Rifle:   { id: 'Rifle',   name: 'Hyperion Plasma',  color: '#22d3ee', kills: 1000, hs: 0,   wave: 12, tr: 0x22d3ee, desc: 'Titanium body with pulsing plasma core' },
-    Shotgun: { id: 'Shotgun', name: 'Hellfire Dragon',  color: '#f97316', kills: 750,  hs: 180, wave: 0,  tr: 0xf97316, desc: 'Crimson frame & molten-lava vents' },
-    Sniper:  { id: 'Sniper',  name: 'Void Singularity', color: '#d946ef', kills: 550,  hs: 250, wave: 0,  tr: 0xe879f9, desc: 'Cosmic-black chassis with ultraviolet coils' },
-    Rocket:  { id: 'Rocket',  name: 'Imperial Titan',   color: '#facc15', kills: 500,  hs: 0,   wave: 15, tr: 0xfbbf24, desc: '24K gold & crimson reactor tube' },
-    Knife:   { id: 'Knife',   name: 'Phantom Damascus', color: '#f43f5e', kills: 400,  hs: 0,   wave: 10, tr: 0xf43f5e, desc: 'Dark Damascus steel with glowing ruby edge' }
+    Pistol: { id: 'Pistol', name: 'Obsidian Viper', color: '#10b981', kills: 600, hs: 150, wave: 0, tr: 0x34d399, desc: 'Obsidian slide, 24K gold barrel & emerald core' },
+    Rifle: { id: 'Rifle', name: 'Hyperion Plasma', color: '#22d3ee', kills: 1000, hs: 0, wave: 12, tr: 0x22d3ee, desc: 'Titanium body with pulsing plasma core' },
+    Shotgun: { id: 'Shotgun', name: 'Hellfire Dragon', color: '#f97316', kills: 750, hs: 180, wave: 0, tr: 0xf97316, desc: 'Crimson frame & molten-lava vents' },
+    Sniper: { id: 'Sniper', name: 'Void Singularity', color: '#d946ef', kills: 550, hs: 250, wave: 0, tr: 0xe879f9, desc: 'Cosmic-black chassis with ultraviolet coils' },
+    Rocket: { id: 'Rocket', name: 'Imperial Titan', color: '#facc15', kills: 500, hs: 0, wave: 15, tr: 0xfbbf24, desc: '24K gold & crimson reactor tube' },
+    Knife: { id: 'Knife', name: 'Phantom Damascus', color: '#f43f5e', kills: 400, hs: 0, wave: 10, tr: 0xf43f5e, desc: 'Dark Damascus steel with glowing ruby edge' }
   };
 
   const makeSkinMats = (bodyHex, accHex, trimHex, glowHex, emHex, emInt = 0.7) => ({
@@ -155,12 +167,12 @@
   });
 
   const SKIN_MATS = {
-    Pistol:  makeSkinMats(0x090d14, 0xfacc15, 0x064e3b, 0x10b981, 0x059669, 0.9),
-    Rifle:   makeSkinMats(0x0f172a, 0xe2e8f0, 0x0284c7, 0x22d3ee, 0x0891b2, 1.05),
+    Pistol: makeSkinMats(0x090d14, 0xfacc15, 0x064e3b, 0x10b981, 0x059669, 0.9),
+    Rifle: makeSkinMats(0x0f172a, 0xe2e8f0, 0x0284c7, 0x22d3ee, 0x0891b2, 1.05),
     Shotgun: makeSkinMats(0x1c1917, 0xf97316, 0x7f1d1d, 0xfb923c, 0xea580c, 0.95),
-    Sniper:  makeSkinMats(0x1e1033, 0xd946ef, 0x4c1d95, 0xf0abfc, 0xa21caf, 0.95),
-    Rocket:  makeSkinMats(0x7f1d1d, 0xfacc15, 0x451a03, 0xfde047, 0xca8a04, 0.9),
-    Knife:   makeSkinMats(0x0f172a, 0xf43f5e, 0x881337, 0xfb7185, 0xe11d48, 1.1)
+    Sniper: makeSkinMats(0x1e1033, 0xd946ef, 0x4c1d95, 0xf0abfc, 0xa21caf, 0.95),
+    Rocket: makeSkinMats(0x7f1d1d, 0xfacc15, 0x451a03, 0xfde047, 0xca8a04, 0.9),
+    Knife: makeSkinMats(0x0f172a, 0xf43f5e, 0x881337, 0xfb7185, 0xe11d48, 1.1)
   };
 
   const WEAPON_GROUPS = { Pistol: mPistol, Rifle: mRifle, Shotgun: mShot, Sniper: mSniper, Rocket: mRock, Knife: mKnife };
@@ -285,9 +297,10 @@
   const WEPS = (G.WEPS = [
     { name: 'Pistol', mag: 12, res: 60, rate: 0.16, dmg: 24, pellets: 1, spread: 0.012, rel: 1.0, fov: 62, len: 0.25, tr: 0xffee88, kick: 0.034, spd: 0.88, shell: true, semi: true },
     { name: 'Rifle', mag: 24, res: 48, rate: 0.11, dmg: 22, pellets: 1, spread: 0.01, rel: 1.35, fov: 50, len: 0.52, tr: 0xffee88, kick: 0.031, spd: 0.82, shell: true },
-    { name: 'Shotgun', mag: 2, res: 24, rate: 0.68, dmg: 14, pellets: 10, spread: 0.115, rel: 2.4, fov: 58, len: 0.44, tr: 0xffaa44, kick: 0.074, spd: 0.78, shell: true },
+    { name: 'Shotgun', mag: 2, res: 24, rate: 0.68, dmg: 18, pellets: 10, spread: 0.115, rel: 2.4, fov: 58, len: 0.44, tr: 0xffaa44, kick: 0.074, spd: 0.78, shell: true },
     { name: 'Sniper', mag: 4, res: 12, rate: 1.1, dmg: 115, pellets: 1, spread: 0.0005, rel: 2.8, fov: 22, len: 0.8, tr: 0x38bdf8, pierce: true, scope: true, kick: 0.088, spd: 0.72 },
-    { name: 'Rocket', mag: 3, res: 6, rate: 0.9, dmg: 115, pellets: 1, spread: 0, rel: 1.85, fov: 52, len: 0.56, rocket: true, kick: 0.074, spd: 0.65 }
+    { name: 'Rocket', mag: 3, res: 6, rate: 0.9, dmg: 115, pellets: 1, spread: 0, rel: 1.85, fov: 52, len: 0.56, rocket: true, kick: 0.074, spd: 0.65 },
+    { name: 'Orbital Strike', mag: 1, res: 0, rate: 0.9, dmg: 340, pellets: 1, spread: 0, rel: 1.5, fov: 55, len: 0.32, tr: 0xf43f5e, orbital: true, kick: 0.06, spd: 0.88, semi: true, airdropOnly: true }
   ]);
 
   // Pooled tracer lines (ring buffer of 28) to avoid per-shot BufferGeometry/Material allocation
@@ -448,6 +461,27 @@
   G.knifeOut = false;
   G.knifeSwingT = 0;
   G.ggTier = 0;
+  G.airDropWep = -1;
+
+  G.selAirDrop = () => {
+    if (G.airDropWep < 5 || !WEPS[G.airDropWep]) return;
+    G.knifeOut = false; mKnife.visible = false;
+    G.wIdx = G.airDropWep; G.reloadT = 0; G.drawT = 0.24;
+    G.resetWepParts();
+    wepModels.forEach((m, idx) => { m.visible = idx === G.wIdx; });
+    flash.position.z = -WEPS[G.wIdx].len - 0.08;
+    G.renderWepHud();
+  };
+
+  G.grantAirDropWep = wIdx => {
+    if (!WEPS[wIdx] || !WEPS[wIdx].airdropOnly) return;
+    G.airDropWep = wIdx;
+    G.wState[wIdx].ammo = 1;
+    G.wState[wIdx].res = 0;
+    G.selAirDrop();
+    G.snd.reload(0.5);
+    G.say(`★ AIRDROP: ${WEPS[wIdx].name} (1 SHOT!)`, 2.4);
+  };
 
   G.isGunGame = () => !!(G.net && G.net.active && G.net.opts && G.net.opts.teamMode === 'gun');
 
@@ -528,16 +562,20 @@
   G.renderWepHud = () => {
     const netInf = G.net && G.net.active;
     const slots = G.slots || [0, -1];
+    const adHtml = G.airDropWep >= 5 && WEPS[G.airDropWep]
+      ? `<div class="wslot${!G.knifeOut && G.wIdx === G.airDropWep ? ' on' : ''}" style="border-color:#facc15;color:#fde047" data-s="airdrop">${slots.length + 2} ★ ${WEPS[G.airDropWep].name} (1)</div>`
+      : '';
     $('wep').innerHTML = slots.map((wIdx, s) => {
       if (wIdx < 0) return `<div class="wslot" style="opacity:0.4">${s + 1} [Empty]</div>`;
       const w = WEPS[wIdx], ws = G.wState[wIdx];
       return `<div class="wslot${!G.knifeOut && s === G.slotIdx ? ' on' : ''}" data-s="${s}">${s + 1} ${WEP_ICONS[wIdx]}${w.name} (${ws.ammo}/${netInf ? '∞' : ws.res})</div>`;
-    }).join('') + `<div class="wslot${G.knifeOut ? ' on' : ''}" data-s="knife">${slots.length + 1} ${WEP_ICONS[5]}Knife</div>`;
+    }).join('') + adHtml + `<div class="wslot${G.knifeOut ? ' on' : ''}" data-s="knife">${slots.length + 1} ${WEP_ICONS[5]}Knife</div>`;
     $('wep').querySelectorAll('.wslot[data-s]').forEach(el => {
       const pick = e => {
         e.stopPropagation();
         if (!G.playing) return;
         if (el.dataset.s === 'knife') G.selKnife();
+        else if (el.dataset.s === 'airdrop') G.selAirDrop();
         else G.selSlot(+el.dataset.s);
       };
       el.onclick = pick;
@@ -562,7 +600,7 @@
     if (G.knifeOut) return;
     const w = WEPS[G.wIdx], ws = G.wState[G.wIdx];
     const inf = G.net && G.net.active;
-    if (G.reloadT > 0 || ws.ammo === w.mag || (!inf && ws.res <= 0)) return;
+    if (!w || w.airdropOnly || G.reloadT > 0 || ws.ammo === w.mag || (!inf && ws.res <= 0)) return;
     G.relDur = w.rel / G.rateMul;
     G.reloadT = G.relDur;
     G.snd.reload(G.relDur, G.wIdx);
@@ -597,7 +635,7 @@
         if (r.dead) continue;
         tA.set(r.g.position.x - cam.position.x, (r.g.position.y + 1) - cam.position.y, r.g.position.z - cam.position.z);
         if (tA.length() < 3.2 && tA.normalize().dot(fwd) > 0.35) {
-          G.net.sendHit(r.id, 45 * G.dmgMul, false, 5);
+          G.net.sendHit(r.id, 45 * G.dmgMul, false, -1);
           G.snd.hit(r.g.position, false);
           G.showHitMarker(false, false);
         }
@@ -643,6 +681,31 @@
       if (G.net && G.net.active && G.net.sendRocket) G.net.sendRocket(m.position, dir);
       G.renderWepHud();
       if (ws.ammo <= 0) G.reload();
+      return;
+    }
+
+    if (w.orbital) {
+      ray.setFromCamera({ x: 0, y: 0 }, cam);
+      ray.far = 140;
+      const hits = ray.intersectObjects(G.hitTargets), h = hits[0];
+      const tFloor = ray.ray.direction.y < -0.001 ? -ray.ray.origin.y / ray.ray.direction.y : -1;
+      const useFloor = tFloor > 0 && tFloor < 140 && (!h || tFloor < h.distance);
+      const start = cam.localToWorld(tB.set(0.25, -0.2, -0.7));
+      let end;
+      if (useFloor) {
+        end = ray.ray.at(tFloor, tA).clone();
+      } else if (h) {
+        end = h.point.clone();
+      } else {
+        end = ray.ray.at(35, tA).clone();
+        if (G.clampToMap) G.clampToMap(end, 1);
+        end.y = G.groundAt ? G.groundAt(end, 0.5, 12) : 0;
+      }
+      if (G.clampToMap) G.clampToMap(end, 0.6);
+      spawnTracer(start, end, w.tr, 0.35);
+      if (G.net && G.net.active) G.net.sendShoot(start.x, start.y, start.z, end.x, end.y, end.z, G.wIdx);
+      if (G.callOrbitalStrike) G.callOrbitalStrike(end, true);
+      G.airDropWep = -1; G.selSlot(G.slotIdx);
       return;
     }
 
