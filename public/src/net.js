@@ -35,6 +35,7 @@
     onLobbyUpdate: null,
     onMatchStart: null,
     onMatchEnd: null,
+    onRoomClosed: null,
     onStatus: null
   });
 
@@ -138,6 +139,13 @@
     }
   }
 
+  function closeRoomAndExit(reason = 'Match was ended') {
+    const wasActive = net.active;
+    net.leave();
+    if (wasActive && net.onRoomClosed) net.onRoomClosed(reason);
+    else if (net.onStatus) net.onStatus(reason);
+  }
+
   function removeRemote(id) {
     const r = net.remotes.get(id);
     if (r) { scene.remove(r.g); net.remotes.delete(id); G.rebuildTargets(); }
@@ -148,6 +156,11 @@
     if (rp) {
       if (net.isHost && net.active) net.savedStats.set(rp.name.toLowerCase(), { kills: rp.kills, deaths: rp.deaths, col: rp.col });
       net.roster.delete(id);
+    }
+    if (net.isHost && net.active && net.roster.size <= 1) {
+      broadcastDc({ t: 'roomEnd' });
+      closeRoomAndExit('Match was ended');
+      return;
     }
     if (net.onLobbyUpdate) net.onLobbyUpdate();
   }
@@ -251,6 +264,10 @@
         return;
       }
     } else {
+      if (msg.t === 'roomEnd') {
+        closeRoomAndExit('Match was ended');
+        return;
+      }
       if (msg.t === 'opts') {
         net.opts = msg.opts;
         if (net.opts.map && G.map !== net.opts.map && G.loadMap) G.loadMap(net.opts.map);
@@ -507,6 +524,7 @@
     const ws = new WebSocket(`${proto}//${location.host}/ws`);
     net.ws = ws;
     ws.onopen = onOpen;
+    ws.onclose = () => { if (net.active) closeRoomAndExit('Match was ended'); };
     ws.onerror = () => { if (net.onStatus) net.onStatus('Cannot connect to LAN server.'); };
     ws.onmessage = async e => {
       const msg = JSON.parse(e.data);
@@ -537,8 +555,7 @@
       } else if (msg.type === 'peer-left') {
         removeRemote(msg.id);
       } else if (msg.type === 'host-left') {
-        if (net.onStatus) net.onStatus('Host left the LAN match.');
-        net.leave();
+        closeRoomAndExit('Match was ended');
       } else if (msg.type === 'relay') {
         handleData(msg.from, msg.data);
       } else if (msg.type === 'sig') {

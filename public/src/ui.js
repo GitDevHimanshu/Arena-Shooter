@@ -894,6 +894,31 @@
     }
     startPlay();
   };
+  G.net.onRoomClosed = reason => {
+    G.playing = false; G.dead = false; G.ads = false; G.mouse = false; G.tFire = false; G.tCrouch = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    G.reset();
+    lanOpen = false; shopOpen = false; setOpen = false;
+    $('lan').style.display = 'none';
+    $('lanOptsModal').style.display = 'none';
+    $('ffaEnd').style.display = 'none';
+    $('ffaBoard').style.display = 'none';
+    $('shop').style.display = 'none';
+    $('set').style.display = 'none';
+    if ($('soloModal')) $('soloModal').style.display = 'none';
+    if ($('invModal')) $('invModal').style.display = 'none';
+    if ($('tdmBar')) $('tdmBar').style.display = 'none';
+    $('deathCam').style.display = 'none';
+    $('title').textContent = 'ARENA SHOOTER';
+    $('sub').textContent = (G.MAPS[G.map] && G.MAPS[G.map].label) || 'Overgrown Ruins';
+    $('playBtn').textContent = '▶ SOLO';
+    $('multiBtn').style.display = '';
+    if ($('quitBtn')) $('quitBtn').style.display = 'none';
+    menu.classList.remove('paused');
+    menu.style.display = 'flex';
+    $('subStatus').textContent = reason || 'Match was ended';
+    G.updateTouchUi();
+  };
   G.net.onMatchEnd = (reason, standings, teamScores) => {
     G.playing = false; G.dead = false; G.mouse = false; G.tFire = false;
     G.gun.visible = true; $('cross').style.display = 'block'; document.body.classList.remove('dead-fx');
