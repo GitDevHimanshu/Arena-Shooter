@@ -161,13 +161,17 @@
   }
 
   function sendDc(dc, obj) {
-    if (dc && dc.readyState === 'open') dc.send(JSON.stringify(obj));
+    if (dc && dc.readyState === 'open') {
+      try { dc.send(JSON.stringify(obj)); } catch { }
+    }
   }
 
   function broadcastDc(obj, exceptId = null) {
     const raw = JSON.stringify(obj);
     for (const [id, dc] of net.dcs) {
-      if (id !== exceptId && dc.readyState === 'open') dc.send(raw);
+      if (id !== exceptId && dc.readyState === 'open') {
+        try { dc.send(raw); } catch { }
+      }
     }
   }
 
