@@ -763,6 +763,7 @@
     $('lanCodeOut').textContent = net.code;
     $('lanStartBtn').style.display = net.isHost ? 'inline-block' : 'none';
     $('lanOptsBtn').style.display = net.isHost ? 'inline-block' : 'none';
+    if ($('lanCopyBtn')) $('lanCopyBtn').style.display = net.isHost ? 'inline-flex' : 'none';
     const ml = (G.MAPS[net.opts.map || 'ruins'] || {}).label || 'Overgrown Ruins';
     const tm = net.opts.teamMode === 'tdm' ? 'TDM (Red vs Blue)' : (net.opts.teamMode === 'gun' ? 'Gun Game' : 'FFA');
     const kl = net.opts.killLimit > 0 ? `${net.opts.killLimit} Kills` : 'Unlimited Kills';
@@ -1291,7 +1292,31 @@
         mc.beginPath(); mc.arc(a, b, 4, 0, 7); mc.fill();
       }
     }
-    mc.restore(); mc.strokeStyle = '#8cf'; mc.lineWidth = 2; mc.beginPath(); mc.arc(S, S, S - 2, 0, 7); mc.stroke();
+    if (G.airDrop) {
+      let [ax, ay] = M(G.airDrop.x, G.airDrop.z);
+      const dx = ax - S, dy = ay - S, dist = Math.hypot(dx, dy), maxR = S - 10;
+      if (dist > maxR && dist > 0.001) { ax = S + dx / dist * maxR; ay = S + dy / dist * maxR; }
+      const pulse = 4.5 + Math.sin(performance.now() * 0.008) * 1.1;
+      mc.fillStyle = '#facc15'; mc.strokeStyle = '#0f172a'; mc.lineWidth = 1.5;
+      mc.beginPath(); mc.moveTo(ax, ay - pulse); mc.lineTo(ax + pulse, ay); mc.lineTo(ax, ay + pulse); mc.lineTo(ax - pulse, ay); mc.closePath();
+      mc.fill(); mc.stroke();
+    }
+    mc.restore();
+    // Subtle outer compass ring & cardinal markers
+    mc.strokeStyle = 'rgba(136, 204, 255, 0.85)'; mc.lineWidth = 2; mc.beginPath(); mc.arc(S, S, S - 2, 0, 7); mc.stroke();
+    mc.strokeStyle = 'rgba(148, 163, 184, 0.35)'; mc.lineWidth = 1;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 - G.yaw;
+      const r0 = i % 2 === 0 ? S - 7 : S - 5;
+      mc.beginPath(); mc.moveTo(S + Math.cos(a) * r0, S + Math.sin(a) * r0); mc.lineTo(S + Math.cos(a) * (S - 2), S + Math.sin(a) * (S - 2)); mc.stroke();
+    }
+    const dirs = [['N', s, -c, '#38bdf8'], ['E', c, s, 'rgba(226,232,240,0.75)'], ['S', -s, c, 'rgba(226,232,240,0.75)'], ['W', -c, -s, 'rgba(226,232,240,0.75)']];
+    mc.font = 'bold 9.5px system-ui, sans-serif'; mc.textAlign = 'center'; mc.textBaseline = 'middle';
+    for (let i = 0; i < 4; i++) {
+      const [lbl, dx, dy, col] = dirs[i], px = S + dx * (S - 11), py = S + dy * (S - 11);
+      mc.fillStyle = 'rgba(2, 6, 23, 0.78)'; mc.beginPath(); mc.arc(px, py, 6.5, 0, 7); mc.fill();
+      mc.fillStyle = col; mc.fillText(lbl, px, py + 0.5);
+    }
     mc.fillStyle = '#4f8'; mc.beginPath(); mc.moveTo(S, S - 7); mc.lineTo(S - 5, S + 5); mc.lineTo(S + 5, S + 5); mc.fill();
   };
 
@@ -1432,4 +1457,37 @@
       }
     };
   }
+
+  // Backdrop click-to-close on modals
+  [['shop', 'shopClose'], ['set', 'setClose'], ['invModal', 'invClose'], ['lb', 'lbClose'], ['lan', 'lanClose'], ['lanOptsModal', 'lanOptsClose'], ['soloModal', 'soloClose']].forEach(([mId, cId]) => {
+    const mEl = $(mId), cEl = $(cId);
+    if (mEl && cEl) mEl.addEventListener('click', e => { if (e.target === mEl) cEl.click(); });
+  });
+
+  // Swipe-to-swap weapon bar & ammo area on touchscreens
+  function bindSwipeSwap(el) {
+    if (!el) return;
+    let swId = null, swX = 0, swY = 0;
+    el.addEventListener('touchstart', e => {
+      if (!G.playing || hudEditing || swId !== null) return;
+      const t = e.changedTouches[0];
+      swId = t.identifier; swX = t.clientX; swY = t.clientY;
+    }, { passive: true });
+    el.addEventListener('touchend', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier !== swId) continue;
+        swId = null;
+        if (!G.playing || hudEditing) continue;
+        const dx = t.clientX - swX, dy = t.clientY - swY;
+        if (Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy) * 1.15 && G.cycleWep) {
+          e.preventDefault();
+          e.stopPropagation();
+          G.cycleWep(dx < 0 ? 1 : -1);
+        }
+      }
+    }, { passive: false });
+    el.addEventListener('touchcancel', () => { swId = null; }, { passive: true });
+  }
+  bindSwipeSwap($('wep'));
+  bindSwipeSwap($('stats'));
 })();

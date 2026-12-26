@@ -596,6 +596,28 @@
     if (s >= 0) G.selSlot(s);
   };
 
+  G.cycleWep = dir => {
+    if (!G.playing || G.dead) return;
+    const opts = [];
+    const slots = G.slots || [0, -1];
+    for (let s = 0; s < slots.length; s++) {
+      if (slots[s] >= 0) opts.push({ type: 'slot', s });
+    }
+    if (G.airDropWep >= 5 && WEPS[G.airDropWep]) opts.push({ type: 'airdrop' });
+    opts.push({ type: 'knife' });
+    if (opts.length <= 1) return;
+    let cur = opts.findIndex(o =>
+      (o.type === 'knife' && G.knifeOut) ||
+      (o.type === 'airdrop' && !G.knifeOut && G.wIdx === G.airDropWep) ||
+      (o.type === 'slot' && !G.knifeOut && o.s === G.slotIdx && G.wIdx !== G.airDropWep)
+    );
+    if (cur < 0) cur = 0;
+    const next = opts[(cur + (dir >= 0 ? 1 : -1) + opts.length) % opts.length];
+    if (next.type === 'knife') G.selKnife();
+    else if (next.type === 'airdrop') G.selAirDrop();
+    else G.selSlot(next.s);
+  };
+
   G.reload = () => {
     if (G.knifeOut) return;
     const w = WEPS[G.wIdx], ws = G.wState[G.wIdx];

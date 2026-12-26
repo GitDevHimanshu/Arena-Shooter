@@ -30,7 +30,29 @@
   const loadBar = document.getElementById('loadBar');
   const loadPct = document.getElementById('loadPct');
   const loadTxt = document.getElementById('loadTxt');
+  const loadTip = document.getElementById('loadTip');
+  const LOAD_TIPS = [
+    'Tip: Shoot or knife wooden breachable crates to open new paths.',
+    'Tip: Air-drops despawn after 30s — grab the Orbital Flare first!',
+    'Tip: Headshots deal 2.4x damage and unlock mastery weapon skins.',
+    'Tip: Use jump pads to reach high ground and flank enemies.',
+    'Tip: Press U between waves in Solo to upgrade damage, speed, or HP.',
+    'Tip: Swipe left or right on the weapon bar on touchscreens to swap fast.'
+  ];
+  let tipIdx = Math.floor(Math.random() * LOAD_TIPS.length);
+  if (loadTip) loadTip.textContent = LOAD_TIPS[tipIdx];
+  const tipTimer = loadTip ? setInterval(() => {
+    tipIdx = (tipIdx + 1) % LOAD_TIPS.length;
+    loadTip.style.opacity = '0';
+    setTimeout(() => {
+      if (loadTip) {
+        loadTip.textContent = LOAD_TIPS[tipIdx];
+        loadTip.style.opacity = '1';
+      }
+    }, 180);
+  }, 2400) : null;
   const finishLoad = () => {
+    if (tipTimer) clearInterval(tipTimer);
     if (!loadEl || loadEl.classList.contains('done')) return;
     if (loadBar) loadBar.style.width = '100%';
     if (loadPct) loadPct.textContent = '100%';

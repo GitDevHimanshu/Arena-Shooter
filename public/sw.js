@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arena-shooter-v2';
+const CACHE_NAME = 'arena-shooter-v4';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -17,6 +17,8 @@ const CORE_ASSETS = [
   '/src/net.js',
   '/src/ui.js',
   '/src/main.js',
+  '/assets/favicon-32.png',
+  '/assets/icon-180.png',
   '/assets/icon-192.png',
   '/assets/icon-512.png'
 ];
