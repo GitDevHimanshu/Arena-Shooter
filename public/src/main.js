@@ -70,6 +70,7 @@
     $('cross').style.display = 'block';
     if ($('scopeOverlay')) $('scopeOverlay').style.display = 'none';
     document.body.classList.remove('dead-fx');
+    if ($('soloDied')) $('soloDied').style.display = 'none';
     if ($('deathCam')) $('deathCam').style.display = 'none';
     if ($('killfeed')) $('killfeed').innerHTML = '';
     if (G.randomizeCharColor) G.randomizeCharColor();
@@ -139,6 +140,7 @@
     $('cross').style.display = 'block';
     if ($('scopeOverlay')) $('scopeOverlay').style.display = 'none';
     document.body.classList.remove('dead-fx');
+    if ($('soloDied')) $('soloDied').style.display = 'none';
     if ($('deathCam')) $('deathCam').style.display = 'none';
     G.wState = WEPS.map(w => ({ ammo: w.mag, res: 999 }));
     if (G.isGunGame && G.isGunGame() && G.setGunGameTier) G.setGunGameTier(G.ggTier || 0);
@@ -160,6 +162,7 @@
   G.showSoloDeathMenu = (timeUp = false) => {
     G.playing = false;
     G.soloDeathAnim = false;
+    if ($('soloDied')) $('soloDied').style.display = 'none';
     if (G.updateTouchUi) G.updateTouchUi();
     if (G.score > bestScore) { bestScore = G.score; localStorage.setItem('arena_best_score', bestScore); }
     if (G.wave > bestWave) { bestWave = G.wave; localStorage.setItem('arena_best_wave', bestWave); }
@@ -187,7 +190,7 @@
     if ($('scopeOverlay')) $('scopeOverlay').style.display = 'none';
     $('touch').style.display = 'none';
     document.body.classList.add('dead-fx');
-    G.say('YOU DIED', 1.6);
+    if ($('soloDied')) $('soloDied').style.display = 'flex';
     G.soloDeathAnim = true;
     G.soloDeathT = 0;
     G.deathBaseY = cam.position.y;
