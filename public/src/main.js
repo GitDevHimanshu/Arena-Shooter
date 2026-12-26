@@ -88,8 +88,8 @@
   let dmgDirT = 0;
   G.hurt = (n, srcPos) => {
     if (G.dead) return;
+    G.dmgFlashT = 0.18;
     $('dmg').style.opacity = 0.8;
-    setTimeout(() => ($('dmg').style.opacity = 0), 150);
     if (srcPos) {
       const dd = $('dmgDir');
       if (dd) {
@@ -536,6 +536,23 @@
     muzzle.intensity = Math.max(0, muzzle.intensity - dt * 60);
     flash.visible = muzzle.intensity > 1;
     boomLight.intensity = Math.max(0, boomLight.intensity - dt * 20);
+
+    G.dmgFlashT = Math.max(0, (G.dmgFlashT || 0) - dt);
+    const hpRatio = G.hp / Math.max(1, G.maxHp);
+    if (G.playing && !G.dead && hpRatio > 0 && hpRatio <= 0.3) {
+      const crit = hpRatio <= 0.15;
+      const beatPeriod = crit ? 0.62 : 0.92;
+      G.hbT = (G.hbT || 0) - dt;
+      if (G.hbT <= 0) {
+        G.hbT = beatPeriod;
+        if (snd.heartbeat) snd.heartbeat(crit);
+      }
+      const pulse = 0.22 + (crit ? 0.34 : 0.22) * (0.5 + 0.5 * Math.sin((now * 0.001) * (Math.PI * 2 / beatPeriod)));
+      $('dmg').style.opacity = Math.max(pulse, G.dmgFlashT > 0 ? 0.8 : 0).toFixed(2);
+    } else if (!G.dead) {
+      G.hbT = 0;
+      $('dmg').style.opacity = G.dmgFlashT > 0 ? '0.8' : '0';
+    }
 
     G.updateTracers(dt);
     _fpsCnt++;

@@ -251,6 +251,13 @@
     kill(h) { A(() => { tone(h ? 1046 : 784, 0.07, { type: 'triangle', v: 0.22 }); tone(h ? 1568 : 1175, 0.14, { type: 'triangle', v: 0.22, t: ac.currentTime + 0.06 }); }); },
     death() { A(() => { noise(0.28, { v: 0.45, f: 420 }); tone(130, 0.55, { type: 'sawtooth', v: 0.28, sl: -95, lp: 450 }); }); },
     hurt() { A(() => tone(90, 0.25, { type: 'sawtooth', v: 0.2, sl: -40 })); },
+    heartbeat(crit = false) {
+      A(() => {
+        const t = ac.currentTime;
+        tone(62, 0.11, { type: 'sine', v: crit ? 0.36 : 0.24, sl: -24, t });
+        tone(54, 0.13, { type: 'sine', v: crit ? 0.28 : 0.18, sl: -20, t: t + 0.15 });
+      });
+    },
     reload(dur = 1.2, w = -1) {
       A(() => {
         const t = ac.currentTime;
