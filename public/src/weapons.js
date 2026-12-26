@@ -559,24 +559,60 @@
     '<svg class="wico" viewBox="0 0 28 14"><path d="M4 10l6-6 2 2-6 6zm8-8l11-1-3 7-6-4z" fill="currentColor"/></svg>'
   ];
 
+  const shortWepName = name => ({ 'Assault Rifle': 'Rifle', 'Orbital Flare': 'Orbital' }[name] || name);
+
   G.renderWepHud = () => {
     const netInf = G.net && G.net.active;
     const slots = G.slots || [0, -1];
-    const adHtml = G.airDropWep >= 5 && WEPS[G.airDropWep]
-      ? `<div class="wslot${!G.knifeOut && G.wIdx === G.airDropWep ? ' on' : ''}" style="border-color:#facc15;color:#fde047" data-s="airdrop"><span class="wnum">${slots.length + 2} </span>★<span class="wname"> ${WEPS[G.airDropWep].name}</span><span class="wammo"> (1)</span><span class="wmammo">1</span></div>`
-      : '';
-    $('wep').innerHTML = slots.map((wIdx, s) => {
-      if (wIdx < 0) return `<div class="wslot" style="opacity:0.4"><span class="wnum">${s + 1} </span><span class="wname">[Empty]</span><span class="wmammo">—</span></div>`;
+    const mkSlot = (wIdx, s) => {
+      if (wIdx < 0) return `<div class="wslot empty"><div class="wtop"><span class="wnum">${s + 1}</span><span class="wmammo">—</span></div><div class="wlbl">Empty</div></div>`;
       const w = WEPS[wIdx], ws = G.wState[wIdx];
-      return `<div class="wslot${!G.knifeOut && s === G.slotIdx ? ' on' : ''}" data-s="${s}"><span class="wnum">${s + 1} </span>${WEP_ICONS[wIdx]}<span class="wname">${w.name} </span><span class="wammo">(${ws.ammo}/${netInf ? '∞' : ws.res})</span><span class="wmammo">${ws.ammo}</span></div>`;
-    }).join('') + adHtml + `<div class="wslot${G.knifeOut ? ' on' : ''}" data-s="knife"><span class="wnum">${slots.length + 1} </span>${WEP_ICONS[5]}<span class="wname">Knife</span></div>`;
+      const on = !G.knifeOut && s === G.slotIdx && G.wIdx !== G.airDropWep;
+      return `<div class="wslot${on ? ' on' : ''}" data-s="${s}"><div class="wtop"><span class="wnum">${s + 1}</span>${WEP_ICONS[wIdx]}<span class="wammo">${ws.ammo}/${netInf ? '∞' : ws.res}</span><span class="wmammo">${ws.ammo}</span></div><div class="wlbl">${shortWepName(w.name)}</div></div>`;
+    };
+
+    const items = slots.map((wIdx, s) => ({
+      html: mkSlot(wIdx, s),
+      on: !G.knifeOut && s === G.slotIdx && G.wIdx !== G.airDropWep,
+      label: wIdx >= 0 ? shortWepName(WEPS[wIdx].name) : 'Empty'
+    }));
+    if (G.airDropWep >= 5 && WEPS[G.airDropWep]) {
+      const adOn = !G.knifeOut && G.wIdx === G.airDropWep;
+      items.push({
+        html: `<div class="wslot airdrop${adOn ? ' on' : ''}" data-s="airdrop"><div class="wtop"><span class="wnum">${slots.length + 1}</span><span class="wstar">★</span><span class="wammo">1</span><span class="wmammo">1</span></div><div class="wlbl">${shortWepName(WEPS[G.airDropWep].name)}</div></div>`,
+        on: adOn,
+        label: shortWepName(WEPS[G.airDropWep].name)
+      });
+    }
+    items.push({
+      html: `<div class="wslot${G.knifeOut ? ' on' : ''}" data-s="knife"><div class="wtop"><span class="wnum">${items.length + 1}</span>${WEP_ICONS[5]}<span class="wmammo">∞</span></div><div class="wlbl">Knife</div></div>`,
+      on: !!G.knifeOut,
+      label: 'Knife'
+    });
+
+    // Show up to 4 fixed-size 1-tap slots; if >4 ever exist, keep 3 + 1-tap Next cycle slot
+    let barHtml;
+    if (items.length <= 4) {
+      barHtml = items.map(x => x.html).join('');
+    } else {
+      const shown = [items[0], items[1], items[items.length - 1]];
+      const extras = items.slice(2, -1);
+      const actIdx = extras.findIndex(x => x.on);
+      const nextExtra = extras[(actIdx + 1) % extras.length];
+      barHtml = shown.map(x => x.html).join('') +
+        `<div class="wslot wmore${actIdx >= 0 ? ' on' : ''}" data-s="next"><div class="wtop"><span class="wstar">⇄</span><span class="wmammo">${actIdx >= 0 ? extras[actIdx].label : '+' + extras.length}</span></div><div class="wlbl">${actIdx >= 0 ? 'Next: ' + nextExtra.label : nextExtra.label}</div></div>`;
+    }
+
+    $('wep').innerHTML = `<div class="wbar">${barHtml}</div>`;
     $('wep').querySelectorAll('.wslot[data-s]').forEach(el => {
       const pick = e => {
         e.stopPropagation();
         if (!G.playing) return;
-        if (el.dataset.s === 'knife') G.selKnife();
-        else if (el.dataset.s === 'airdrop') G.selAirDrop();
-        else G.selSlot(+el.dataset.s);
+        const ds = el.dataset.s;
+        if (ds === 'next') { if (G.cycleWep) G.cycleWep(1); return; }
+        if (ds === 'knife') G.selKnife();
+        else if (ds === 'airdrop') G.selAirDrop();
+        else G.selSlot(+ds);
       };
       let sx = 0, sy = 0;
       el.onclick = pick;
