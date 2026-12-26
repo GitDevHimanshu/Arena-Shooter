@@ -113,7 +113,7 @@
   <div id="shop">
     <div class="mcard modal-card">
       <div class="mhead">
-        <div><h2>🛒 UPGRADE SHOP</h2><p id="shopPts"></p></div>
+        <div><h2>UPGRADE SHOP</h2><p id="shopPts"></p></div>
         <button id="shopClose" class="iconbtn" title="Resume (U / Esc)">✕</button>
       </div>
       <div class="grid" id="shopGrid"></div>
@@ -150,12 +150,12 @@
   <div id="invModal">
     <div class="mcard modal-card">
       <div class="mhead">
-        <div><h2>🎒 INVENTORY</h2><p>Character &amp; Weapon Skins</p></div>
+        <div><h2>INVENTORY</h2><p>Character &amp; Weapon Skins</p></div>
         <button id="invClose" class="iconbtn" title="Done (Esc)">✓</button>
       </div>
       <div id="invTabs" class="mrow" style="margin-bottom:10px">
-        <button type="button" class="mopt on" data-itab="char">👤 Character</button>
-        <button type="button" class="mopt" data-itab="skins">🔫 Weapon Skins</button>
+        <button type="button" class="mopt on" data-itab="char">Character</button>
+        <button type="button" class="mopt" data-itab="skins">Weapon Skins <span id="wepSkinsCount" class="sbadge" style="margin-left:4px">0/6</span></button>
       </div>
       <div class="sgrid inv-pane on" data-pane="char" style="grid-template-columns:1fr">
         <div class="char-wrap">
@@ -177,7 +177,7 @@
   <div id="lb">
     <div class="mcard modal-card">
       <div class="mhead">
-        <div><h2>🏆 LEADERBOARD</h2><p>Global Top Scores</p></div>
+        <div><h2>LEADERBOARD</h2><p>Global Top Scores</p></div>
         <button id="lbClose" class="iconbtn" title="Close (Esc)">✕</button>
       </div>
       <div id="lbTabs" class="mrow" style="margin-bottom:8px"></div>
@@ -188,22 +188,22 @@
   <div id="lan">
     <div class="mcard modal-card" style="width:min(520px,94vw)">
       <div class="mhead">
-        <div><h2>📡 LAN / NEARBY FFA</h2><p id="lanUrl"></p></div>
+        <div><h2>MULTIPLAYER</h2></div>
         <button id="lanClose" class="iconbtn" title="Back (Esc)">✕</button>
       </div>
       <div id="lanLobby" class="lbbox" style="width:100%;box-sizing:border-box;max-height:70vh;margin:0">
-      <div id="lanPre" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-        <div style="background:#1e293b88;border:1px solid #334155;border-radius:8px;padding:12px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;gap:8px">
+      <div id="lanPre" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div style="background:#1e293b88;border:1px solid #334155;border-radius:8px;padding:10px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;gap:8px">
           <div>
-            <div style="font-weight:700;color:#38bdf8;margin-bottom:4px">1. HOST A MATCH</div>
-            <div style="font-size:12px;color:#94a3b8">Create a room on your Wi-Fi / Hotspot and share the code or link.</div>
+            <div style="font-weight:700;color:#38bdf8;margin-bottom:3px">1. HOST A MATCH</div>
+            <div style="font-size:11.5px;color:#94a3b8">Create a room and share the 4-letter code.</div>
           </div>
-          <button id="lanHostBtn" class="playbtn" style="width:100%;font-size:15px;padding:10px">Host Match</button>
+          <button id="lanHostBtn" class="playbtn" style="width:100%;font-size:14px;padding:9px">Host Match</button>
         </div>
-        <div style="background:#1e293b88;border:1px solid #334155;border-radius:8px;padding:12px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;gap:8px">
+        <div style="background:#1e293b88;border:1px solid #334155;border-radius:8px;padding:10px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;gap:8px">
           <div>
-            <div style="font-weight:700;color:#22c55e;margin-bottom:4px">2. JOIN A MATCH</div>
-            <div style="font-size:12px;color:#94a3b8">Enter the 4-letter Room Code from the Host.</div>
+            <div style="font-weight:700;color:#22c55e;margin-bottom:3px">2. JOIN A MATCH</div>
+            <div style="font-size:11.5px;color:#94a3b8">Enter the Room Code from the Host.</div>
           </div>
           <div style="display:flex;gap:6px;justify-content:center">
             <input id="lanCodeIn" type="text" maxlength="4" placeholder="CODE" style="width:82px;text-align:center;text-transform:uppercase;letter-spacing:3px;padding:8px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px">
@@ -216,7 +216,7 @@
       </div>
       <div id="lanRoom" style="display:none;text-align:center">
         <div id="lanRole" style="font-size:12px;font-weight:700;color:#38bdf8;letter-spacing:1px"></div>
-        <div style="font-size:14px;color:#94a3b8;margin-top:4px">Room Code: <b id="lanCodeOut" style="font-size:26px;color:#fff;letter-spacing:4px"></b></div>
+        <div style="display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#94a3b8;margin-top:4px">Room Code: <b id="lanCodeOut" style="font-size:24px;color:#fff;letter-spacing:4px"></b><button id="lanCopyBtn" type="button" class="iconbtn" style="width:30px;height:30px" title="Copy Room Code"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;display:block"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
         <div id="lanPeers" style="margin:10px 0;font-size:14px;background:#0f172a88;border-radius:6px;padding:8px"></div>
         <div id="lanOptSum" style="margin:6px 0;font-size:12px;color:#94a3b8"></div>
         <div class="mrow">
@@ -293,16 +293,22 @@
   <div id="soloModal">
     <div class="mcard modal-card">
       <div class="mhead">
-        <div><h2>🎯 SOLO MATCH</h2><p>Select Map, Mode &amp; Difficulty</p></div>
+        <div><h2>SOLO MATCH</h2><p>Select Map, Mode &amp; Difficulty</p></div>
         <button id="soloClose" class="iconbtn" title="Back (Esc)">✕</button>
       </div>
       <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px">MAP</div>
       <div id="soloMapGrid" class="map-grid" style="margin-bottom:10px"></div>
-      <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px">MODE</div>
-      <div id="modeSel" class="mrow" style="margin-bottom:10px"></div>
-      <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px">DIFFICULTY</div>
-      <div id="diffSel" class="mrow" style="margin-bottom:14px"></div>
-      <button id="soloPlayBtn" class="playbtn" style="width:100%;font-size:16px">▶ DEPLOY</button>
+      <div id="soloRowGrid">
+        <div>
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px">MODE</div>
+          <div id="modeSel" class="mrow"></div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px">DIFFICULTY</div>
+          <div id="diffSel" class="mrow"></div>
+        </div>
+      </div>
+      <button id="soloPlayBtn" class="playbtn" style="width:100%;font-size:16px;margin-top:10px">▶ DEPLOY</button>
     </div>
   </div>
 
@@ -321,21 +327,22 @@
           <button id="menuFullBtn" class="iconbtn" title="Fullscreen"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;display:block"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
         </div>
       </div>
+      <div id="menuSetupPill" class="setup-pill">Overgrown Ruins • Endless • Normal</div>
       <p id="subStatus"></p>
       <p id="best"></p>
+
+      <div class="mactions">
+        <div class="main-choice">
+          <button id="playBtn" class="playbtn">▶ SOLO</button>
+          <button id="multiBtn" class="playbtn sec"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;display:inline-block"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> MULTIPLAYER</button>
+        </div>
+        <button id="quitBtn" class="mbtn" style="display:none;width:min(240px,80%);border-color:#ef4444;color:#fca5a5">✕ QUIT TO MENU</button>
+      </div>
 
       <div class="auth-card">
         <div id="authWarn" class="auth-hint"><span class="dot"></span> Set Callsign &amp; 4-digit PIN for Multiplayer &amp; Leaderboard</div>
         <div id="authBar" class="authbar"></div>
         <div id="careerCard" class="career-card" style="display:none"></div>
-      </div>
-
-      <div class="mactions">
-        <div class="main-choice">
-          <button id="playBtn" class="playbtn">▶ SOLO</button>
-          <button id="multiBtn" class="playbtn sec">📡 MULTIPLAYER</button>
-        </div>
-        <button id="quitBtn" class="mbtn" style="display:none;width:min(240px,80%);border-color:#ef4444;color:#fca5a5">✕ QUIT TO MENU</button>
       </div>
 
       <p class="mfoot">Headshots deal 2.4× damage • Esc to pause</p>

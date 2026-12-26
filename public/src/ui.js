@@ -245,7 +245,10 @@
     if (!el || !G.WEP_SKINS) return;
     const stats = getWepStats();
     const bw = getBestWave();
-    el.innerHTML = Object.values(G.WEP_SKINS).map(sk => {
+    const list = Object.values(G.WEP_SKINS);
+    const unlockedCount = list.filter(sk => isSkinUnlocked(sk.id)).length;
+    if ($('wepSkinsCount')) $('wepSkinsCount').textContent = `${unlockedCount}/${list.length}`;
+    el.innerHTML = list.map(sk => {
       const st = stats[sk.id] || { kills: 0, hs: 0 };
       const k = Math.min(sk.kills, st.kills || 0);
       const ok = isSkinUnlocked(sk.id);
@@ -406,6 +409,9 @@
     $('modeSel').innerHTML = Object.entries(G.MODES).map(([k, v]) => `<button class="mopt${G.mode === k ? ' on' : ''}" data-mode="${k}">${v.label}</button>`).join('');
     $('diffSel').innerHTML = Object.entries(G.DIFFS).map(([k, v]) => `<button class="mopt${G.diff === k ? ' on' : ''}" data-diff="${k}">${v.label}</button>`).join('');
     if ($('title').textContent === 'ARENA SHOOTER' && G.MAPS[G.map]) $('sub').textContent = G.MAPS[G.map].label;
+    if ($('menuSetupPill') && G.MAPS[G.map] && G.MODES[G.mode] && G.DIFFS[G.diff]) {
+      $('menuSetupPill').textContent = `${G.MAPS[G.map].label} • ${G.MODES[G.mode].label} • ${G.DIFFS[G.diff].label}`;
+    }
     $('modeSel').querySelectorAll('.mopt').forEach(b => {
       b.onclick = e => {
         e.stopPropagation();
@@ -450,7 +456,11 @@
       return;
     }
     $('lbList').innerHTML = `<div class="lbrow head"><span>#</span><span>Player</span><span>Score</span><span>Wave</span><span>Diff</span></div>` +
-      entries.map((e, i) => `<div class="lbrow${G.authName && e.name.toLowerCase() === G.authName.toLowerCase() ? ' me' : ''}"><span>${i + 1}</span><span>${esc(e.name)}</span><span>${e.score}</span><span>W${e.wave}</span><span class="lbdiff">${esc(e.diff || 'normal')}</span></div>`).join('');
+      entries.map((e, i) => {
+        const topCls = i === 0 ? ' top1' : i === 1 ? ' top2' : i === 2 ? ' top3' : '';
+        const meCls = G.authName && e.name.toLowerCase() === G.authName.toLowerCase() ? ' me' : '';
+        return `<div class="lbrow${topCls}${meCls}"><span>${i + 1}</span><span>${esc(e.name)}</span><span>${e.score}</span><span>W${e.wave}</span><span class="lbdiff">${esc(e.diff || 'normal')}</span></div>`;
+      }).join('');
   }
 
   async function fetchLb(mode) {
@@ -807,9 +817,6 @@
       $('lanMsg').textContent = '';
       fetch('/api/lan-info').then(r => r.json()).then(d => {
         if (d.urls && d.urls.length) lanBaseUrl = d.urls[0];
-        $('lanUrl').textContent = d.urls && d.urls.length
-          ? `Same Wi-Fi / Hotspot URL: ${d.urls[0]}`
-          : 'Connect all devices to the same Wi-Fi or mobile hotspot.';
         renderLan();
       }).catch(() => { });
       renderLan();
@@ -823,6 +830,15 @@
   $('lanHostBtn').onclick = () => { $('lanMsg').textContent = ''; G.net.host(); };
   $('lanOptsBtn').onclick = () => { $('lanOptsModal').style.display = 'flex'; };
   $('lanOptsClose').onclick = () => { $('lanOptsModal').style.display = 'none'; renderLan(); };
+  if ($('lanCopyBtn')) $('lanCopyBtn').onclick = async e => {
+    e.stopPropagation();
+    const code = $('lanCodeOut') ? $('lanCodeOut').textContent.trim() : '';
+    if (!code) return;
+    try { await navigator.clipboard.writeText(code); } catch { }
+    $('lanMsg').style.color = '#4ade80';
+    $('lanMsg').textContent = `Copied Room Code: ${code}`;
+    setTimeout(() => { if ($('lanMsg').textContent.startsWith('Copied')) { $('lanMsg').textContent = ''; $('lanMsg').style.color = '#f87171'; } }, 2000);
+  };
   if ($('lanRejoinBtn')) $('lanRejoinBtn').onclick = () => {
     const code = $('lanRejoinBtn').dataset.code;
     if (!code) return;
