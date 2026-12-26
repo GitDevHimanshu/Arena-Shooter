@@ -22,12 +22,12 @@ function loadLocalEnv() {
 }
 
 const UNLOCK_REQS = {
-  Pistol:  { kills: 600,  hs: 150 },
-  Rifle:   { kills: 1000, hs: 0 },
-  Shotgun: { kills: 750,  hs: 180 },
-  Sniper:  { kills: 550,  hs: 250 },
-  Rocket:  { kills: 500,  hs: 0 },
-  Knife:   { kills: 400,  hs: 0 }
+  Pistol: { kills: 600, hs: 150 },
+  Rifle: { kills: 1000, hs: 0 },
+  Shotgun: { kills: 750, hs: 180 },
+  Sniper: { kills: 550, hs: 250 },
+  Rocket: { kills: 500, hs: 0 },
+  Knife: { kills: 400, hs: 0 }
 };
 
 async function main() {
