@@ -504,8 +504,9 @@
   const orbShockGeo = new THREE.RingGeometry(0.75, 1.0, 28);
   const ORB = [];
   G.callOrbitalStrike = (pt, ally = true) => {
+    const p = G.V(pt.x, pt.y || 0, pt.z);
     const g = new THREE.Group();
-    g.position.copy(pt);
+    g.position.copy(p);
     const beam = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.7, depthWrite: false }));
     beam.position.y = 20; beam.scale.set(0.08, 1, 0.08);
     const core = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }));
@@ -516,9 +517,9 @@
     shock.rotation.x = -Math.PI / 2; shock.position.y = 0.12; shock.visible = false;
     g.add(beam, core, ring, shock);
     scene.add(g);
-    ORB.push({ g, beam, core, ring, shock, pt: pt.clone(), ally, t: 0, mainDone: false, afterDone: false });
-    if (snd.orbitalLock) snd.orbitalLock(pt);
-    else if (snd.jumpPad) snd.jumpPad(pt);
+    ORB.push({ g, beam, core, ring, shock, pt: p, ally, t: 0, mainDone: false, afterDone: false });
+    if (snd.orbitalLock) snd.orbitalLock(p);
+    else if (snd.jumpPad) snd.jumpPad(p);
   };
 
   G.updateFX = dt => {

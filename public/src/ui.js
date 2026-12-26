@@ -737,6 +737,17 @@
     const net = G.net;
     $('lanPre').style.display = net.inLobby ? 'none' : 'grid';
     $('lanRoom').style.display = net.inLobby ? 'block' : 'none';
+    const rWrap = $('lanRejoinWrap');
+    if (rWrap) {
+      let last = null;
+      try { last = JSON.parse(sessionStorage.getItem('arena_last_room') || 'null'); } catch { }
+      const valid = !net.inLobby && last && last.code && (Date.now() - (last.ts || 0) < 900000);
+      rWrap.style.display = valid ? 'block' : 'none';
+      if (valid && $('lanRejoinBtn')) {
+        $('lanRejoinBtn').textContent = `↻ Rejoin Room ${last.code}`;
+        $('lanRejoinBtn').dataset.code = last.code;
+      }
+    }
     if (!net.inLobby) return;
     $('lanRole').textContent = net.isHost ? 'HOSTING ROOM' : 'JOINED ROOM';
     $('lanCodeOut').textContent = net.code;
@@ -812,6 +823,13 @@
   $('lanHostBtn').onclick = () => { $('lanMsg').textContent = ''; G.net.host(); };
   $('lanOptsBtn').onclick = () => { $('lanOptsModal').style.display = 'flex'; };
   $('lanOptsClose').onclick = () => { $('lanOptsModal').style.display = 'none'; renderLan(); };
+  if ($('lanRejoinBtn')) $('lanRejoinBtn').onclick = () => {
+    const code = $('lanRejoinBtn').dataset.code;
+    if (!code) return;
+    $('lanMsg').textContent = '';
+    $('lanCodeIn').value = code;
+    G.net.join(code);
+  };
   $('lanJoinBtn').onclick = () => {
     const c = $('lanCodeIn').value.trim().toUpperCase();
     if (c.length !== 4) { $('lanMsg').textContent = 'Enter 4-character room code'; return; }
@@ -1244,6 +1262,17 @@
     const relVis = G.reloadT > 0 ? 'block' : 'none';
     if (_hud.relVis !== relVis) { _hud.relVis = relVis; $('relwrap').style.display = relVis; }
     if (G.reloadT > 0) $('relfill').style.width = ((1 - G.reloadT / G.relDur) * 100) + '%';
+    const rh = $('relHint');
+    if (rh) {
+      const cw = G.WEPS && G.WEPS[G.wIdx];
+      const showRel = G.playing && !G.dead && !G.knifeOut && G.reloadT <= 0 && cw && !cw.airdropOnly && ws.ammo <= Math.max(1, Math.floor(cw.mag * 0.2)) && (ws.res > 0 || G.net.active);
+      const rhDisp = showRel ? 'block' : 'none';
+      if (_hud.rhDisp !== rhDisp) {
+        _hud.rhDisp = rhDisp;
+        rh.style.display = rhDisp;
+        if (showRel) rh.textContent = isTouchMode() ? 'RELOAD' : 'RELOAD [R]';
+      }
+    }
     const ph = $('perfHud');
     if (ph) {
       const isMp = !!(G.net && G.net.active);

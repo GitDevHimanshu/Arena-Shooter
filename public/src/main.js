@@ -255,7 +255,7 @@
       G.updateEnemies(dt * 0.35, now);
       G.updateProjectiles(dt * 0.35);
       G.updateFX(dt * 0.35);
-      if (G.soloDeathT >= 3.0) {
+      if (G.soloDeathT >= 1.5) {
         G.showSoloDeathMenu(false);
       }
     } else if (G.playing && G.dead && G.net.active) {
@@ -531,7 +531,10 @@
       if (scoped) $('scopeOverlay').style.opacity = Math.min(1, (adsV - 0.65) / 0.35).toFixed(2);
     }
     if (!G.dead) {
-      $('cross').style.display = scoped ? 'none' : 'block';
+      const cr = $('cross');
+      cr.style.display = scoped ? 'none' : 'block';
+      const w = WEPS[G.wIdx];
+      cr.className = G.knifeOut ? 'cross-knife' : (w && w.orbital ? 'cross-orbital' : (w && w.scope ? 'cross-sniper' : (w && w.pellets > 1 ? 'cross-shotgun' : '')));
       const targetBloom = (G.jpAir ? 24 : G.ads ? 2 : (G.airborne ? 16 : sprinting ? 13 : moving ? 8 : G.crouching ? 3.5 : 5)) + Math.abs(G.kick) * 7;
       G.crossBloom += (targetBloom - G.crossBloom) * Math.min(1, dt * 16);
       $('cross').style.setProperty('--gap', G.crossBloom.toFixed(1) + 'px');

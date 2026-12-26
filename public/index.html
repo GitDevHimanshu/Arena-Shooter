@@ -55,7 +55,8 @@
         <circle cx="100" cy="112" r="0.65" fill="#38bdf8"/><circle cx="100" cy="124" r="0.65" fill="#38bdf8"/>
       </svg>
     </div>
-    <div id="cross"><span class="ct"></span><span class="cb"></span><span class="cl"></span><span class="cr"></span><div id="hitmark"></div></div>
+    <div id="cross"><div class="cring"></div><span class="ct"></span><span class="cb"></span><span class="cl"></span><span class="cr"></span><div id="hitmark"></div></div>
+    <div id="relHint">RELOAD [R]</div>
     <div id="dmgDir"><svg viewBox="0 0 100 100"><path d="M26 18 A42 42 0 0 1 74 18" fill="none" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/></svg></div>
     <div id="killfeed"></div>
     <div id="shieldBadge">🛡 SPAWN SHIELD</div>
@@ -209,6 +210,9 @@
             <button id="lanJoinBtn" class="mbtn" style="padding:8px 12px">Join</button>
           </div>
         </div>
+      </div>
+      <div id="lanRejoinWrap" style="display:none;margin-top:8px;text-align:center">
+        <button id="lanRejoinBtn" class="mbtn" style="width:100%;border-color:#38bdf8;color:#7dd3fc">↻ Rejoin Last Room</button>
       </div>
       <div id="lanRoom" style="display:none;text-align:center">
         <div id="lanRole" style="font-size:12px;font-weight:700;color:#38bdf8;letter-spacing:1px"></div>

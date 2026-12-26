@@ -225,6 +225,11 @@
         snd.shoot({ x: msg.ox, y: msg.oy, z: msg.oz });
         return;
       }
+      if (msg.t === 'orb') {
+        broadcastDc({ t: 'orb', x: msg.x, y: msg.y, z: msg.z, from: fromId }, fromId);
+        if (G.callOrbitalStrike) G.callOrbitalStrike({ x: msg.x, y: msg.y, z: msg.z }, false);
+        return;
+      }
       if (msg.t === 'mev') {
         broadcastDc(msg, fromId);
         if (msg.k === 'brk' && G.destructibles && G.destructibles[msg.i]) G.damageBarricade(G.destructibles[msg.i], 9999, true);
@@ -319,6 +324,10 @@
       if (msg.t === 'rk') {
         if (G.spawnVisualRocket) G.spawnVisualRocket(msg.ox, msg.oy, msg.oz, msg.vx, msg.vy, msg.vz);
         snd.shoot({ x: msg.ox, y: msg.oy, z: msg.oz });
+        return;
+      }
+      if (msg.t === 'orb') {
+        if (msg.from !== net.id && G.callOrbitalStrike) G.callOrbitalStrike({ x: msg.x, y: msg.y, z: msg.z }, false);
         return;
       }
       if (msg.t === 'mev') {
@@ -504,6 +513,7 @@
       if (msg.type === 'err') { if (net.onStatus) net.onStatus(msg.msg); return; }
       if (msg.type === 'created') {
         net.id = msg.id; net.code = msg.code; net.isHost = true; net.inLobby = true;
+        try { sessionStorage.setItem('arena_last_room', JSON.stringify({ code: msg.code, ts: Date.now() })); } catch { }
         net.opts.map = G.map || 'ruins';
         const ch = G.charCfg || {};
         net.myTeam = 'red';
@@ -511,6 +521,7 @@
         if (net.onLobbyUpdate) net.onLobbyUpdate();
       } else if (msg.type === 'joined') {
         net.id = msg.id; net.code = msg.code; net.isHost = false; net.inLobby = true;
+        try { sessionStorage.setItem('arena_last_room', JSON.stringify({ code: msg.code, ts: Date.now() })); } catch { }
         setupPeer(msg.hostId, false);
         if (net.onLobbyUpdate) net.onLobbyUpdate();
       } else if (msg.type === 'peer-join') {
@@ -613,6 +624,14 @@
     } else {
       sendDc(net.dcs.values().next().value, { t: 'adp', w: wIdx });
     }
+  };
+
+  net.sendOrbital = pt => {
+    if (G.callOrbitalStrike) G.callOrbitalStrike(pt, true);
+    if (!net.active) return;
+    const msg = { t: 'orb', x: +pt.x.toFixed(2), y: +(pt.y || 0).toFixed(2), z: +pt.z.toFixed(2), from: net.id };
+    if (net.isHost) broadcastDc(msg);
+    else sendDc(net.dcs.values().next().value, msg);
   };
 
   net.sendHit = (targetId, dmg, hs, wIdx) => {

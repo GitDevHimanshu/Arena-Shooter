@@ -704,7 +704,8 @@
       if (G.clampToMap) G.clampToMap(end, 0.6);
       spawnTracer(start, end, w.tr, 0.35);
       if (G.net && G.net.active) G.net.sendShoot(start.x, start.y, start.z, end.x, end.y, end.z, G.wIdx);
-      if (G.callOrbitalStrike) G.callOrbitalStrike(end, true);
+      if (G.net && G.net.active && G.net.sendOrbital) G.net.sendOrbital(end);
+      else if (G.callOrbitalStrike) G.callOrbitalStrike(end, true);
       G.airDropWep = -1; G.selSlot(G.slotIdx);
       return;
     }
