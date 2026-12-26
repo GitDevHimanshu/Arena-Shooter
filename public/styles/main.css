@@ -166,6 +166,7 @@ canvas { display: block; }
 #set input[type=checkbox]:checked::before { transform: translateX(18px); background: #fff; }
 #sEditHud { padding: 7px 12px !important; font-size: 13px !important; border-radius: 7px !important; border-color: #334155 !important; background: #0b1220 !important; }
 #sEditHud:hover { border-color: #38bdf8 !important; background: #1e293b !important; }
+#sGfx .mopt { padding: 5px 10px !important; font-size: 11px !important; }
 
 #touch { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; }
 #joy { position: absolute; left: 24px; bottom: 76px; width: 128px; height: 128px; border-radius: 50%; background: #fff1; border: 2px solid #fff4; pointer-events: auto; }

@@ -95,7 +95,8 @@
   const burstGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   function spawnDeathBurst(x, y, z, col) {
     const mat = new THREE.MeshBasicMaterial({ color: col });
-    for (let i = 0; i < 14; i++) {
+    const n = Math.max(4, Math.round(14 * (G.partMul || 1)));
+    for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(burstGeo, mat);
       m.position.set(x, y, z);
       scene.add(m);

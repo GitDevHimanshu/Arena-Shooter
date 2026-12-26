@@ -346,7 +346,8 @@
   G.spawnTracer = spawnTracer;
 
   function spawnSparks(pt, count = 5) {
-    for (let i = 0; i < count; i++) {
+    const n = Math.max(1, Math.round(count * (G.partMul || 1)));
+    for (let i = 0; i < n; i++) {
       const s = spPool[spCur];
       spCur = (spCur + 1) % spPool.length;
       s.m.position.copy(pt);
@@ -370,6 +371,7 @@
   let shCur = 0;
 
   function ejectShell() {
+    if ((G.partMul || 1) < 0.5) return;
     const s = shPool[shCur];
     shCur = (shCur + 1) % shPool.length;
     s.m.position.copy(cam.localToWorld(tA.set(0.28, -0.16, -0.46)));
@@ -394,7 +396,8 @@
   }
   let smCur = 0;
   function spawnSmoke(pt, count = 3) {
-    for (let i = 0; i < count; i++) {
+    const n = Math.max(1, Math.round(count * (G.partMul || 1)));
+    for (let i = 0; i < n; i++) {
       const s = smPool[smCur];
       smCur = (smCur + 1) % smPool.length;
       s.m.position.copy(pt);

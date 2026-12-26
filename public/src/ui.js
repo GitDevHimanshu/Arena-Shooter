@@ -3,11 +3,12 @@
   const { $, clamp, cam, ren, sun, cv, cols, groundAt, snd } = G;
 
   // Settings & persistence
-  const DEF_CFG = { sens: 1, inv: false, fov: 75, auto: false, holdAds: false, shad: true, vol: 0 };
+  const isTouchMode = (G.isTouchMode = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0);
+  const DEF_CFG = { sens: 1, inv: false, fov: 75, auto: false, holdAds: false, shad: true, vol: 0, gfx: isTouchMode() ? 'med' : 'high' };
   const cfg = (G.cfg = { ...DEF_CFG, ...JSON.parse(localStorage.getItem('arena_cfg') || '{}') });
   delete cfg.touch;
   cfg.auto = false;
-  const isTouchMode = (G.isTouchMode = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0);
+  if (!['low', 'med', 'high'].includes(cfg.gfx)) cfg.gfx = isTouchMode() ? 'med' : 'high';
 
   const menu = $('menu'), shopEl = $('shop'), setEl = $('set');
   G.keys = {};
@@ -21,15 +22,18 @@
   };
 
   function applyCfg() {
-    const touch = isTouchMode();
-    ren.setPixelRatio(touch ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, 2));
+    const g = cfg.gfx || (isTouchMode() ? 'med' : 'high');
+    const pr = g === 'low' ? 1 : g === 'med' ? Math.min(devicePixelRatio, 1.35) : Math.min(devicePixelRatio, 2);
+    ren.setPixelRatio(pr);
+    G.partMul = g === 'low' ? 0.35 : g === 'med' ? 0.7 : 1;
     ren.shadowMap.enabled = cfg.shad;
     sun.castShadow = cfg.shad;
-    const sm = touch ? 512 : 1024;
+    const sm = g === 'high' ? 1024 : 512;
     if (sun.shadow.mapSize.width !== sm) {
       sun.shadow.mapSize.set(sm, sm);
       if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     }
+    if ($('sGfx')) $('sGfx').querySelectorAll('[data-gfx]').forEach(b => b.classList.toggle('on', b.dataset.gfx === g));
     G.setMusicVol(cfg.vol / 100);
     cam.fov = cfg.fov;
     cam.updateProjectionMatrix();
@@ -47,6 +51,13 @@
     $(id).oninput = () => {
       cfg.sens = +$('sSens').value; cfg.inv = $('sInv').checked;
       cfg.fov = +$('sFov').value; cfg.auto = false; cfg.holdAds = $('sHoldAds').checked; cfg.shad = $('sShad').checked; cfg.vol = +$('sVol').value;
+      applyCfg();
+    };
+  });
+  if ($('sGfx')) $('sGfx').querySelectorAll('[data-gfx]').forEach(b => {
+    b.onclick = () => {
+      cfg.gfx = b.dataset.gfx;
+      cfg.shad = cfg.gfx !== 'low';
       applyCfg();
     };
   });
