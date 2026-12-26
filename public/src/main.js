@@ -60,7 +60,7 @@
     G.score = 0; G.wave = 0; G.spawnT = 0; G.waveDelay = 1.5; G.myKills = 0; G.myDeaths = 0;
     G.reloadT = 0; G.fireT = 0; G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
     G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0; G.jpAir = false;
-    G.ads = false; G.adsV = 0; G.dead = false; G.blitzT = 180; G.pendingSubmit = false; G.recoilPitch = 0; G.ggKills = 0;
+    G.ads = false; G.adsV = 0; G.dead = false; G.soloDeathAnim = false; G.soloDeathT = 0; G.blitzT = 180; G.pendingSubmit = false; G.recoilPitch = 0; G.ggKills = 0;
     G.airDropWep = -1; G.airDropT = 32;
     if (G.isGunGame && G.isGunGame() && G.setGunGameTier) G.setGunGameTier(0);
     G.velX = 0; G.velZ = 0;
@@ -157,11 +157,10 @@
     G.say('Respawned! (2s Spawn Shield)', 1.2);
   };
 
-  G.die = (timeUp = false) => {
-    G.dead = true; G.ads = false; G.playing = false; G.mouse = false; G.tFire = false; G.tCrouch = false;
+  G.showSoloDeathMenu = (timeUp = false) => {
+    G.playing = false;
+    G.soloDeathAnim = false;
     if (G.updateTouchUi) G.updateTouchUi();
-    if (!timeUp) snd.death();
-    if (document.pointerLockElement) document.exitPointerLock();
     if (G.score > bestScore) { bestScore = G.score; localStorage.setItem('arena_best_score', bestScore); }
     if (G.wave > bestWave) { bestWave = G.wave; localStorage.setItem('arena_best_wave', bestWave); }
     showBest();
@@ -172,6 +171,28 @@
     $('menu').style.display = 'flex';
     $('touch').style.display = 'none';
     G.submitScore();
+  };
+
+  G.die = (timeUp = false) => {
+    if (G.dead) return;
+    G.dead = true; G.ads = false; G.playing = false; G.mouse = false; G.tFire = false; G.tCrouch = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (timeUp) {
+      G.showSoloDeathMenu(true);
+      return;
+    }
+    snd.death();
+    gun.visible = false;
+    $('cross').style.display = 'none';
+    if ($('scopeOverlay')) $('scopeOverlay').style.display = 'none';
+    $('touch').style.display = 'none';
+    document.body.classList.add('dead-fx');
+    G.say('YOU DIED', 1.6);
+    G.soloDeathAnim = true;
+    G.soloDeathT = 0;
+    G.deathBaseY = cam.position.y;
+    G.deathFloorY = Math.max(0.45, groundAt(cam.position, 0.45, cam.position.y - G.eyeH) + 0.32);
+    G.deathRoll = (Math.random() < 0.5 ? 1 : -1) * 0.68;
   };
 
   function nextWave() {
@@ -222,7 +243,19 @@
 
     for (let i = 0; i < JP.length; i++) JP[i].m.rotation.y += dt * 2;
 
-    if (G.playing && G.dead && G.net.active) {
+    if (G.soloDeathAnim) {
+      G.soloDeathT += dt;
+      const p = Math.min(1, G.soloDeathT / 0.78);
+      const ease = 1 - Math.pow(1 - p, 3);
+      cam.position.y = G.deathBaseY + (G.deathFloorY - G.deathBaseY) * ease;
+      cam.rotation.set(G.pitch + 0.28 * ease, G.yaw, G.deathRoll * ease);
+      G.updateEnemies(dt * 0.35, now);
+      G.updateProjectiles(dt * 0.35);
+      G.updateFX(dt * 0.35);
+      if (G.soloDeathT >= 1.55) {
+        G.showSoloDeathMenu(false);
+      }
+    } else if (G.playing && G.dead && G.net.active) {
       G.deathT += dt;
       G.respawnLeft = Math.max(0, G.respawnLeft - dt);
       if ($('deathCam')) {
