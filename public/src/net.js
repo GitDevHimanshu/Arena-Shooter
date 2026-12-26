@@ -495,7 +495,10 @@
       dc.onmessage = e => handleData(peerId, e.data);
       dc.onclose = () => {
         const cur = net.dcs.get(peerId);
-        if (cur === dc) removeRemote(peerId);
+        if (cur === dc) {
+          removeRemote(peerId);
+          if (!net.isHost && net.active) closeRoomAndExit('Match was ended');
+        }
       };
     };
 
@@ -518,8 +521,17 @@
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${proto}//${location.host}/ws`);
     net.ws = ws;
-    ws.onopen = onOpen;
-    ws.onclose = () => { if (net.active) closeRoomAndExit('Match was ended'); };
+    ws.onopen = () => {
+      if (ws._hb) clearInterval(ws._hb);
+      ws._hb = setInterval(() => {
+        if (ws.readyState === 1) ws.send('{"type":"ping"}');
+      }, 25000);
+      if (onOpen) onOpen();
+    };
+    ws.onclose = () => {
+      if (ws._hb) clearInterval(ws._hb);
+      if (!net.isHost && net.active) closeRoomAndExit('Match was ended');
+    };
     ws.onerror = () => { if (net.onStatus) net.onStatus('Cannot connect to LAN server.'); };
     ws.onmessage = async e => {
       const msg = JSON.parse(e.data);

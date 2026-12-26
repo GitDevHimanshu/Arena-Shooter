@@ -164,6 +164,7 @@ wss.on('connection', ws => {
   ws.on('message', raw => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
+    if (msg.type === 'ping') return;
 
     if (msg.type === 'create') {
       const code = genCode();
