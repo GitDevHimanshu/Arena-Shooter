@@ -157,11 +157,6 @@
       if (net.isHost && net.active) net.savedStats.set(rp.name.toLowerCase(), { kills: rp.kills, deaths: rp.deaths, col: rp.col });
       net.roster.delete(id);
     }
-    if (net.isHost && net.active && net.roster.size <= 1) {
-      broadcastDc({ t: 'roomEnd' });
-      closeRoomAndExit('Match was ended');
-      return;
-    }
     if (net.onLobbyUpdate) net.onLobbyUpdate();
   }
 
