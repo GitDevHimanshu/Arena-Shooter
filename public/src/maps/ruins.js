@@ -221,10 +221,20 @@
         box(x, z, w, h, d, mossStone, 2, 0xb5b0a8, 0, 0.95);
       });
 
-      // Outer flank broken stone walls (breaking long perimeter sightlines, too tall to perch on from crates)
+      // Outer flank Ruin Gates (tall stone archways — walkable through the center, too tall to perch on)
       [[-50, -20, 2.2, 4.8, 9], [50, 20, 2.2, 4.8, 9], [-50, 20, 2.2, 4.8, 9], [50, -20, 2.2, 4.8, 9],
       [-20, -48, 9, 4.8, 2.2], [20, 48, 9, 4.8, 2.2], [-20, 48, 9, 4.8, 2.2], [20, -48, 9, 4.8, 2.2]].forEach(([x, z, w, h, d]) => {
-        box(x, z, w, h, d, mossStone, 2.5, 0x9ca3af, 0, 0.95);
+        const alongX = w > d;
+        const span = alongX ? w : d, thick = alongX ? d : w, off = span * 0.5 - thick * 0.5;
+        for (const s of [-1, 1]) {
+          const px = alongX ? x + s * off : x, pz = alongX ? z : z + s * off;
+          box(px, pz, thick, h, thick, mossStone, 2.5, 0x9ca3af, 0, 0.95);
+          decoBox(px, 0.25, pz, thick + 0.45, 0.5, thick + 0.45, mossStone, 2, 0x78716c);
+          decoBox(px, h - 0.22, pz, thick + 0.45, 0.44, thick + 0.45, mossStone, 2, 0x78716c);
+          decoBox(alongX ? px - s * (thick * 0.65) : px, h - 1.35, alongX ? pz : pz - s * (thick * 0.65), alongX ? 0.9 : thick * 0.9, 0.7, alongX ? thick * 0.9 : 0.9, mossStone, 2, 0x9ca3af);
+        }
+        box(x, z, alongX ? span : thick, 1.15, alongX ? thick : span, mossStone, 3, 0xa8a29e, h - 1.15, 0.95);
+        decoBox(x, h + 0.16, z, (alongX ? span : thick) + 0.5, 0.32, (alongX ? thick : span) + 0.5, mossStone, 3, 0x78716c);
       });
 
       // Scattered supply crates & low stone cover in open outer zones (deterministic for LAN sync)
