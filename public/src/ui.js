@@ -1325,4 +1325,37 @@
     $('boss').style.display = b ? 'block' : 'none';
     if (b) $('bossbar').style.width = Math.max(0, b.hp / b.max * 100) + '%';
   };
+
+  // Embedded PWA Install / Download App
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => { });
+  }
+  let pwaPrompt = null;
+  const pwaBtn = $('pwaBtn');
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || !!navigator.standalone;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (pwaBtn && isIos && !isStandalone) pwaBtn.style.display = 'flex';
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    pwaPrompt = e;
+    if (pwaBtn && !isStandalone) pwaBtn.style.display = 'flex';
+  });
+  window.addEventListener('appinstalled', () => {
+    pwaPrompt = null;
+    if (pwaBtn) pwaBtn.style.display = 'none';
+    if ($('subStatus')) $('subStatus').textContent = 'App installed! Launch Arena Shooter from your home screen.';
+  });
+  if (pwaBtn) {
+    pwaBtn.onclick = async e => {
+      e.stopPropagation();
+      if (pwaPrompt) {
+        pwaPrompt.prompt();
+        const choice = await pwaPrompt.userChoice.catch(() => null);
+        if (choice && choice.outcome === 'accepted') pwaBtn.style.display = 'none';
+        pwaPrompt = null;
+      } else if (isIos) {
+        if ($('subStatus')) $('subStatus').textContent = 'Tap Share in Safari, then "Add to Home Screen" to install!';
+      }
+    };
+  }
 })();
