@@ -80,6 +80,7 @@ canvas { display: block; }
 .ffa-end-list { width: 100%; box-sizing: border-box; margin: 0 0 10px; max-height: min(30vh, 210px); flex: 0 1 auto; }
 .ffa-acts { display: flex; flex-direction: row; justify-content: center; align-items: stretch; gap: 10px; width: 100%; }
 .ffa-acts .playbtn, .ffa-acts .mbtn { flex: 1 1 0; min-width: 0; max-width: 230px; width: auto !important; padding: 11px 12px; font-size: 13.5px; letter-spacing: 1px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.ffa-acts button:disabled { opacity: 0.45 !important; pointer-events: none !important; cursor: not-allowed !important; filter: grayscale(40%); }
 .ffa-wait-btn { opacity: 0.85 !important; cursor: default !important; border-color: rgba(56, 189, 248, 0.4) !important; color: #94a3b8 !important; background: rgba(15, 23, 42, 0.78) !important; }
 .ffa-wait-btn:hover { transform: none !important; background: rgba(15, 23, 42, 0.78) !important; color: #94a3b8 !important; }
 .wait-dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; animation: newPulse 1.2s ease-in-out infinite; flex-shrink: 0; }

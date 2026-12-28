@@ -189,10 +189,10 @@
     return best;
   }
 
-  let ggWinTimer = null;
+  let endWinTimer = null;
 
   function endMatch(reason) {
-    clearTimeout(ggWinTimer); ggWinTimer = null;
+    clearTimeout(endWinTimer); endWinTimer = null;
     net.ending = false;
     if (!net.isHost || !net.active) return;
     net.active = false;
@@ -202,6 +202,25 @@
       .sort((a, b) => (isGun ? (b.ggTier - a.ggTier) : 0) || b.kills - a.kills || a.deaths - b.deaths);
     broadcastDc({ t: 'end', reason, standings, teamScores: net.teamScores });
     if (net.onMatchEnd) net.onMatchEnd(reason, standings, net.teamScores);
+  }
+
+  function scheduleEnd(reason, banner, killer, target) {
+    if (net.ending || !net.isHost || !net.active) return;
+    net.ending = true;
+    const payload = {
+      t: 'fin',
+      banner: banner || '🏆 MATCH COMPLETE!',
+      killerId: killer ? killer.id : '',
+      killer: killer ? killer.name : '',
+      targetId: target ? target.id : ''
+    };
+    broadcastDc(payload);
+    if (payload.targetId === net.id && !G.dead) G.ffaDie(payload.killer, payload.killerId);
+    if (G.say) G.say(payload.banner, 1.3);
+    endWinTimer = setTimeout(() => {
+      net.ending = false;
+      endMatch(reason);
+    }, 1200);
   }
 
   function handleData(fromId, raw) {
@@ -295,13 +314,9 @@
         if (net.onMatchStart) net.onMatchStart(msg.sp, msg.rejoin);
         return;
       }
-      if (msg.t === 'ggfin') {
-        if (msg.targetId === net.id) {
-          if (!G.dead) G.ffaDie(msg.killer, msg.killerId);
-          if ($('deathTxt')) $('deathTxt').textContent = `⚔ KNIFED BY ${msg.killer || 'ENEMY'}!`;
-        } else if (G.say) {
-          G.say('⚔ FINAL KNIFE KILL!', 1.2);
-        }
+      if (msg.t === 'fin') {
+        if (msg.targetId === net.id && !G.dead) G.ffaDie(msg.killer, msg.killerId);
+        if (G.say) G.say(msg.banner || '🏆 MATCH COMPLETE!', 1.3);
         return;
       }
       if (msg.t === 'end') {
@@ -430,17 +445,7 @@
       if (target.id === net.id) G.ffaDie(target.killer, target.killerId);
       if (net.opts.teamMode === 'gun' && attacker && attacker.id !== target.id) {
         if ((attacker.ggTier || 0) >= 5) {
-          net.ending = true;
-          broadcastDc({ t: 'ggfin', killerId: attacker.id, killer: attacker.name, targetId: target.id });
-          if (target.id === net.id) {
-            if ($('deathTxt')) $('deathTxt').textContent = `⚔ KNIFED BY ${attacker.name || 'ENEMY'}!`;
-          } else if (G.say) {
-            G.say('⚔ FINAL KNIFE KILL!', 1.2);
-          }
-          ggWinTimer = setTimeout(() => {
-            net.ending = false;
-            endMatch(`${attacker.name} Won Gun Game!`);
-          }, 1200);
+          scheduleEnd(`${attacker.name} Won Gun Game!`, '⚔ FINAL KNIFE KILL!', attacker, target);
           return;
         }
         attacker.ggTier = (attacker.ggTier || 0) + 1;
@@ -454,9 +459,9 @@
       } else if (net.opts.killLimit > 0) {
         if (net.opts.teamMode === 'tdm') {
           const tk = attacker ? net.teamScores[attacker.team || 'red'] : 0;
-          if (tk >= net.opts.killLimit) endMatch(`${(attacker.team || 'red').toUpperCase()} Team Reached Kill Limit`);
+          if (tk >= net.opts.killLimit) scheduleEnd(`${(attacker.team || 'red').toUpperCase()} Team Reached Kill Limit`, '🏆 TEAM VICTORY!', attacker, target);
         } else if (attacker && attacker.kills >= net.opts.killLimit) {
-          endMatch('Kill Limit Reached');
+          scheduleEnd('Kill Limit Reached', '🏆 FINAL KILL!', attacker, target);
         }
       }
     }
@@ -641,7 +646,7 @@
 
   net.startMatch = () => {
     if (!net.isHost) return;
-    clearTimeout(ggWinTimer); ggWinTimer = null;
+    clearTimeout(endWinTimer); endWinTimer = null;
     net.ending = false;
     if (net.opts.teamMode === 'gun') { net.opts.timeLimit = 0; net.opts.wepRule = 'all'; }
     if (net.opts.randomMap) {
@@ -670,7 +675,7 @@
   };
 
   net.leave = () => {
-    clearTimeout(ggWinTimer); ggWinTimer = null;
+    clearTimeout(endWinTimer); endWinTimer = null;
     net.active = false; net.ending = false; net.inLobby = false; net.isHost = false; net.code = ''; net.matchT = 0; net.myPing = 0;
     G.spawnProt = false; G.killerId = null;
     net.savedStats.clear();
@@ -809,7 +814,7 @@
     if (net.isHost) {
       if (net.opts.timeLimit > 0 && !net.ending) {
         net.matchT = Math.max(0, net.matchT - 0.05);
-        if (net.matchT <= 0) { endMatch('Time Limit Reached'); return; }
+        if (net.matchT <= 0) { scheduleEnd('Time Limit Reached', '⏱ TIME UP!'); return; }
       }
       if (net.opts.teamMode !== 'gun' && !G.airDrop) {
         net.airDropT = (net.airDropT || 30) - 0.05;

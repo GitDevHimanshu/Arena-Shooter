@@ -942,10 +942,13 @@
   $('swapPrompt').onclick = () => { if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };
   $('swapPrompt').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };
 
+  let endUnlockT = null;
   $('lanStartBtn').onclick = () => G.net.startMatch();
   $('lanLeaveBtn').onclick = () => { G.net.leave(); renderLan(); };
-  $('ffaRematchBtn').onclick = () => { $('ffaEnd').style.display = 'none'; G.net.startMatch(); };
+  $('ffaRematchBtn').onclick = () => { if ($('ffaRematchBtn').disabled) return; $('ffaEnd').style.display = 'none'; G.net.startMatch(); };
   $('ffaLeaveBtn').onclick = () => {
+    if ($('ffaLeaveBtn').disabled) return;
+    clearTimeout(endUnlockT);
     $('ffaEnd').style.display = 'none';
     G.net.leave();
     G.reset();
@@ -962,6 +965,7 @@
   G.net.onLobbyUpdate = renderLan;
   G.net.onStatus = msg => { $('lanMsg').textContent = msg; renderLan(); };
   G.net.onMatchStart = (sp, rejoin) => {
+    clearTimeout(endUnlockT);
     lanOpen = false; lanEl.style.display = 'none';
     $('ffaEnd').style.display = 'none';
     G.reset(true);
@@ -983,6 +987,7 @@
     startPlay();
   };
   G.net.onRoomClosed = reason => {
+    clearTimeout(endUnlockT);
     G.playing = false; G.dead = false; G.ads = false; G.mouse = false; G.tFire = false; G.tCrouch = false;
     if (document.pointerLockElement) document.exitPointerLock();
     G.reset();
@@ -1057,6 +1062,14 @@
       }).join('');
     $('ffaRematchBtn').style.display = G.net.isHost ? 'inline-flex' : 'none';
     if ($('ffaWaitBtn')) $('ffaWaitBtn').style.display = G.net.isHost ? 'none' : 'inline-flex';
+    $('ffaRematchBtn').disabled = true;
+    $('ffaLeaveBtn').disabled = true;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    clearTimeout(endUnlockT);
+    endUnlockT = setTimeout(() => {
+      $('ffaRematchBtn').disabled = false;
+      $('ffaLeaveBtn').disabled = false;
+    }, 1500);
     $('ffaEnd').style.display = 'flex';
     const won = isTdm
       ? (winTeam !== 'draw' && (myRow ? myRow.team : G.net.myTeam) === winTeam ? 1 : 0)
