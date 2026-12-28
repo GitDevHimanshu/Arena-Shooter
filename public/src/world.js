@@ -656,9 +656,10 @@
     const w3 = mkW(); P(new THREE.BoxGeometry(0.09, 0.11, 0.52), wMatBlue, 0, 0, 0.08, w3); P(new THREE.CylinderGeometry(0.022, 0.025, 0.58, 8), wMatSteel, 0, 0.02, 0.46, w3).rotation.x = Math.PI / 2; P(new THREE.CylinderGeometry(0.035, 0.035, 0.26, 8), eye, 0, 0.11, 0.12, w3).rotation.x = Math.PI / 2;
     const w4 = mkW(); P(new THREE.CylinderGeometry(0.085, 0.085, 0.72, 10), wMatOlive, 0, 0.04, 0.1, w4).rotation.x = Math.PI / 2; P(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10), wMatGold, 0, 0.04, 0.36, w4).rotation.x = Math.PI / 2;
     const w5 = mkW(); P(new THREE.BoxGeometry(0.04, 0.1, 0.05), dark, 0, 0, 0, w5); P(new THREE.BoxGeometry(0.02, 0.04, 0.24), wMatSteel, 0, 0.02, 0.14, w5);
-    const wepModels = [w0, w1, w2, w3, w4, w5];
+    const w6 = mkW(); P(new THREE.BoxGeometry(0.09, 0.11, 0.36), dark, 0, 0, 0.08, w6); P(new THREE.BoxGeometry(0.06, 0.04, 0.24), wMatSteel, 0, 0.07, 0.1, w6);
+    const wepModels = [w0, w1, w2, w3, w4, w5, w6];
     const setWep = idx => {
-      const mIdx = idx === -1 ? 5 : (idx > 4 ? 4 : (idx ?? 1));
+      const mIdx = idx === -1 ? 5 : (idx === 6 ? 6 : (idx > 4 ? 4 : (idx ?? 1)));
       wepModels.forEach((w, i) => { w.visible = i === mIdx; });
     };
     setWep(1);

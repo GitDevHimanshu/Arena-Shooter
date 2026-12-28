@@ -27,6 +27,7 @@ const UNLOCK_REQS = {
   Shotgun: { kills: 750, hs: 180 },
   Sniper: { kills: 550, hs: 250 },
   Rocket: { kills: 500, hs: 0 },
+  SMG: { kills: 800, hs: 160 },
   Knife: { kills: 400, hs: 0 }
 };
 
@@ -85,6 +86,7 @@ async function main() {
         Shotgun: true,
         Sniper: true,
         Rocket: true,
+        SMG: true,
         Knife: true
       }
     };

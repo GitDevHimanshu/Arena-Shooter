@@ -256,12 +256,31 @@
         this.actionRot.x -= 0.45 * e;
         this.actionRot.z += 0.25 * e;
       }
-      if (G.ads || G.reloadT > 0 || G.knifeOut) G.inspectT = 0;
+      if (G.ads || G.reloadT > 0 || (G.boltCycleT || 0) > 0 || G.knifeSwingT > 0) G.inspectT = 0;
       if (G.inspectT > 0) {
         G.inspectT = Math.max(0, G.inspectT - this.dt);
-        const ins = Math.sin((G.inspectT / 1.8) * Math.PI);
-        this.actionPos.x -= 0.07 * ins * (1 - adsV);
-        this.actionRot.set(0.16 * ins, 0.65 * ins, -0.58 * ins);
+        const dur = G.inspectDur || 2.8;
+        const p = 1 - G.inspectT / dur;
+        const lift = Math.min(1, p / 0.16), drop = Math.min(1, (1 - p) / 0.22);
+        const env = Math.sin(lift * Math.PI * 0.5) * Math.sin(drop * Math.PI * 0.5);
+        if (G.knifeOut) {
+          const spinT = Math.max(0, Math.min(1, (p - 0.14) / 0.68));
+          const spin = spinT * spinT * (3 - 2 * spinT) * Math.PI * 2;
+          this.actionPos.x -= 0.08 * env;
+          this.actionPos.y += 0.03 * env;
+          this.actionPos.z += 0.07 * env;
+          this.actionRot.set(0.22 * env, spin + 0.35 * env, -0.45 * env);
+        } else {
+          // Smoothly inspect left side (p: 0..0.5) then flip to right side (p: 0.5..1)
+          const flipT = Math.max(0, Math.min(1, (p - 0.38) / 0.28));
+          const flip = flipT * flipT * (3 - 2 * flipT);
+          const yawAng = 0.82 * (1 - flip) - 0.72 * flip;
+          const rollAng = -0.58 * (1 - flip) + 0.48 * flip;
+          this.actionPos.x -= 0.09 * env * (1 - adsV);
+          this.actionPos.y += 0.028 * env;
+          this.actionPos.z += 0.055 * env;
+          this.actionRot.set(0.16 * env, yawAng * env, rollAng * env);
+        }
       }
 
       if (G.knifeSwingT > 0) {
@@ -280,14 +299,14 @@
           const s = p / 0.3;
           this.actionRot.x = -0.35 * s;
           this.actionRot.z = 0.38 * s;
-          if (wp && wp.mag) { wp.mag.position.y = wp.mag.userData.baseY - 0.22 * s; wp.mag.visible = s < 0.9; }
+          if (wp && wp.mag) { wp.mag.position.y = wp.mag.userData.baseY + (wp.mag.userData.dir || -1) * 0.22 * s; wp.mag.visible = s < 0.9; }
           if (wp && wp.hinge) wp.hinge.rotation.x = 0.55 * s;
         } else if (p < 0.72) {
           const s = (p - 0.3) / 0.42;
           this.actionRot.x = -0.35 + (s > 0.75 ? 0.08 * Math.sin((s - 0.75) * 4 * Math.PI) : 0);
           this.actionRot.z = 0.38;
           this.actionPos.y += s > 0.75 ? 0.025 * Math.sin((s - 0.75) * 4 * Math.PI) : 0;
-          if (wp && wp.mag) { wp.mag.visible = s > 0.25; wp.mag.position.y = wp.mag.userData.baseY - 0.22 * (1 - Math.min(1, s * 1.15)); }
+          if (wp && wp.mag) { wp.mag.visible = s > 0.25; wp.mag.position.y = wp.mag.userData.baseY + (wp.mag.userData.dir || -1) * 0.22 * (1 - Math.min(1, s * 1.15)); }
           if (wp && wp.hinge) wp.hinge.rotation.x = 0.55 * (1 - s);
         } else {
           const s = (p - 0.72) / 0.28;
@@ -299,6 +318,22 @@
           if (wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ + 0.06 * rack;
           if (wp && wp.hinge) wp.hinge.rotation.x = 0;
         }
+      } else if (G.boltCycleT > 0 && G.boltCycleDur > 0) {
+        G.boltCycleT = Math.max(0, G.boltCycleT - this.dt);
+        const p = 1 - G.boltCycleT / G.boltCycleDur;
+        const wp = G.wepParts && G.wepParts[G.wIdx];
+        const arch = Math.sin(Math.min(1, Math.max(0, (p - 0.08) / 0.84)) * Math.PI);
+        const boltPull = p < 0.15 ? 0 : (p < 0.52 ? (p - 0.15) / 0.37 : (p < 0.85 ? 1 - (p - 0.52) / 0.33 : 0));
+        this.actionRot.z += 0.28 * arch;
+        this.actionRot.x += 0.14 * arch;
+        this.actionPos.x -= 0.028 * arch;
+        this.actionPos.z += 0.022 * boltPull;
+        if (wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ + 0.085 * boltPull;
+        if (p >= 0.48 && !G.boltShellDone) {
+          G.boltShellDone = true;
+          if (G.ejectSniperShell) G.ejectSniperShell();
+        }
+        if (G.boltCycleT <= 0 && wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ;
       } else {
         const wp = G.wepParts && G.wepParts[G.wIdx];
         if (wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ + G.boltKick * 0.055;

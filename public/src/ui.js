@@ -741,7 +741,7 @@
   const lanEl = $('lan');
   let lanOpen = false, lanBaseUrl = location.origin;
 
-  const WEP_LABELS = { all: 'All Weapons', pistol: 'Pistols Only', rifle: 'Rifles Only', shotgun: 'Shotguns Only', sniper: 'Snipers Only', rocket: 'Rockets Only' };
+  const WEP_LABELS = { all: 'All Weapons', pistol: 'Pistols Only', smg: 'SMGs Only', rifle: 'Rifles Only', shotgun: 'Shotguns Only', sniper: 'Snipers Only', rocket: 'Rockets Only' };
 
   G.addKillFeed = (attacker, wep, victim, hs, sk) => {
     const kf = $('killfeed');
@@ -1147,7 +1147,7 @@
       else if (n === G.slots.length + 1 && G.airDropWep >= 5 && G.selAirDrop) G.selAirDrop();
       else if (n < G.slots.length) G.selSlot(n);
     }
-    if (e.code === 'KeyI' && !G.knifeOut && G.reloadT <= 0 && !G.ads) G.inspectT = 1.8;
+    if ((e.code === 'KeyY' || e.code === 'KeyI') && G.triggerInspect) G.triggerInspect();
   });
   addEventListener('keyup', e => {
     G.keys[e.code] = false;

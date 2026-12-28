@@ -13,7 +13,7 @@
   G.spawnT = 0; G.waveDelay = 1.5; G.reloadT = 0; G.relDur = 1; G.fireT = 0;
   G.vy = 0; G.yaw = 0; G.pitch = 0; G.eyeH = 1.7;
   G.overT = 0; G.shake = 0; G.streak = 0; G.streakT = 0;
-  G.kick = 0; G.recoilPitch = 0; G.boltKick = 0; G.drawT = 0; G.landDip = 0; G.camRoll = 0; G.inspectT = 0; G.crossBloom = 5; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0; G.fps = 60;
+  G.kick = 0; G.recoilPitch = 0; G.recoilYaw = 0; G.boltKick = 0; G.drawT = 0; G.landDip = 0; G.camRoll = 0; G.inspectT = 0; G.crossBloom = 5; G.meleeT = 0; G.msgT = 0; G.pst = 0; G.blitzT = 180; G.velX = 0; G.velZ = 0; G.swayX = 0; G.swayY = 0; G.prevYaw = 0; G.prevPitch = 0; G.fps = 60;
   let _fpsCnt = 0, _fpsT = performance.now();
 
   let bestScore = +(localStorage.getItem('arena_best_score') || 0);
@@ -39,7 +39,7 @@
     if (keepNet && G.net) {
       const rule = (G.net.opts && G.net.opts.wepRule) || 'all';
       if (rule === 'all') {
-        G.slots = [0, 1, 2, 3, 4];
+        G.slots = [0, 1, 6, 2, 3, 4];
       } else {
         const allow = G.allowedWeps ? G.allowedWeps() : [0];
         G.slots = allow[0] === 0 ? [0, -1] : [allow[0], 0];
@@ -47,7 +47,7 @@
     } else {
       G.slots = [0, -1];
     }
-    G.semiLock = false;
+    G.semiLock = false; G.boltCycleT = 0; G.boltShellDone = false;
     G.slotIdx = 0;
     G.wIdx = G.slots[0];
     G.knifeOut = false; G.knifeSwingT = 0;
@@ -352,7 +352,7 @@
       G.camRoll += (-strafeCam * 0.022 - G.camRoll) * Math.min(1, dt * 10);
       G.landDip += (0 - G.landDip) * Math.min(1, dt * 11);
       G.shake = Math.max(0, G.shake - dt * 2.4);
-      const adsTarget = (G.ads && G.reloadT <= 0 && !G.knifeOut && !G.jpAir) ? 1 : 0;
+      const adsTarget = (G.ads && G.reloadT <= 0 && (G.boltCycleT || 0) <= 0 && !G.knifeOut && !G.jpAir) ? 1 : 0;
       G.adsV = (G.adsV || 0) + (adsTarget - (G.adsV || 0)) * (1 - Math.exp(-16 * dt));
       const scopeSway = (G.adsV > 0.72 && WEPS[G.wIdx].scope) ? 0.0022 : 0;
       const jpWobble = G.jpAir ? 0.009 : 0;
@@ -386,7 +386,7 @@
           if (G.net && G.net.active) {
             ws.ammo = w.mag;
           } else {
-            const n = Math.min(w.mag - ws.ammo, ws.res);
+            const n = Math.min(w.mag - ws.ammo, Math.max(0, ws.res || 0));
             ws.ammo += n; ws.res -= n;
           }
           G.renderWepHud();
@@ -453,8 +453,8 @@
         } else if (dist < 1.6 && k.d.type !== 'wep') {
           if (k.d.type === 'hp') { G.hp = Math.min(G.maxHp, G.hp + 25); G.say(k.d.msg, 1.2); }
           else if (k.d.type === 'ammo' || k.d.type === 'skillAmmo') {
-            const amt = k.d.type === 'skillAmmo' ? [4, 6, 2, 1, 1] : null;
-            G.slots.forEach(j => { if (j >= 0) G.wState[j].res += amt ? amt[j] : Math.max(1, Math.ceil(WEPS[j].mag * 0.5)); });
+            const amt = k.d.type === 'skillAmmo' ? [4, 6, 2, 1, 1, 0, 10] : null;
+            G.slots.forEach(j => { if (j >= 0) G.wState[j].res += (amt && amt[j] !== undefined) ? amt[j] : Math.max(1, Math.ceil(WEPS[j].mag * 0.5)); });
             G.renderWepHud(); G.say(k.d.msg, 1.2);
           } else { G.overT = 6; G.say(k.d.msg, 1.2); }
           snd.reload(); scene.remove(k.m); PK.splice(i, 1);
@@ -489,16 +489,18 @@
             if (G.wave > 0) {
               if (G.diff !== 'hard') G.hp = Math.min(G.maxHp, G.hp + (G.mode === 'boss' ? 50 : 25));
               G.slots.forEach(j => { if (j >= 0) G.wState[j].res += Math.max(1, Math.ceil(WEPS[j].mag * 0.35)); });
-              if (G.wave < 5 && !G.slots.includes(G.wave) && G.spawnWepCrate) {
-                G.spawnWepCrate(0, 14, G.wave);
-                G.say(`${WEPS[G.wave].name} Crate spawned at Temple!`, 2.2);
+              const waveWeps = [6, 1, 2, 3, 4];
+              const wCrate = waveWeps[G.wave - 1];
+              if (wCrate != null && !G.slots.includes(wCrate) && G.spawnWepCrate) {
+                G.spawnWepCrate(0, 14, wCrate);
+                G.say(`${WEPS[wCrate].name} Crate spawned at Temple!`, 2.2);
               }
             }
             nextWave(); G.waveDelay = G.mode === 'blitz' ? 1.2 : 3; G.renderWepHud();
           }
         }
         G.updateEnemies(dt, now);
-        if (!G.airDrop && G.airDropWep < 5) {
+        if (!G.airDrop && G.airDropWep < 0) {
           G.airDropT -= dt;
           if (G.airDropT <= 0) {
             G.airDropT = 65;
@@ -524,6 +526,11 @@
       G.recoilPitch -= rec;
       G.pitch = Math.max(-1.5, Math.min(1.5, G.pitch - rec));
     } else G.recoilPitch = 0;
+    if (Math.abs(G.recoilYaw || 0) > 0.0001) {
+      const recY = G.recoilYaw * Math.min(1, dt * (G.fireT > 0 ? 2.5 : 8.5));
+      G.recoilYaw -= recY;
+      G.yaw -= recY;
+    } else G.recoilYaw = 0;
 
     const moving = G.keys.KeyW || G.keys.KeyS || G.keys.KeyA || G.keys.KeyD || G.joyX || G.joyY;
     const sprinting = G.playing && G.sprinting && moving && !G.ads && G.reloadT <= 0 && G.fireT <= 0;

@@ -201,6 +201,12 @@
           tone(250, 0.09, { type: 'sawtooth', v: 0.16, sl: -160, lp: 1100, t });
           noise(0.18, { v: 0.26, f: 1700, t: t + 0.01 });
           tone(1450, 0.02, { type: 'triangle', v: 0.08, sl: -400, t: t + 0.03 });
+        } else if (w === 6) {
+          // SMG: crisp high-RPM tactical snap + tight punch + short tail
+          noise(0.03, { v: 0.34, f: 4600, hp: 1, t });
+          tone(220, 0.08, { type: 'sine', v: 0.32, sl: -130, t });
+          tone(280, 0.06, { type: 'sawtooth', v: 0.14, sl: -150, lp: 1200, t });
+          noise(0.11, { v: 0.2, f: 2200, t: t + 0.008 });
         } else {
           // Assault Rifle: aggressive tactical crack + sub thump + gritty growl + echo tail
           noise(0.045, { v: 0.42, f: 4000, hp: 1, t });
@@ -214,6 +220,15 @@
     growl(p, t) { A(() => tone(t === 'boss' ? 45 : t === 'tank' ? 60 : R(80, 130), 0.5, { p, type: 'sawtooth', v: 0.12, sl: -20, lp: 400 })); },
     shoot(p) { A(() => { noise(0.1, { p, v: 0.25, f: 3000, hp: 1 }); tone(500, 0.15, { p, v: 0.1, sl: -350 }); }); },
     dryFire() { A(() => { tone(1350, 0.018, { type: 'triangle', v: 0.14, sl: -450 }); noise(0.015, { v: 0.08, f: 4200, hp: 1 }); }); },
+    boltCycle() {
+      A(() => {
+        const t = ac.currentTime;
+        noise(0.045, { v: 0.14, f: 3400, hp: 1, t });
+        tone(680, 0.032, { type: 'triangle', v: 0.12, sl: 180, t });
+        tone(920, 0.028, { type: 'triangle', v: 0.13, sl: -160, t: t + 0.14 });
+        noise(0.035, { v: 0.11, f: 4200, hp: 1, t: t + 0.14 });
+      });
+    },
     jumpPad() {
       A(() => {
         const t = ac.currentTime;
@@ -304,6 +319,12 @@
           noise(0.1, { v: 0.18, f: 900, t: t + dur * 0.48 });
           tone(280, 0.06, { type: 'triangle', v: 0.18, sl: -120, t: t + dur * 0.82 });
           tone(160, 0.07, { type: 'sine', v: 0.26, sl: -70, t: t + dur * 0.85 });
+        } else if (w === 6) {
+          // SMG: crisp high-RPM tactical snap + tight punch + short tail
+          noise(0.03, { v: 0.34, f: 4600, hp: 1, t });
+          tone(220, 0.08, { type: 'sine', v: 0.32, sl: -130, t });
+          tone(280, 0.06, { type: 'sawtooth', v: 0.14, sl: -150, lp: 1200, t });
+          noise(0.11, { v: 0.2, f: 2200, t: t + 0.008 });
         } else {
           // Generic pickup/equip chime
           tone(420, 0.04, { v: 0.09, t });
