@@ -1256,6 +1256,7 @@
   };
   $('tSet').onclick = e => { e.stopPropagation(); if (!hudEditing) toggleSet(); };
   $('tFull').onclick = toggleFullscreen;
+  if ($('tInspect')) $('tInspect').onclick = e => { e.stopPropagation(); if (!hudEditing && G.triggerInspect) G.triggerInspect(); };
   if ($('menuFullBtn')) $('menuFullBtn').onclick = toggleFullscreen;
 
   // Customizable Mobile Touch HUD Layout Editor
