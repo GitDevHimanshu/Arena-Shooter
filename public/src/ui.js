@@ -778,12 +778,15 @@
     $('lanStartBtn').style.display = net.isHost ? 'inline-block' : 'none';
     $('lanOptsBtn').style.display = net.isHost ? 'inline-block' : 'none';
     if ($('lanCopyBtn')) $('lanCopyBtn').style.display = net.isHost ? 'inline-flex' : 'none';
+    const isGun = net.opts.teamMode === 'gun';
     const ml = (G.MAPS[net.opts.map || 'ruins'] || {}).label || 'Overgrown Ruins';
-    const tm = net.opts.teamMode === 'tdm' ? 'TDM (Red vs Blue)' : (net.opts.teamMode === 'gun' ? 'Gun Game' : 'FFA');
+    const tm = net.opts.teamMode === 'tdm' ? 'TDM (Red vs Blue)' : (isGun ? 'Gun Game' : 'FFA');
     const kl = net.opts.killLimit > 0 ? `${net.opts.killLimit} Kills` : 'Unlimited Kills';
     const tl = net.opts.timeLimit > 0 ? `${Math.round(net.opts.timeLimit / 60)} Min` : 'No Time Limit';
     const wl = WEP_LABELS[net.opts.wepRule || 'all'] || 'All Weapons';
-    $('lanOptSum').textContent = `${tm}  •  ${ml}  •  ${kl}  •  ${tl}  •  ${wl}`;
+    $('lanOptSum').textContent = isGun
+      ? `${tm}  •  ${ml}  •  6 Tiers (Knife Win)  •  Unlimited Time`
+      : `${tm}  •  ${ml}  •  ${kl}  •  ${tl}  •  ${wl}`;
     if (net.isHost) {
       renderMapGrid('lanMapGrid', net.opts.map || G.map, id => {
         G.net.setOpts({ map: id });
@@ -793,6 +796,7 @@
       $('optKills').value = String(net.opts.killLimit);
       $('optTime').value = String(net.opts.timeLimit);
       $('optWeps').value = net.opts.wepRule || 'all';
+      if (typeof syncLanOptVisibility === 'function') syncLanOptVisibility();
     }
     const isTdm = net.opts.teamMode === 'tdm';
     if (net.isHost) {
@@ -843,7 +847,7 @@
 
   $('lanClose').onclick = () => { $('lanOptsModal').style.display = 'none'; toggleLan(false); };
   $('lanHostBtn').onclick = () => { $('lanMsg').textContent = ''; G.net.host(); };
-  $('lanOptsBtn').onclick = () => { $('lanOptsModal').style.display = 'flex'; };
+  $('lanOptsBtn').onclick = () => { if (typeof syncLanOptVisibility === 'function') syncLanOptVisibility(); $('lanOptsModal').style.display = 'flex'; };
   $('lanOptsClose').onclick = () => { $('lanOptsModal').style.display = 'none'; renderLan(); };
   if ($('lanCopyBtn')) $('lanCopyBtn').onclick = async e => {
     e.stopPropagation();
@@ -882,18 +886,48 @@
       $('subStatus').textContent = `Set your Callsign & PIN to join room ${code}.`;
     }
   }
-  const pushLanOpts = () => {
-    G.net.setOpts({
-      teamMode: $('optTeam') ? $('optTeam').value : 'ffa',
-      killLimit: +$('optKills').value,
-      timeLimit: +$('optTime').value,
-      wepRule: $('optWeps').value
+  let savedNonGunTime = '300', savedNonGunWep = 'all';
+  function syncLanOptVisibility() {
+    const isGun = ($('optTeam') ? $('optTeam').value : 'ffa') === 'gun';
+    const show = isGun ? 'none' : '';
+    ['optTime', 'optWeps'].forEach(id => {
+      const el = $(id), lbl = document.querySelector(`label[for="${id}"]`);
+      if (el) el.style.display = show;
+      if (lbl) lbl.style.display = show;
     });
+  }
+  const pushLanOpts = () => {
+    const teamMode = $('optTeam') ? $('optTeam').value : 'ffa';
+    const isGun = teamMode === 'gun';
+    if (!isGun) {
+      if ($('optTime') && $('optTime').value !== '0') savedNonGunTime = $('optTime').value;
+      if ($('optWeps')) savedNonGunWep = $('optWeps').value;
+    }
+    G.net.setOpts({
+      teamMode,
+      killLimit: +$('optKills').value,
+      timeLimit: isGun ? 0 : +$('optTime').value,
+      wepRule: isGun ? 'all' : $('optWeps').value
+    });
+    syncLanOptVisibility();
   };
-  if ($('optTeam')) $('optTeam').onchange = pushLanOpts;
+  if ($('optTeam')) $('optTeam').onchange = () => {
+    const isGun = $('optTeam').value === 'gun';
+    if (isGun) {
+      if ($('optTime') && $('optTime').value !== '0') savedNonGunTime = $('optTime').value;
+      if ($('optWeps')) savedNonGunWep = $('optWeps').value;
+      if ($('optTime')) $('optTime').value = '0';
+      if ($('optWeps')) $('optWeps').value = 'all';
+    } else {
+      if ($('optTime') && $('optTime').value === '0') $('optTime').value = savedNonGunTime || '300';
+      if ($('optWeps')) $('optWeps').value = savedNonGunWep || 'all';
+    }
+    pushLanOpts();
+  };
   $('optKills').onchange = pushLanOpts;
   $('optTime').onchange = pushLanOpts;
   $('optWeps').onchange = pushLanOpts;
+  syncLanOptVisibility();
   $('swapPrompt').onclick = () => { if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };
   $('swapPrompt').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };
 

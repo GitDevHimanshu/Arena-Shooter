@@ -189,7 +189,11 @@
     return best;
   }
 
+  let ggWinTimer = null;
+
   function endMatch(reason) {
+    clearTimeout(ggWinTimer); ggWinTimer = null;
+    net.ending = false;
     if (!net.isHost || !net.active) return;
     net.active = false;
     const isGun = net.opts.teamMode === 'gun';
@@ -291,6 +295,15 @@
         if (net.onMatchStart) net.onMatchStart(msg.sp, msg.rejoin);
         return;
       }
+      if (msg.t === 'ggfin') {
+        if (msg.targetId === net.id) {
+          if (!G.dead) G.ffaDie(msg.killer, msg.killerId);
+          if ($('deathTxt')) $('deathTxt').textContent = `⚔ KNIFED BY ${msg.killer || 'ENEMY'}!`;
+        } else if (G.say) {
+          G.say('⚔ FINAL KNIFE KILL!', 1.2);
+        }
+        return;
+      }
       if (msg.t === 'end') {
         net.active = false;
         if (msg.teamScores) net.teamScores = msg.teamScores;
@@ -389,7 +402,7 @@
   function applyDamage(targetId, attackerId, dmg, hs, wIdx) {
     const target = net.roster.get(targetId);
     const attacker = net.roster.get(attackerId);
-    if (!target || target.dead || target.protT > 0) return;
+    if (!target || target.dead || target.protT > 0 || net.ending) return;
     if (net.opts.teamMode === 'tdm' && attacker && attacker.id !== target.id && attacker.team === target.team) return;
     target.hp -= dmg;
     if (target.id === net.id) G.hurt(0, attacker ? { x: attacker.x, z: attacker.z } : null);
@@ -417,7 +430,17 @@
       if (target.id === net.id) G.ffaDie(target.killer, target.killerId);
       if (net.opts.teamMode === 'gun' && attacker && attacker.id !== target.id) {
         if ((attacker.ggTier || 0) >= 5) {
-          endMatch(`${attacker.name} Won Gun Game!`);
+          net.ending = true;
+          broadcastDc({ t: 'ggfin', killerId: attacker.id, killer: attacker.name, targetId: target.id });
+          if (target.id === net.id) {
+            if ($('deathTxt')) $('deathTxt').textContent = `⚔ KNIFED BY ${attacker.name || 'ENEMY'}!`;
+          } else if (G.say) {
+            G.say('⚔ FINAL KNIFE KILL!', 1.2);
+          }
+          ggWinTimer = setTimeout(() => {
+            net.ending = false;
+            endMatch(`${attacker.name} Won Gun Game!`);
+          }, 1200);
           return;
         }
         attacker.ggTier = (attacker.ggTier || 0) + 1;
@@ -599,6 +622,7 @@
 
   net.setOpts = opts => {
     net.opts = { ...net.opts, ...opts };
+    if (net.opts.teamMode === 'gun') { net.opts.timeLimit = 0; net.opts.wepRule = 'all'; }
     if (net.opts.map && G.map !== net.opts.map && G.loadMap) G.loadMap(net.opts.map);
     if (net.isHost) broadcastDc({ t: 'opts', opts: net.opts });
   };
@@ -617,6 +641,9 @@
 
   net.startMatch = () => {
     if (!net.isHost) return;
+    clearTimeout(ggWinTimer); ggWinTimer = null;
+    net.ending = false;
+    if (net.opts.teamMode === 'gun') { net.opts.timeLimit = 0; net.opts.wepRule = 'all'; }
     net.opts.map = net.opts.map || G.map || 'ruins';
     if (G.map !== net.opts.map && G.loadMap) G.loadMap(net.opts.map);
     net.active = true;
@@ -637,7 +664,8 @@
   };
 
   net.leave = () => {
-    net.active = false; net.inLobby = false; net.isHost = false; net.code = ''; net.matchT = 0; net.myPing = 0;
+    clearTimeout(ggWinTimer); ggWinTimer = null;
+    net.active = false; net.ending = false; net.inLobby = false; net.isHost = false; net.code = ''; net.matchT = 0; net.myPing = 0;
     G.spawnProt = false; G.killerId = null;
     net.savedStats.clear();
     for (const id of [...net.remotes.keys()]) removeRemote(id);
@@ -773,7 +801,7 @@
     const sprint = !!(G.keys.ShiftLeft && moving && !crouch && !G.ads);
 
     if (net.isHost) {
-      if (net.opts.timeLimit > 0) {
+      if (net.opts.timeLimit > 0 && !net.ending) {
         net.matchT = Math.max(0, net.matchT - 0.05);
         if (net.matchT <= 0) { endMatch('Time Limit Reached'); return; }
       }
@@ -800,7 +828,7 @@
       }
       for (const pl of net.roster.values()) {
         if (pl.protT > 0) pl.protT = Math.max(0, pl.protT - 0.05);
-        if (pl.dead) {
+        if (pl.dead && !net.ending) {
           pl.respT -= 0.05;
           if (pl.respT <= 0) {
             const sp = pickSafeSpawn();
