@@ -197,7 +197,7 @@
     Knife: makeSkinMats(0x0f172a, 0xf43f5e, 0x881337, 0xfb7185, 0xe11d48, 1.1)
   };
 
-  const WEAPON_GROUPS = { Pistol: mPistol, Rifle: mRifle, Shotgun: mShot, Sniper: mSniper, Rocket: mRock, SMG: mSmg, Knife: mKnife };
+  const WEAPON_GROUPS = (G.WEAPON_GROUPS = { Pistol: mPistol, Rifle: mRifle, Shotgun: mShot, Sniper: mSniper, Rocket: mRock, SMG: mSmg, Knife: mKnife });
 
   // Physical 3D Geometry Transformations per Mastery Skin
   const skPistol = new THREE.Group();

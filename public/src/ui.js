@@ -254,6 +254,51 @@
     const st = getWepStats()[wName] || { kills: 0, hs: 0 };
     return (st.kills || 0) >= sk.kills && (!sk.hs || (st.hs || 0) >= sk.hs) && (!sk.wave || getBestWave() >= sk.wave);
   }
+  let wRen = null, wScene = null, wCam = null;
+  const skinThumbCache = {};
+  function getWepSkinThumb(wName) {
+    if (skinThumbCache[wName]) return skinThumbCache[wName];
+    if (!G.WEAPON_GROUPS || !G.WEAPON_GROUPS[wName] || !G.applyWepSkins) return '';
+    if (!wRen) {
+      wRen = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      wRen.setPixelRatio(1);
+      wRen.setSize(180, 84, false);
+      wScene = new THREE.Scene();
+      wCam = new THREE.PerspectiveCamera(34, 180 / 84, 0.02, 10);
+      wScene.add(new THREE.HemisphereLight(0xf8fafc, 0x0f172a, 1.35));
+      const dl1 = new THREE.DirectionalLight(0xffffff, 1.45); dl1.position.set(2, 3, 3); wScene.add(dl1);
+      const dl2 = new THREE.DirectionalLight(0x7dd3fc, 0.65); dl2.position.set(-2, -1, -2); wScene.add(dl2);
+    }
+    const grp = G.WEAPON_GROUPS[wName];
+    const prevEq = { ...(G.equippedWepSkins || {}) };
+    const prevVis = grp.visible;
+    G.applyWepSkins({ [wName]: true });
+    grp.visible = true;
+    const clone = grp.clone(true);
+    clone.position.set(0, 0, 0);
+    clone.rotation.set(0, 0, 0);
+    clone.traverse(n => { if (n.userData && n.userData.isHand) n.visible = false; });
+    const piv = new THREE.Group();
+    piv.add(clone);
+    piv.rotation.set(0.14, wName === 'Knife' ? 0.55 : 0.95, wName === 'Knife' ? -0.35 : 0.05);
+    piv.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(piv);
+    const center = box.getCenter(new THREE.Vector3());
+    const sz = box.getSize(new THREE.Vector3());
+    piv.position.sub(center);
+    wScene.add(piv);
+    const dist = Math.max(sz.x * 0.65, sz.y * 1.45, sz.z * 0.6) / Math.tan((34 * Math.PI) / 360) * 0.68;
+    wCam.position.set(0, 0, Math.max(0.32, dist));
+    wCam.lookAt(0, 0, 0);
+    wRen.render(wScene, wCam);
+    const url = wRen.domElement.toDataURL('image/png');
+    wScene.remove(piv);
+    grp.visible = prevVis;
+    G.applyWepSkins(prevEq);
+    skinThumbCache[wName] = url;
+    return url;
+  }
+
   function renderWepSkins() {
     const el = $('wepSkinsGrid');
     if (!el || !G.WEP_SKINS) return;
@@ -276,8 +321,10 @@
         reqTxt += ` • W${bw}/${sk.wave}`;
         pct = Math.min(1, (pct + Math.min(1, bw / sk.wave)) * 0.5);
       }
+      const thumb = getWepSkinThumb(sk.id);
       return `<div class="wskin-card${ok ? ' unlocked' : ''}${eq ? ' on' : ''}" style="--sk:${sk.color}">
         <div class="ws-top"><span class="ws-wep">${sk.id}</span><span class="ws-name">${sk.name}</span></div>
+        ${thumb ? `<div class="ws-prev-wrap"><img class="ws-prev" src="${thumb}" alt="${sk.name}"></div>` : ''}
         <div class="ws-desc">${sk.desc}</div>
         <div class="ws-bar"><div class="ws-fill" style="width:${Math.round(pct * 100)}%"></div></div>
         <div class="ws-bot"><span class="ws-req">${reqTxt}</span><button type="button" class="ws-btn${eq ? ' on' : ''}" data-ws="${sk.id}" ${ok ? '' : 'disabled'}>${ok ? (eq ? 'EQUIPPED ✓' : 'EQUIP') : '🔒 LOCKED'}</button></div>
@@ -610,13 +657,10 @@
       }
       if (p.progress) {
         G.cloudProgress = p.progress;
-        if (p.progress.bestScore > (Number(localStorage.getItem('arena_best')) || 0)) {
-          localStorage.setItem('arena_best', String(p.progress.bestScore));
-          if ($('best') && G.best !== undefined) { G.best = p.progress.bestScore; $('best').textContent = 'Best: ' + G.best; }
-        }
-        if (p.progress.bestWave > (Number(localStorage.getItem('arena_best_wave')) || 0)) {
-          localStorage.setItem('arena_best_wave', String(p.progress.bestWave));
-        }
+        const cBest = Number(p.progress.bestScore || 0);
+        const cWave = Number(p.progress.bestWave || 0);
+        if (G.setBest) G.setBest(cBest, cWave);
+        if (!p.progress.wepStats) localStorage.removeItem('arena_wep_stats');
         let optsDirty = false;
         if (p.progress.map && G.MAPS && G.MAPS[p.progress.map] && G.map !== p.progress.map) {
           localStorage.setItem('arena_map', p.progress.map);
@@ -1126,10 +1170,11 @@
   });
 
   addEventListener('keydown', e => {
+    const typing = e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable);
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyW' && G.playing) { e.preventDefault(); e.stopPropagation(); }
-    G.keys[e.code] = true;
-    if (e.code === 'KeyO' && !G.dead) { toggleSet(); return; }
-    if (e.code === 'KeyU' && !G.dead && (G.playing || shopOpen) && !setOpen) { toggleShop(); return; }
+    if (!typing) G.keys[e.code] = true;
+    if (!typing && e.code === 'KeyO' && !G.dead) { toggleSet(); return; }
+    if (!typing && e.code === 'KeyU' && !G.dead && (G.playing || shopOpen) && !setOpen) { toggleShop(); return; }
     if (e.code === 'Escape' && invOpen) { toggleInv(false); return; }
     if (e.code === 'Escape' && setOpen) { toggleSet(); return; }
     if (e.code === 'Escape' && lbOpen) { toggleLb(false); return; }

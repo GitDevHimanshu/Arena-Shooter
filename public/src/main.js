@@ -19,6 +19,13 @@
   let bestScore = +(localStorage.getItem('arena_best_score') || 0);
   let bestWave = +(localStorage.getItem('arena_best_wave') || 0);
   function showBest() { $('best').textContent = bestScore ? `Best Score: ${bestScore}  •  Best Wave: ${bestWave}` : ''; }
+  G.setBest = (sc, wv) => {
+    bestScore = Number(sc) || 0;
+    bestWave = Number(wv) || 0;
+    localStorage.setItem('arena_best_score', bestScore);
+    localStorage.setItem('arena_best_wave', bestWave);
+    showBest();
+  };
   showBest();
 
   G.say = (t, s = 2) => { $('msg').textContent = t; G.msgT = s; };
