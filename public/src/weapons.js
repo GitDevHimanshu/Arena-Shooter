@@ -343,7 +343,7 @@
     { name: 'Sniper', mag: 4, res: 12, rate: 1.1, dmg: 95, pellets: 1, spread: 0.0005, rel: 2.8, fov: 22, len: 0.8, tr: 0x38bdf8, pierce: true, scope: true, kick: 0.088, hkick: 0.012, spd: 0.72 },
     { name: 'Rocket', mag: 2, res: 6, rate: 0.9, dmg: 95, pellets: 1, spread: 0, rel: 2.2, fov: 52, len: 0.56, rocket: true, kick: 0.074, hkick: 0.016, spd: 0.65 },
     { name: 'Orbital Strike', mag: 1, res: 0, rate: 0.9, dmg: 340, pellets: 1, spread: 0, rel: 1.5, fov: 55, len: 0.32, tr: 0xf43f5e, orbital: true, kick: 0.06, hkick: 0, spd: 0.88, semi: true, airdropOnly: true },
-    { name: 'SMG', mag: 31, res: 93, rate: 0.065, dmg: 11, pellets: 1, spread: 0.022, rel: 1.55, fov: 56, len: 0.36, tr: 0x38bdf8, kick: 0.029, hkick: 0.019, spd: 0.87, shell: true, falloffStart: 18, falloffEnd: 36, falloffMin: 0.5 }
+    { name: 'SMG', mag: 31, res: 93, rate: 0.065, dmg: 9, pellets: 1, spread: 0.022, rel: 1.55, fov: 56, len: 0.36, tr: 0x38bdf8, kick: 0.029, hkick: 0.019, spd: 0.87, shell: true, falloffStart: 18, falloffEnd: 36, falloffMin: 0.5 }
   ]);
 
   // Pooled tracer lines (ring buffer of 28) to avoid per-shot BufferGeometry/Material allocation
