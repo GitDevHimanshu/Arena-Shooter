@@ -26,7 +26,7 @@
     remotes: new Map(), // peerId -> remote rig & interp state
     roster: new Map(),  // Host authoritative state
     savedStats: new Map(), // nameLower -> { kills, deaths, col } for rejoin
-    opts: { killLimit: 20, timeLimit: 300, wepRule: 'all', map: G.map || 'ruins', teamMode: 'ffa' },
+    opts: { killLimit: 20, timeLimit: 300, wepRule: 'all', map: G.map || 'ruins', teamMode: 'ffa', randomMap: false },
     teamScores: { red: 0, blue: 0 },
     myTeam: 'red',
     prefPrimary: 1,
@@ -644,7 +644,13 @@
     clearTimeout(ggWinTimer); ggWinTimer = null;
     net.ending = false;
     if (net.opts.teamMode === 'gun') { net.opts.timeLimit = 0; net.opts.wepRule = 'all'; }
-    net.opts.map = net.opts.map || G.map || 'ruins';
+    if (net.opts.randomMap) {
+      const allMaps = (G.MAPS && Object.keys(G.MAPS).length) ? Object.keys(G.MAPS) : MAP_IDS;
+      const pool = allMaps.length > 1 ? allMaps.filter(id => id !== net.opts.map) : allMaps;
+      net.opts.map = pool[Math.floor(Math.random() * pool.length)];
+    } else {
+      net.opts.map = net.opts.map || G.map || 'ruins';
+    }
     if (G.map !== net.opts.map && G.loadMap) G.loadMap(net.opts.map);
     net.active = true;
     net.airDropT = 30;

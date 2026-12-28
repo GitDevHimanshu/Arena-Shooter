@@ -779,7 +779,7 @@
     $('lanOptsBtn').style.display = net.isHost ? 'inline-block' : 'none';
     if ($('lanCopyBtn')) $('lanCopyBtn').style.display = net.isHost ? 'inline-flex' : 'none';
     const isGun = net.opts.teamMode === 'gun';
-    const ml = (G.MAPS[net.opts.map || 'ruins'] || {}).label || 'Overgrown Ruins';
+    const ml = net.opts.randomMap ? '🎲 Random Map' : ((G.MAPS[net.opts.map || 'ruins'] || {}).label || 'Overgrown Ruins');
     const tm = net.opts.teamMode === 'tdm' ? 'TDM (Red vs Blue)' : (isGun ? 'Gun Game' : 'FFA');
     const kl = net.opts.killLimit > 0 ? `${net.opts.killLimit} Kills` : 'Unlimited Kills';
     const tl = net.opts.timeLimit > 0 ? `${Math.round(net.opts.timeLimit / 60)} Min` : 'No Time Limit';
@@ -788,10 +788,12 @@
       ? `${tm}  •  ${ml}  •  6 Tiers (Knife Win)  •  Unlimited Time`
       : `${tm}  •  ${ml}  •  ${kl}  •  ${tl}  •  ${wl}`;
     if (net.isHost) {
-      renderMapGrid('lanMapGrid', net.opts.map || G.map, id => {
-        G.net.setOpts({ map: id });
+      renderMapGrid('lanMapGrid', net.opts.randomMap ? '' : (net.opts.map || G.map), id => {
+        G.net.setOpts({ map: id, randomMap: false });
         renderLan();
       });
+      if ($('lanMapGrid')) $('lanMapGrid').style.opacity = net.opts.randomMap ? '0.55' : '1';
+      if ($('optRandMap')) $('optRandMap').checked = !!net.opts.randomMap;
       if ($('optTeam')) $('optTeam').value = net.opts.teamMode || 'ffa';
       $('optKills').value = String(net.opts.killLimit);
       $('optTime').value = String(net.opts.timeLimit);
@@ -886,26 +888,28 @@
       $('subStatus').textContent = `Set your Callsign & PIN to join room ${code}.`;
     }
   }
-  let savedNonGunTime = '300', savedNonGunWep = 'all';
+  let savedNonGunKills = '20', savedNonGunTime = '300', savedNonGunWep = 'all';
   function syncLanOptVisibility() {
     const isGun = ($('optTeam') ? $('optTeam').value : 'ffa') === 'gun';
     const show = isGun ? 'none' : '';
-    ['optTime', 'optWeps'].forEach(id => {
+    ['optKills', 'optTime', 'optWeps'].forEach(id => {
       const el = $(id), lbl = document.querySelector(`label[for="${id}"]`);
       if (el) el.style.display = show;
       if (lbl) lbl.style.display = show;
     });
+    if ($('gunGameInfo')) $('gunGameInfo').style.display = isGun ? 'block' : 'none';
   }
   const pushLanOpts = () => {
     const teamMode = $('optTeam') ? $('optTeam').value : 'ffa';
     const isGun = teamMode === 'gun';
     if (!isGun) {
+      if ($('optKills')) savedNonGunKills = $('optKills').value;
       if ($('optTime') && $('optTime').value !== '0') savedNonGunTime = $('optTime').value;
       if ($('optWeps')) savedNonGunWep = $('optWeps').value;
     }
     G.net.setOpts({
       teamMode,
-      killLimit: +$('optKills').value,
+      killLimit: isGun ? 0 : +$('optKills').value,
       timeLimit: isGun ? 0 : +$('optTime').value,
       wepRule: isGun ? 'all' : $('optWeps').value
     });
@@ -914,11 +918,14 @@
   if ($('optTeam')) $('optTeam').onchange = () => {
     const isGun = $('optTeam').value === 'gun';
     if (isGun) {
+      if ($('optKills')) savedNonGunKills = $('optKills').value;
       if ($('optTime') && $('optTime').value !== '0') savedNonGunTime = $('optTime').value;
       if ($('optWeps')) savedNonGunWep = $('optWeps').value;
+      if ($('optKills')) $('optKills').value = '0';
       if ($('optTime')) $('optTime').value = '0';
       if ($('optWeps')) $('optWeps').value = 'all';
     } else {
+      if ($('optKills') && $('optKills').value === '0') $('optKills').value = savedNonGunKills || '20';
       if ($('optTime') && $('optTime').value === '0') $('optTime').value = savedNonGunTime || '300';
       if ($('optWeps')) $('optWeps').value = savedNonGunWep || 'all';
     }
@@ -927,6 +934,10 @@
   $('optKills').onchange = pushLanOpts;
   $('optTime').onchange = pushLanOpts;
   $('optWeps').onchange = pushLanOpts;
+  if ($('optRandMap')) $('optRandMap').onchange = () => {
+    G.net.setOpts({ randomMap: $('optRandMap').checked });
+    renderLan();
+  };
   syncLanOptVisibility();
   $('swapPrompt').onclick = () => { if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };
   $('swapPrompt').ontouchstart = e => { e.preventDefault(); e.stopPropagation(); if (G.playing && G.nearCrate) G.swapWeapon(G.nearCrate); };

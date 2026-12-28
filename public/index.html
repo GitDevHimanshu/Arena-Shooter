@@ -93,8 +93,8 @@
     </div>
     <div id="tFire" class="tbtn" aria-label="Fire"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1.4 2.2 2.2 4.5 2.2 7v3.5h-4.4V9c0-2.5.8-4.8 2.2-7zm-2.5 12h5v4.5h-5V14zm-.8 5.5h6.6V22H8.7v-2.5z"/></svg></div>
     <div id="tAds" class="tbtn" aria-label="Aim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></div>
-    <div id="tJump" class="tbtn" aria-label="Jump"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="13.5" cy="4.2" r="2"/><path d="M9.5 7.5L13 7l3.5-2.5 1.3 1.6-3.3 2.5-1.2 3.4 3.2 2.2-1 4.8-2-.5.7-3.3-2.6-1.8-2.4 3.2-3.2-.8.6-2 2.1.4 1.8-2.5.7-2.6-2.5.6-.7-1.9 3.6-1z"/></svg></div>
-    <div id="tCrouch" class="tbtn" aria-label="Crouch"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12.5" cy="5.5" r="2"/><path d="M9.5 9.2c.4-.8 1.2-1.2 2-1.2h2.2c.8 0 1.5.5 1.8 1.2l1.2 2.6 2.3.7-.6 1.9-3-.9-.8-1.6-1.1 2.2 2.5 2.1v4.3h-2v-3.3l-2.6-2.1-1.7 3.6H6.2v-2h2.1l1.8-3.8-1.9-.6.5-1.9 1.6.5.8-1.6-.6-1z"/></svg></div>
+    <div id="tJump" class="tbtn" aria-label="Jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.4" r="2.1" fill="currentColor" stroke="none"/><path d="M12.8 7.6L10.4 13.2" stroke-width="2.8"/><path d="M12.5 8.5L16.3 6.7M12.1 8.8L8.2 10.6" stroke-width="2.1"/><path d="M10.4 13.2L14.6 13.5L13.9 17.5M10.4 13.2L7.5 16.3L5.4 18.7" stroke-width="2.4"/><path d="M6 21.3h12" stroke-width="1.6" opacity="0.55"/></svg></div>
+    <div id="tCrouch" class="tbtn" aria-label="Crouch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12.2" cy="7.2" r="2.1" fill="currentColor" stroke="none"/><path d="M11.5 10.3L9.1 15.2" stroke-width="2.9"/><path d="M11.4 11.3L15.1 12.2L17.6 11.6" stroke-width="2.1"/><path d="M9.4 15.2L14.4 15.4L14.4 19.6M9.1 15.2L6.4 18.1L9.8 19.6" stroke-width="2.5"/><path d="M5.2 21.3h13.6" stroke-width="1.6" opacity="0.55"/></svg></div>
     <div id="tRel" class="tbtn" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
     <div id="tTop">
       <button id="tPause" title="Pause"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="pointer-events:none;display:block"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>
@@ -248,7 +248,11 @@
       </div>
       <div id="lanOpts" style="text-align:left;font-size:13px">
         <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;letter-spacing:1px;text-align:center">MAP</div>
-        <div id="lanMapGrid" class="map-grid compact" style="margin-bottom:10px"></div>
+        <div id="lanMapGrid" class="map-grid compact" style="margin-bottom:8px"></div>
+        <div class="rand-map-row">
+          <label for="optRandMap">🎲 Randomize Map Every Match</label>
+          <input id="optRandMap" type="checkbox">
+        </div>
         <div id="lanOptsGrid" style="display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center">
           <label for="optTeam">Match Mode</label>
           <select id="optTeam" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:4px 8px">
@@ -279,6 +283,11 @@
             <option value="sniper">Snipers Only</option>
             <option value="rocket">Rockets Only</option>
           </select>
+        </div>
+        <div id="gunGameInfo" style="display:none;margin-top:8px;padding:10px 12px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.35);border-left:3px solid #38bdf8;border-radius:6px;line-height:1.45">
+          <div style="font-size:11px;font-weight:800;letter-spacing:1px;color:#38bdf8;margin-bottom:4px">⚔ HOW GUN GAME WORKS</div>
+          <div style="font-size:12px;color:#cbd5e1">Every elimination promotes you to the next weapon tier. First player to score the final <b style="color:#facc15">Combat Knife</b> kill wins!</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:5px">Pistol → Rifle → Shotgun → Sniper → Rocket → Combat Knife <span style="color:#7dd3fc">• Unlimited Time</span></div>
         </div>
       </div>
     </div>
