@@ -295,7 +295,31 @@
       } else if (G.reloadT > 0 && G.relDur > 0) {
         const p = 1 - G.reloadT / G.relDur;
         const wp = G.wepParts && G.wepParts[G.wIdx];
-        if (p < 0.3) {
+        if (G.wIdx === 6) {
+          // Snappy Uzi-style PDW reload: crisp upward/left tilt, brisk mag pop & slap-in, sharp charging rack
+          if (p < 0.28) {
+            const s = p / 0.28;
+            this.actionRot.x = 0.28 * s;
+            this.actionRot.z = -0.42 * s;
+            this.actionPos.y -= 0.02 * s;
+            if (wp && wp.mag) { wp.mag.position.y = wp.mag.userData.baseY + (wp.mag.userData.dir || 1) * 0.24 * s; wp.mag.visible = s < 0.88; }
+          } else if (p < 0.7) {
+            const s = (p - 0.28) / 0.42;
+            const slap = s > 0.72 ? Math.sin(((s - 0.72) / 0.28) * Math.PI) : 0;
+            this.actionRot.x = 0.28 + 0.1 * slap;
+            this.actionRot.z = -0.42;
+            this.actionPos.y += -0.02 + 0.032 * slap;
+            if (wp && wp.mag) { wp.mag.visible = s > 0.22; wp.mag.position.y = wp.mag.userData.baseY + (wp.mag.userData.dir || 1) * 0.24 * (1 - Math.min(1, s * 1.2)); }
+          } else {
+            const s = (p - 0.7) / 0.3;
+            const rack = Math.sin(Math.min(1, s * 1.35) * Math.PI);
+            this.actionRot.x = 0.28 * (1 - s) - 0.08 * rack;
+            this.actionRot.z = -0.42 * (1 - s);
+            this.actionPos.z += 0.035 * rack;
+            if (wp && wp.mag) { wp.mag.position.y = wp.mag.userData.baseY; wp.mag.visible = true; }
+            if (wp && wp.bolt) wp.bolt.position.z = wp.bolt.userData.baseZ + 0.075 * rack;
+          }
+        } else if (p < 0.3) {
           const s = p / 0.3;
           this.actionRot.x = -0.35 * s;
           this.actionRot.z = 0.38 * s;

@@ -1256,11 +1256,11 @@
   };
   $('tSet').onclick = e => { e.stopPropagation(); if (!hudEditing) toggleSet(); };
   $('tFull').onclick = toggleFullscreen;
-  if ($('tInspect')) $('tInspect').onclick = e => { e.stopPropagation(); if (!hudEditing && G.triggerInspect) G.triggerInspect(); };
+  if ($('tInspect')) $('tInspect').ontouchstart = e => { if (hudEditing) return; e.preventDefault(); e.stopPropagation(); if (G.playing && G.triggerInspect) G.triggerInspect(); };
   if ($('menuFullBtn')) $('menuFullBtn').onclick = toggleFullscreen;
 
   // Customizable Mobile Touch HUD Layout Editor
-  const EDIT_IDS = ['joy', 'tFire', 'tAds', 'tJump', 'tCrouch', 'tRel'];
+  const EDIT_IDS = ['joy', 'tFire', 'tAds', 'tJump', 'tCrouch', 'tRel', 'tInspect'];
   let hudLayout = JSON.parse(localStorage.getItem('arena_touch_layout') || '{}');
   let hudEditing = false, selCtrl = null, dragCtrl = null, dragOx = 0, dragOy = 0;
 

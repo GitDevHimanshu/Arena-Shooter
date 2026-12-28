@@ -212,6 +212,7 @@ canvas { display: block; }
 #tJump { right: 32px; bottom: 178px; width: 54px; height: 54px; }
 #tCrouch { right: 100px; bottom: 162px; width: 54px; height: 54px; }
 #tRel { right: 178px; bottom: 76px; width: 52px; height: 52px; }
+#tInspect { left: 26px; bottom: 218px; width: 44px; height: 44px; }
 #tTop { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
 #tTop button { padding: 6px 12px; font-size: 13px; background: #0f172a99; color: #fff; border: 1px solid #fff4; border-radius: 6px; }
 #hudEdit { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 25; }
@@ -311,6 +312,7 @@ body.dead-fx #dmg { opacity: 0.45 !important; }
   #tJump { right: max(16px, env(safe-area-inset-right)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 82px); width: 50px; height: 50px; }
   #tCrouch { right: calc(max(16px, env(safe-area-inset-right)) + 60px); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 70px); width: 46px; height: 46px; font-size: 10px; }
   #tRel { right: calc(max(16px, env(safe-area-inset-right)) + 114px); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 50px); width: 46px; height: 46px; font-size: 10px; }
+  #tInspect { left: max(14px, env(safe-area-inset-left)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 122px); width: 42px; height: 42px; }
 }
 @media (max-width: 560px) {
   #mini { width: 76px; height: 76px; }
