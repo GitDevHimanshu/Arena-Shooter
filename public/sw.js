@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arena-shooter-v37';
+const CACHE_NAME = 'arena-shooter-v39';
 const CORE_ASSETS = [
   '/',
   '/index.html',

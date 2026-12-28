@@ -139,26 +139,24 @@
   gP(new THREE.TorusGeometry(0.012, 0.0028, 6, 12), mSteel, -0.032, 0.088, -0.037, mOrbital); // Pull-ring safety pin
   addHand(mOrbital, 0, -0.04, 0.015, 1, -0.15);
 
-  // 6: SMG (P90-style Bullpup PDW — top horizontal mag, sloped frame, snub muzzle)
+  // 6: SMG (Compact Uzi/MP7 PDW — stick mag in bottom handle, snub muzzle, zero rifle stock)
   const mSmg = new THREE.Group();
-  gP(new THREE.BoxGeometry(0.056, 0.088, 0.34), mDark, 0, 0.0, -0.05, mSmg); // Monolithic bullpup body
-  gP(new THREE.BoxGeometry(0.044, 0.055, 0.08), mDark, 0, -0.032, -0.23, mSmg, 0.38); // Sloped front thumbhole nose
-  gP(new THREE.CylinderGeometry(0.015, 0.017, 0.05, 8), mSteel, 0, 0.012, -0.25, mSmg, Math.PI / 2); // Snub flash-hider
-  gP(new THREE.BoxGeometry(0.038, 0.1, 0.046), mDark, 0, -0.075, 0.02, mSmg, -0.25); // Rear grip
-  gP(new THREE.BoxGeometry(0.036, 0.075, 0.044), mDark, 0, -0.065, -0.17, mSmg, 0.22); // Front thumbhole grip
-  // Top-mounted horizontal P90 magazine (lifts off the top on reload)
-  const smgMag = gP(new THREE.BoxGeometry(0.044, 0.026, 0.24), mSteel, 0, 0.057, -0.07, mSmg);
-  smgMag.userData.baseY = 0.057;
-  smgMag.userData.dir = 1;
-  const smgBolt = gP(new THREE.BoxGeometry(0.012, 0.016, 0.036), mSteel, 0.032, 0.025, -0.11, mSmg);
-  smgBolt.userData.baseZ = -0.11;
-  // Tall raised PDW reflex arch above the top magazine
-  gP(new THREE.BoxGeometry(0.034, 0.022, 0.075), mDark, 0, 0.095, -0.16, mSmg);
-  gP(new THREE.BoxGeometry(0.01, 0.034, 0.04), mDark, -0.016, 0.076, -0.16, mSmg);
-  gP(new THREE.BoxGeometry(0.01, 0.034, 0.04), mDark, 0.016, 0.076, -0.16, mSmg);
-  gP(new THREE.BoxGeometry(0.014, 0.012, 0.006), mCyan, 0, 0.095, -0.16, mSmg);
+  gP(new THREE.BoxGeometry(0.054, 0.078, 0.30), mDark, 0, 0.0, -0.05, mSmg); // Compact stubby receiver
+  gP(new THREE.BoxGeometry(0.042, 0.05, 0.075), mDark, 0, -0.028, -0.21, mSmg, 0.36); // Sloped front shroud
+  gP(new THREE.CylinderGeometry(0.015, 0.017, 0.05, 8), mSteel, 0, 0.012, -0.23, mSmg, Math.PI / 2); // Snub flash-hider
+  gP(new THREE.BoxGeometry(0.04, 0.105, 0.048), mDark, 0, -0.075, 0.02, mSmg, -0.22); // Hollowed Uzi grip
+  gP(new THREE.BoxGeometry(0.034, 0.07, 0.04), mDark, 0, -0.06, -0.16, mSmg, 0.2); // Front handguard grip
+  // Extended stick magazine feeding out of the bottom handle (pulls downward on reload)
+  const smgMag = gP(new THREE.BoxGeometry(0.028, 0.14, 0.038), mSteel, 0, -0.145, 0.036, mSmg, -0.22);
+  smgMag.userData.baseY = -0.145;
+  smgMag.userData.dir = -1;
+  const smgBolt = gP(new THREE.BoxGeometry(0.014, 0.018, 0.038), mSteel, 0.032, 0.024, -0.10, mSmg);
+  smgBolt.userData.baseZ = -0.10;
+  // Compact reflex optic on top
+  gP(new THREE.BoxGeometry(0.032, 0.028, 0.055), mDark, 0, 0.055, -0.09, mSmg);
+  gP(new THREE.BoxGeometry(0.014, 0.012, 0.006), mCyan, 0, 0.058, -0.09, mSmg);
   addHand(mSmg, 0, -0.08, 0.025, 1, -0.22);
-  addHand(mSmg, -0.02, -0.065, -0.17, -1, 0.18, 0.35);
+  addHand(mSmg, -0.02, -0.06, -0.16, -1, 0.18, 0.35);
 
   const wepModels = (G.wepModels = [mPistol, mRifle, mShot, mSniper, mRock, mOrbital, mSmg]);
   G.wepParts = [
@@ -282,20 +280,20 @@
   skKnife.visible = false; mKnife.add(skKnife);
 
   const skSmg = new THREE.Group();
-  // Top-mounted glowing neon-rose energy core visible along the P90 horizontal magazine
-  gP(new THREE.BoxGeometry(0.022, 0.012, 0.21), mCyan, 0, 0.069, -0.07, skSmg);
+  // Top glowing neon-rose spine strip + carbon top rail
+  gP(new THREE.BoxGeometry(0.018, 0.01, 0.22), mCyan, 0, 0.043, -0.05, skSmg);
   // Sloped carbon aero nose cone + right-side neon-rose laser pod
-  gP(new THREE.BoxGeometry(0.062, 0.05, 0.12), mSteel, 0, 0.005, -0.21, skSmg);
-  gP(new THREE.BoxGeometry(0.018, 0.022, 0.095), mSteel, 0.038, 0.004, -0.18, skSmg);
-  gP(new THREE.CylinderGeometry(0.006, 0.006, 0.018, 8), mCyan, 0.038, 0.004, -0.23, skSmg, Math.PI / 2);
-  // Twin swept cyber winglet fins flanking the raised reflex arch
-  const wingL = gP(new THREE.BoxGeometry(0.01, 0.028, 0.15), mSteel, -0.034, 0.052, -0.12, skSmg);
-  wingL.rotation.z = 0.38;
-  const wingR = gP(new THREE.BoxGeometry(0.01, 0.028, 0.15), mSteel, 0.034, 0.052, -0.12, skSmg);
-  wingR.rotation.z = -0.38;
+  gP(new THREE.BoxGeometry(0.06, 0.048, 0.11), mSteel, 0, 0.005, -0.19, skSmg);
+  gP(new THREE.BoxGeometry(0.018, 0.022, 0.09), mSteel, 0.036, 0.004, -0.16, skSmg);
+  gP(new THREE.CylinderGeometry(0.006, 0.006, 0.018, 8), mCyan, 0.036, 0.004, -0.21, skSmg, Math.PI / 2);
+  // Twin swept cyber winglet fins along upper receiver
+  const wingL = gP(new THREE.BoxGeometry(0.01, 0.026, 0.15), mSteel, -0.032, 0.045, -0.09, skSmg);
+  wingL.rotation.z = 0.36;
+  const wingR = gP(new THREE.BoxGeometry(0.01, 0.026, 0.15), mSteel, 0.032, 0.045, -0.09, skSmg);
+  wingR.rotation.z = -0.36;
   // Left-side glowing ammo-counter ticks (visible in first-person)
   for (let i = 0; i < 4; i++) {
-    gP(new THREE.BoxGeometry(0.006, 0.016, 0.018), mCyan, -0.031, 0.018, 0.02 - i * 0.036, skSmg);
+    gP(new THREE.BoxGeometry(0.006, 0.016, 0.018), mCyan, -0.03, 0.016, 0.02 - i * 0.036, skSmg);
   }
   skSmg.visible = false; mSmg.add(skSmg);
 
@@ -343,7 +341,7 @@
     { name: 'Sniper', mag: 4, res: 12, rate: 1.1, dmg: 95, pellets: 1, spread: 0.0005, rel: 2.8, fov: 22, len: 0.8, tr: 0x38bdf8, pierce: true, scope: true, kick: 0.088, hkick: 0.012, spd: 0.72 },
     { name: 'Rocket', mag: 2, res: 6, rate: 0.9, dmg: 95, pellets: 1, spread: 0, rel: 2.2, fov: 52, len: 0.56, rocket: true, kick: 0.074, hkick: 0.016, spd: 0.65 },
     { name: 'Orbital Strike', mag: 1, res: 0, rate: 0.9, dmg: 340, pellets: 1, spread: 0, rel: 1.5, fov: 55, len: 0.32, tr: 0xf43f5e, orbital: true, kick: 0.06, hkick: 0, spd: 0.88, semi: true, airdropOnly: true },
-    { name: 'SMG', mag: 31, res: 93, rate: 0.065, dmg: 9, pellets: 1, spread: 0.022, rel: 1.55, fov: 56, len: 0.36, tr: 0x38bdf8, kick: 0.029, hkick: 0.019, spd: 0.87, shell: true, falloffStart: 18, falloffEnd: 36, falloffMin: 0.5 }
+    { name: 'SMG', mag: 35, res: 105, rate: 0.065, dmg: 9, pellets: 1, spread: 0.022, rel: 1.55, fov: 56, len: 0.36, tr: 0x38bdf8, kick: 0.029, hkick: 0.019, spd: 0.87, shell: true, falloffStart: 18, falloffEnd: 36, falloffMin: 0.5 }
   ]);
 
   // Pooled tracer lines (ring buffer of 28) to avoid per-shot BufferGeometry/Material allocation
