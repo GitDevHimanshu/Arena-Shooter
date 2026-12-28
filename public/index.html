@@ -28,6 +28,30 @@
       <div id="loadTip"></div>
     </div>
   </div>
+  <div id="scopeOverlay">
+    <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <radialGradient id="scopeTint" cx="38%" cy="32%" r="65%">
+          <stop offset="0%" stop-color="rgba(186,230,253,0.14)"/>
+          <stop offset="55%" stop-color="rgba(56,189,248,0.03)"/>
+          <stop offset="100%" stop-color="rgba(2,6,23,0.22)"/>
+        </radialGradient>
+      </defs>
+      <circle cx="100" cy="100" r="66" fill="url(#scopeTint)" stroke="rgba(56,189,248,0.45)" stroke-width="0.7"/>
+      <path d="M56 64 A56 56 0 0 1 118 46" fill="none" stroke="rgba(224,242,254,0.22)" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="0" y1="100" x2="72" y2="100" stroke="#0f172a" stroke-width="1.2"/>
+      <line x1="128" y1="100" x2="200" y2="100" stroke="#0f172a" stroke-width="1.2"/>
+      <line x1="100" y1="0" x2="100" y2="72" stroke="#0f172a" stroke-width="1.2"/>
+      <line x1="100" y1="128" x2="100" y2="200" stroke="#0f172a" stroke-width="1.2"/>
+      <line x1="72" y1="100" x2="128" y2="100" stroke="rgba(56,189,248,0.85)" stroke-width="0.35"/>
+      <line x1="100" y1="72" x2="100" y2="128" stroke="rgba(56,189,248,0.85)" stroke-width="0.35"/>
+      <circle cx="100" cy="100" r="1.1" fill="#ef4444"/>
+      <circle cx="88" cy="100" r="0.65" fill="#38bdf8"/><circle cx="76" cy="100" r="0.65" fill="#38bdf8"/>
+      <circle cx="112" cy="100" r="0.65" fill="#38bdf8"/><circle cx="124" cy="100" r="0.65" fill="#38bdf8"/>
+      <circle cx="100" cy="88" r="0.65" fill="#38bdf8"/><circle cx="100" cy="76" r="0.65" fill="#38bdf8"/>
+      <circle cx="100" cy="112" r="0.65" fill="#38bdf8"/><circle cx="100" cy="124" r="0.65" fill="#38bdf8"/>
+    </svg>
+  </div>
   <div id="hud">
     <canvas id="mini" width="170" height="170"></canvas>
     <div id="perfHud"></div>
@@ -35,30 +59,6 @@
       <div id="bossbar"></div>
     </div>
     <div id="dmg"></div>
-    <div id="scopeOverlay">
-      <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <radialGradient id="scopeTint" cx="38%" cy="32%" r="65%">
-            <stop offset="0%" stop-color="rgba(186,230,253,0.14)"/>
-            <stop offset="55%" stop-color="rgba(56,189,248,0.03)"/>
-            <stop offset="100%" stop-color="rgba(2,6,23,0.22)"/>
-          </radialGradient>
-        </defs>
-        <circle cx="100" cy="100" r="66" fill="url(#scopeTint)" stroke="rgba(56,189,248,0.45)" stroke-width="0.7"/>
-        <path d="M56 64 A56 56 0 0 1 118 46" fill="none" stroke="rgba(224,242,254,0.22)" stroke-width="1.6" stroke-linecap="round"/>
-        <line x1="0" y1="100" x2="72" y2="100" stroke="#0f172a" stroke-width="1.2"/>
-        <line x1="128" y1="100" x2="200" y2="100" stroke="#0f172a" stroke-width="1.2"/>
-        <line x1="100" y1="0" x2="100" y2="72" stroke="#0f172a" stroke-width="1.2"/>
-        <line x1="100" y1="128" x2="100" y2="200" stroke="#0f172a" stroke-width="1.2"/>
-        <line x1="72" y1="100" x2="128" y2="100" stroke="rgba(56,189,248,0.85)" stroke-width="0.35"/>
-        <line x1="100" y1="72" x2="100" y2="128" stroke="rgba(56,189,248,0.85)" stroke-width="0.35"/>
-        <circle cx="100" cy="100" r="1.1" fill="#ef4444"/>
-        <circle cx="88" cy="100" r="0.65" fill="#38bdf8"/><circle cx="76" cy="100" r="0.65" fill="#38bdf8"/>
-        <circle cx="112" cy="100" r="0.65" fill="#38bdf8"/><circle cx="124" cy="100" r="0.65" fill="#38bdf8"/>
-        <circle cx="100" cy="88" r="0.65" fill="#38bdf8"/><circle cx="100" cy="76" r="0.65" fill="#38bdf8"/>
-        <circle cx="100" cy="112" r="0.65" fill="#38bdf8"/><circle cx="100" cy="124" r="0.65" fill="#38bdf8"/>
-      </svg>
-    </div>
     <div id="cross"><div class="cring"></div><span class="ct"></span><span class="cb"></span><span class="cl"></span><span class="cr"></span><div id="hitmark"></div></div>
     <div id="relHint">RELOAD [R]</div>
     <div id="dmgDir"><svg viewBox="0 0 100 100"><path d="M26 18 A42 42 0 0 1 74 18" fill="none" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/></svg></div>

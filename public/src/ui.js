@@ -18,6 +18,7 @@
   G.updateTouchUi = () => {
     $('hud').style.display = G.playing ? 'block' : 'none';
     $('touch').style.display = (G.playing && isTouchMode()) ? 'block' : 'none';
+    if (!G.playing && $('scopeOverlay')) $('scopeOverlay').style.display = 'none';
     if ($('tBoard')) $('tBoard').style.display = (G.net && G.net.active) ? 'inline-block' : 'none';
   };
 
