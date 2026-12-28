@@ -108,6 +108,8 @@
 
   function startPlay() {
     G.initAudio();
+    menu.classList.remove('paused', 'gameover');
+    if ($('quitBtn')) $('quitBtn').textContent = '✕ QUIT TO MENU';
     if (G.dead) G.reset();
     else if (!G.playing && G.wave === 0 && G.score === 0 && !G.net.active) cam.position.set(0, 1.7, G.map === 'cargo' ? 35 : (G.map === 'shoothouse' ? 26 : 24));
     if (isTouchMode()) {
@@ -897,7 +899,19 @@
   $('lanStartBtn').onclick = () => G.net.startMatch();
   $('lanLeaveBtn').onclick = () => { G.net.leave(); renderLan(); };
   $('ffaRematchBtn').onclick = () => { $('ffaEnd').style.display = 'none'; G.net.startMatch(); };
-  $('ffaLeaveBtn').onclick = () => { $('ffaEnd').style.display = 'none'; G.net.leave(); G.reset(); menu.classList.remove('paused'); menu.style.display = 'flex'; };
+  $('ffaLeaveBtn').onclick = () => {
+    $('ffaEnd').style.display = 'none';
+    G.net.leave();
+    G.reset();
+    menu.classList.remove('paused', 'gameover');
+    $('title').textContent = 'ARENA SHOOTER';
+    $('sub').textContent = (G.MAPS[G.map] && G.MAPS[G.map].label) || 'Overgrown Ruins';
+    $('playBtn').textContent = '▶ SOLO';
+    if ($('multiBtn')) $('multiBtn').style.display = '';
+    if ($('quitBtn')) { $('quitBtn').style.display = 'none'; $('quitBtn').textContent = '✕ QUIT TO MENU'; }
+    menu.style.display = 'flex';
+    G.updateTouchUi();
+  };
 
   G.net.onLobbyUpdate = renderLan;
   G.net.onStatus = msg => { $('lanMsg').textContent = msg; renderLan(); };
@@ -973,23 +987,31 @@
     }
     const minDeaths = list.length ? Math.min(...list.map(r => r.deaths)) : 0;
     const medals = ['🥇', '🥈', '🥉'];
+    const calcSc = r => Math.max(0, r.kills * 100 - r.deaths * 25);
+    const myIdx = list.findIndex(r => r.id === G.net.id);
+    const myRow = myIdx >= 0 ? list[myIdx] : null;
+    if ($('ffaMyStat')) {
+      if (myRow) {
+        $('ffaMyStat').textContent = `You placed #${myIdx + 1} • ${calcSc(myRow)} pts • ${myRow.kills}K / ${myRow.deaths}D`;
+        $('ffaMyStat').style.display = 'inline-flex';
+      } else $('ffaMyStat').style.display = 'none';
+    }
     if ($('ffaPodium')) {
       $('ffaPodium').innerHTML = list.slice(0, 3).map((r, i) => {
         const tag = i === 0 ? 'MVP' : (r.deaths === minDeaths ? 'SURVIVOR' : 'CONTENDER');
-        return `<div class="pod-card p${i + 1}"><div class="pod-rank">${medals[i]}</div><div class="pod-name">${esc(r.name)}</div><div class="pod-kd">${r.kills}K / ${r.deaths}D</div><div class="pod-tag">${tag}</div></div>`;
+        return `<div class="pod-card p${i + 1}"><div class="pod-rank">${medals[i]}</div><div class="pod-name">${esc(r.name)}</div><div class="pod-kd">${r.kills}K / ${r.deaths}D • ${calcSc(r)} pts</div><div class="pod-tag">${tag}</div></div>`;
       }).join('');
     }
     $('ffaEndList').innerHTML = `<div class="ffarow head"><span>#</span><span>Player</span><span>K</span><span>D</span><span>Score</span><span>Ping</span></div>` +
       list.map((r, i) => {
-        const sc = Math.max(0, r.kills * 100 - r.deaths * 25);
+        const sc = calcSc(r);
         const me = r.id === G.net.id;
         const tBadge = isTdm ? `<span class="team-pill ${r.team || 'red'}" style="cursor:default;margin-right:4px">${(r.team || 'red')[0].toUpperCase()}</span>` : '';
         return `<div class="ffarow${me ? ' me' : ''}"><span>${i + 1}</span><span>${tBadge}${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${sc}</span><span>${r.ping ? r.ping + 'ms' : '-'}</span></div>`;
       }).join('');
-    $('ffaRematchBtn').style.display = G.net.isHost ? 'inline-block' : 'none';
-    $('ffaWaitMsg').style.display = G.net.isHost ? 'none' : 'block';
+    $('ffaRematchBtn').style.display = G.net.isHost ? 'inline-flex' : 'none';
+    if ($('ffaWaitBtn')) $('ffaWaitBtn').style.display = G.net.isHost ? 'none' : 'inline-flex';
     $('ffaEnd').style.display = 'flex';
-    const myRow = list.find(r => r.id === G.net.id);
     const won = isTdm
       ? (winTeam !== 'draw' && (myRow ? myRow.team : G.net.myTeam) === winTeam ? 1 : 0)
       : (list.length > 0 && list[0].id === G.net.id ? 1 : 0);
@@ -1002,10 +1024,13 @@
     if (document.pointerLockElement) document.exitPointerLock();
     if (G.net && G.net.active) G.net.leave();
     G.reset();
-    menu.classList.remove('paused');
+    menu.classList.remove('paused', 'gameover');
     $('title').textContent = 'ARENA SHOOTER';
-    $('sub').textContent = 'Overgrown Ruins';
+    $('sub').textContent = (G.MAPS[G.map] && G.MAPS[G.map].label) || 'Overgrown Ruins';
+    $('playBtn').textContent = '▶ SOLO';
+    if ($('multiBtn')) $('multiBtn').style.display = '';
     $('quitBtn').style.display = 'none';
+    $('quitBtn').textContent = '✕ QUIT TO MENU';
     menu.style.display = 'flex';
     G.updateTouchUi();
   };
@@ -1018,17 +1043,21 @@
   document.addEventListener('pointerlockchange', () => {
     if (isTouchMode()) return;
     G.playing = document.pointerLockElement === cv;
+    if (G.playing) menu.classList.remove('paused', 'gameover');
     if (shopOpen && G.playing) { shopOpen = false; shopEl.style.display = 'none'; }
     if (setOpen && G.playing) { setOpen = false; setEl.style.display = 'none'; }
     const endOpen = $('ffaEnd').style.display === 'flex';
     menu.style.display = (G.playing || G.soloDeathAnim || shopOpen || setOpen || endOpen) ? 'none' : 'flex';
     G.resumeAudio(G.playing || G.soloDeathAnim);
     if (!G.playing && !G.dead && !shopOpen && !setOpen) {
+      menu.classList.remove('gameover');
+      menu.classList.add('paused');
       $('title').textContent = 'PAUSED';
       $('sub').textContent = 'Game paused.';
       $('playBtn').textContent = '▶ RESUME';
       $('multiBtn').style.display = 'none';
-      $('quitBtn').style.display = 'inline-block';
+      $('quitBtn').textContent = '✕ QUIT TO MENU';
+      $('quitBtn').style.display = 'inline-flex';
     }
     G.updateTouchUi();
   });

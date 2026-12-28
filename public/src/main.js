@@ -77,8 +77,9 @@
     if (G.loadMap) G.loadMap(G.map);
     $('subStatus').textContent = '';
     $('playBtn').textContent = '▶ SOLO';
-    if ($('multiBtn')) $('multiBtn').style.display = 'inline-block';
-    if ($('quitBtn')) $('quitBtn').style.display = 'none';
+    if ($('multiBtn')) $('multiBtn').style.display = '';
+    if ($('quitBtn')) { $('quitBtn').style.display = 'none'; $('quitBtn').textContent = '✕ QUIT TO MENU'; }
+    if ($('menu')) $('menu').classList.remove('paused', 'gameover');
     cam.position.set(0, 1.7, G.map === 'cargo' ? 35 : (G.map === 'shoothouse' ? 26 : 24));
     G.clampToMap(cam.position, 0.5);
     cam.rotation.set(0, 0, 0);
@@ -164,13 +165,23 @@
     G.soloDeathAnim = false;
     if ($('soloDied')) $('soloDied').style.display = 'none';
     if (G.updateTouchUi) G.updateTouchUi();
+    const prevBest = bestScore;
     if (G.score > bestScore) { bestScore = G.score; localStorage.setItem('arena_best_score', bestScore); }
     if (G.wave > bestWave) { bestWave = G.wave; localStorage.setItem('arena_best_wave', bestWave); }
     showBest();
+    if ($('seScore')) $('seScore').textContent = G.score;
+    if ($('seWave')) $('seWave').textContent = `Wave ${G.wave}`;
+    if ($('seBest')) $('seBest').textContent = bestScore;
+    if ($('seBestWave')) $('seBestWave').textContent = `Best Wave W${bestWave}`;
+    if ($('seNewBest')) $('seNewBest').style.display = (G.score > 0 && G.score > prevBest) ? 'inline-block' : 'none';
     $('title').textContent = timeUp ? 'TIME UP!' : 'YOU DIED';
-    $('sub').textContent = `${G.MODES[G.mode].label} (${G.DIFFS[G.diff].label})  •  Score ${G.score}  •  Wave ${G.wave}`;
+    const mapLbl = (G.MAPS[G.map] && G.MAPS[G.map].label) || 'Arena';
+    $('sub').textContent = `${G.MODES[G.mode].label} • ${G.DIFFS[G.diff].label} • ${mapLbl}`;
     $('playBtn').textContent = '▶ PLAY AGAIN';
-    if ($('quitBtn')) $('quitBtn').style.display = 'inline-block';
+    if ($('multiBtn')) $('multiBtn').style.display = 'none';
+    if ($('quitBtn')) { $('quitBtn').textContent = '✕ MAIN MENU'; $('quitBtn').style.display = 'inline-flex'; }
+    $('menu').classList.remove('paused');
+    $('menu').classList.add('gameover');
     $('menu').style.display = 'flex';
     $('touch').style.display = 'none';
     G.submitScore();

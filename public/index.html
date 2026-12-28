@@ -286,17 +286,18 @@
 
   <div id="ffaBoard" class="lbbox" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:15;pointer-events:none"></div>
 
-  <div id="ffaEnd" style="display:none;position:fixed;inset:0;background:radial-gradient(circle at center,rgba(2,6,23,0.65) 0%,rgba(2,6,23,0.92) 100%);backdrop-filter:blur(8px);z-index:22;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px">
-    <div class="mcard" style="width:min(520px,94vw)">
-      <h2 id="ffaEndTitle" style="margin:0 0 6px;font-size:32px;letter-spacing:2px;color:#facc15">MATCH OVER</h2>
-      <p id="ffaEndSub" style="color:#cbd5e1;margin:0 0 12px"></p>
+  <div id="ffaEnd" style="display:none;position:fixed;inset:0;background:radial-gradient(circle at center,rgba(2,6,23,0.65) 0%,rgba(2,6,23,0.92) 100%);backdrop-filter:blur(8px);z-index:22;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px">
+    <div class="mcard ffa-end-card" style="width:min(540px,94vw)">
+      <h2 id="ffaEndTitle" class="ffa-end-title">MATCH OVER</h2>
+      <p id="ffaEndSub" class="ffa-end-sub"></p>
+      <div id="ffaMyStat" class="ffa-mystat" style="display:none"></div>
       <div id="ffaPodium" class="podium"></div>
-      <div id="ffaEndList" class="lbbox" style="width:100%;box-sizing:border-box;margin:0 0 14px"></div>
-      <div class="mrow">
-        <button id="ffaRematchBtn" class="playbtn" style="width:190px;font-size:15px;display:none">↻ REMATCH</button>
-        <button id="ffaLeaveBtn" class="mbtn">✕ LEAVE</button>
+      <div id="ffaEndList" class="lbbox ffa-end-list"></div>
+      <div class="ffa-acts">
+        <button id="ffaRematchBtn" class="playbtn" style="display:none">↻ PLAY AGAIN</button>
+        <button id="ffaWaitBtn" class="mbtn ffa-wait-btn" type="button" disabled style="display:none"><span class="wait-dot"></span> WAIT FOR HOST...</button>
+        <button id="ffaLeaveBtn" class="mbtn ffa-leave-btn">✕ EXIT TO MENU</button>
       </div>
-      <p id="ffaWaitMsg" style="display:none;color:#94a3b8;font-size:13px;margin:8px 0 0">Waiting for Host to start rematch...</p>
     </div>
   </div>
 
@@ -335,6 +336,19 @@
           <button id="setBtn" class="iconbtn" title="Settings"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;display:block"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
           <span class="has-new"><button id="invBtn" class="iconbtn" title="Inventory (Skins &amp; Gear)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;display:block"><path d="M6 20h12a2 2 0 0 0 2-2V9a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v9a2 2 0 0 0 2 2Z"/><path d="M9 5V4a3 3 0 0 1 6 0v1"/><path d="M8 12h8"/><path d="M12 12v3"/></svg></button><span class="new-badge" id="invBtnNew">NEW</span></span>
           <button id="menuFullBtn" class="iconbtn" title="Fullscreen"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;display:block"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
+        </div>
+      </div>
+      <div id="soloEndBox">
+        <div class="se-card yours">
+          <span class="se-lbl">YOUR SCORE</span>
+          <b id="seScore">0</b>
+          <span id="seWave" class="se-sub">Wave 1</span>
+          <span id="seNewBest" class="se-badge" style="display:none">★ NEW BEST</span>
+        </div>
+        <div class="se-card best">
+          <span class="se-lbl">BEST SCORE</span>
+          <b id="seBest">0</b>
+          <span id="seBestWave" class="se-sub">Best Wave W1</span>
         </div>
       </div>
       <div id="menuSetupPill" class="setup-pill">Overgrown Ruins • Endless • Normal</div>
